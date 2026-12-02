@@ -1,0 +1,3112 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>⚽ Submanager</title>
+<meta name="theme-color" content="#dc2626">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Submanager">
+<meta name="application-name" content="Submanager">
+
+<style>
+  /* Startscherm (Splash Screen) */
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: #142613 url('startscherm.jpg') center center / cover no-repeat;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: max(48px, env(safe-area-inset-bottom));
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+
+  #splashScreen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .splash-content {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .splash-title {
+    color: #ffffff;
+    font-size: 2.5rem;
+    font-weight: 800;
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8);
+    line-height: 1.1;
+  }
+
+  .splash-subtitle {
+    color: #f3f4f6;
+    font-size: 1.15rem;
+    font-weight: 500;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    margin-bottom: 10px;
+  }
+
+  .splash-spinner {
+    width: 38px;
+    height: 38px;
+    border: 4px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: spinLoader 0.8s linear infinite;
+  }
+
+  @keyframes spinLoader {
+    to { transform: rotate(360deg); }
+  }
+
+  :root {
+    --primary: #dc2626;
+    --primary-dark: #b91c1c;
+    --primary-soft: #fee2e2;
+    --primary-ink: #991b1b;
+    --ink: #111827;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #4b5563;
+    --border: #d1d5db;
+    --danger: #991b1b;
+  }
+
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); max-width: 780px; margin-inline: auto; line-height: 1.4; }
+  body { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+
+  /* Header in clubrood */
+  .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; background: var(--primary); color: #fff; padding: 12px 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(153, 27, 27, 0.25); }
+  h1 { font-size: 1.4rem; margin: 0; color: #fff; font-weight: 800; letter-spacing: 0.01em; }
+  .header-bar .btn-outline { border-color: #fff; }
+  .status-pill { font-size: 0.75rem; padding: 4px 9px; border-radius: 12px; background: #fff; color: var(--primary-ink); font-weight: 700; }
+
+  details, .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid var(--border); border-top: 4px solid var(--primary); }
+  summary { font-weight: 700; cursor: pointer; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--ink); min-height: 32px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "⌄"; font-size: 1.2rem; color: var(--primary); }
+  details[open] summary::after { content: "⌃"; }
+  .details-body { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; color: var(--ink); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; margin-top: 8px; }
+  input, select, textarea { width: 100%; padding: 10px; border: 1px solid #9ca3af; border-radius: 8px; font-size: 1rem; background: #fff; color: var(--text); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
+  button { padding: 10px 14px; min-height: 44px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; touch-action: manipulation; transition: background 0.15s, transform 0.08s; }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-accent { background: #fff; color: var(--ink); }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--ink); }
+  .btn-danger { background: #fff; color: var(--danger); border: 2px solid var(--danger); }
+  .btn-sm { padding: 6px 10px; min-height: 36px; font-size: 0.85rem; }
+  .flex-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mt-2 { margin-top: 10px; }
+
+  /* Wedstrijdbalk: klok, score en Start/Pauze blijven bovenaan staan */
+  .clock-box { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; text-align: center; background: var(--ink); color: #fff; padding: 10px 12px 12px; border: none; border-top: 4px solid var(--primary); border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+  .clock-box.is-stuck { border-radius: 0 0 12px 12px; }
+  .clock-box.is-stuck::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: env(safe-area-inset-top, 0px); background: var(--ink); }
+  .clock-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+  .clock-period { text-align: left; font-size: 0.85rem; font-weight: 700; color: #e5e7eb; }
+  .clock-time { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: 0.02em; }
+  .clock-start { justify-self: end; min-width: 112px; min-height: 52px; font-size: 1.05rem; padding: 10px 14px; }
+  .clock-box.running .clock-start { background: #fff; color: var(--primary-ink); }
+  .score-board { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 800; margin: 10px 0 8px; }
+  .score-team { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; color: #e5e7eb; }
+  .score-num { min-width: 32px; font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+  .score-btn { background: #374151; color: #fff; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 1.4rem; line-height: 1; }
+  .score-btn.plus { background: var(--primary); }
+  .clock-actions { display: flex; gap: 8px; justify-content: center; }
+  .clock-actions button { flex: 1; max-width: 200px; min-height: 40px; }
+  .btn-ghost { background: transparent; color: #fff; border: 1px solid #6b7280; }
+
+  /* Grote duimknoppen voor wissels en doelpunten */
+  .action-card select { min-height: 56px; font-size: 1.05rem; font-weight: 600; }
+  .action-card .btn-big { width: 100%; min-height: 60px; font-size: 1.1rem; border-radius: 10px; }
+  .action-card .btn-outline.btn-big { border: 2px solid var(--primary); color: var(--primary-ink); }
+  .action-card .player-row .btn-sm { min-width: 48px; min-height: 48px; font-size: 1.1rem; }
+
+  /* Tags & Lijsten */
+  .tag { display: inline-flex; align-items: center; gap: 6px; background: var(--primary-soft); color: var(--primary-ink); padding: 5px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; margin: 3px; }
+  .tag-trainer { background: #e5e7eb; color: #1f2937; }
+  .tag-opp { background: #f3f4f6; color: #374151; border: 1px solid var(--border); }
+  .tag button { background: none; color: var(--danger); padding: 0 4px; min-height: 28px; font-size: 1.1rem; line-height: 1; }
+  .player-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+  .badge { padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; }
+  .badge-field { background: var(--primary-soft); color: var(--primary-ink); }
+  .badge-bench { background: #e5e7eb; color: #374151; }
+  .num-input-edit { width: 56px; padding: 5px 4px; border: 1px solid #9ca3af; border-radius: 6px; font-size: 0.85rem; font-weight: 700; text-align: center; background: #f9fafb; color: #111827; }
+
+  /* Voetbalveld met vaste posities en versleepbare spelers */
+  .pitch-wrapper { position: relative; width: 100%; max-width: 440px; aspect-ratio: 3 / 4; margin: 12px auto; background: linear-gradient(180deg, #2e7d32 0%, #388e3c 50%, #2e7d32 100%); border: 3px solid #ffffff; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.25); }
+  .pitch-line-mid { position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: rgba(255,255,255,0.75); }
+  .pitch-circle { position: absolute; top: 50%; left: 50%; width: 90px; height: 90px; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.75); border-radius: 50%; }
+  .pitch-box-top { position: absolute; top: 0; left: 22%; right: 22%; height: 15%; border: 2px solid rgba(255,255,255,0.75); border-top: none; }
+  .pitch-box-bottom { position: absolute; bottom: 0; left: 22%; right: 22%; height: 15%; border: 2px solid rgba(255,255,255,0.75); border-bottom: none; }
+
+  .pitch-slot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 10; min-width: 68px; }
+  .slot-circle { width: 42px; height: 42px; border-radius: 50%; background: #ffffff; color: #111827; border: 3px solid #111827; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 0.72rem; line-height: 1.05; box-shadow: 0 3px 6px rgba(0,0,0,0.35); cursor: grab; user-select: none; touch-action: none; transition: transform 0.12s, background 0.15s; }
+  .slot-circle.gk { background: #111827; color: #fff; border-color: #dc2626; }
+  .slot-circle.empty { background: rgba(255,255,255,0.25); color: #fff; border: 2px dashed #fff; cursor: default; }
+  .slot-circle.drag-over { transform: scale(1.22); background: #fde047; border-color: #ca8a04; color: #000; }
+  .slot-circle.selected-swap { transform: scale(1.18); background: #38bdf8; border-color: #0284c7; color: #000; }
+  .slot-name { background: rgba(17, 24, 39, 0.88); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; margin-top: 3px; white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+  .slot-pos-tag { font-size: 0.62rem; opacity: 0.85; font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { background: #f9fafb; color: var(--ink); font-weight: 800; border-bottom: 2px solid var(--primary); }
+  .info-note { font-size: 0.8rem; color: var(--muted); background: #f3f4f6; padding: 8px; border-radius: 6px; margin-top: 8px; }
+
+    #printMatchHeader { display: none; }
+
+  @media print {
+    button, .card, details:not(#analysisDetails), .no-print, .header-bar { display: none !important; }
+    #printMatchHeader { display: block !important; border-bottom: 2px solid #dc2626; padding-bottom: 10px; margin-bottom: 14px; }
+    details#analysisDetails { display: block !important; border: none; box-shadow: none; padding: 0; }
+  }
+  /* Zorg dat invoervelden en knoppen meegaan met de donkere modus */
+  input, select, textarea, .btn-outline, .btn-accent, .num-input-edit, #excelPasteBox, .info-note, th {
+    background: var(--card) !important;
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+  }
+
+  /* Houd de wedstrijdbalk en klok altijd donker met witte cijfers, ook in Dark Mode */
+  .clock-box, .clock-box.is-stuck::before {
+    background: #111827 !important;
+    color: #ffffff !important;
+  }
+  .clock-box .clock-time, .clock-box .score-num, .clock-box .clock-period, .clock-box .score-team {
+    color: #ffffff !important;
+  }
+/* Startscherm (Splash Screen) */
+#splashScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #142613 url('startscherm.jpg') center center / cover no-repeat;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+#splashScreen.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-content {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.splash-title {
+  color: #ffffff;
+  font-size: 2.5rem;
+  font-weight: 800;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8);
+  line-height: 1.1;
+}
+
+.splash-subtitle {
+  color: #f3f4f6;
+  font-size: 1.15rem;
+  font-weight: 500;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  margin-bottom: 10px;
+}
+
+.splash-spinner {
+  width: 38px;
+  height: 38px;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spinLoader 0.8s linear infinite;
+}
+
+@keyframes spinLoader {
+  to { transform: rotate(360deg); }
+}
+
+</style>
+</head>
+<body>
+<div id="splashScreen">
+  <div class="splash-content">
+    <div class="splash-title">SubManager</div>
+    <div id="splashSubtitle" class="splash-subtitle">Lineups & Substitutions</div>
+    <div class="splash-spinner"></div>
+  </div>
+</div>
+
+<script>
+  window.onerror = function(msg, url, line) {
+    alert("Fout op regel " + line + ":\n" + msg);
+  };
+</script>
+
+
+<!-- KSVO PINCODE SCHERM (CODE: 5956) -->
+<div id="pinOverlay" style="position:fixed;inset:0;background:linear-gradient(135deg,#dc2626 0%,#991b1b 100%);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;padding:30px 24px;border-radius:20px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 25px rgba(0,0,0,0.3);">
+    <div style="font-size:46px;">⚽</div>
+    <h1 id="pinTitle" style="margin:10px 0 4px;color:#dc2626;font-size:24px;font-weight:800;">Submanager</h1>
+    <p style="color:#4b5563;font-size:14px;margin-bottom:20px;">Voer de teamcode in om door te gaan</p>
+    <input type="password" id="pinField" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••" style="width:100%;font-size:28px;letter-spacing:10px;text-align:center;padding:12px;border:2px solid #d1d5db;border-radius:12px;margin-bottom:12px;font-weight:bold;">
+    <div id="pinError" style="color:#dc2626;font-size:13px;font-weight:700;min-height:20px;margin-bottom:10px;"></div>
+    <button type="button" onclick="checkKsvoPin()" style="width:100%;background:#dc2626;color:#fff;padding:12px;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;">Ontgrendelen</button>
+  </div>
+</div>
+<div class="header-bar" style="position:relative;">
+  <h1 style="display:flex;align-items:center;gap:8px;"><img id="headerClubLogo" src="" style="display:none;width:32px;height:32px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;"><span id="headerBallIcon">⚽</span> Submanager <span id="headerClubName" style="font-weight:400; font-size:0.95rem; opacity:0.9;"></span></h1>
+
+
+  <div class="flex-row no-print">
+    <span id="appStatus" class="status-pill">Laden...</span>
+    <button type="button" id="hamburgerBtn" class="btn-outline btn-sm" onclick="toggleHamburgerMenu()" style="font-size:1.3rem; padding:4px 12px; line-height:1;" title="Menu openen">☰</button>
+  </div>
+  <!-- HAMBURGER DROPDOWN MENU (HOOFDMENU + SUBMENU INSTELLINGEN) -->
+  <div id="hamburgerDropdown" style="display:none; position:absolute; top:100%; right:0; margin-top:6px; width:290px; max-width:92vw; background:var(--card); color:var(--text); border:2px solid var(--primary); border-radius:12px; padding:12px; box-shadow:0 12px 28px rgba(0,0,0,0.3); z-index:999;">
+
+    <!-- SCHERM 1: HOOFDMENU MET ONDERDELEN + KNOP INSTELLINGEN -->
+    <div id="menuMainView">
+      <div style="font-weight:800; font-size:0.9rem; color:var(--primary); margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:4px;">📌 Onderdelen</div>
+      <div id="hamburgerSectionChecks" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
+
+      <div style="border-top:1px solid var(--border); padding-top:8px;">
+        <button type="button" id="openSettingsSubBtn" class="btn-outline btn-sm" style="width:100%; display:flex; justify-content:space-between; align-items:center; font-weight:800;" onclick="openHamburgerSettingsSub(event)">
+          <span>⚙️ Instellingen</span>
+          <span>▶</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SCHERM 2: SUBMENU INSTELLINGEN -->
+    <div id="menuSettingsView" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+        <button type="button" id="backFromSettingsBtn" class="btn-outline btn-sm" style="min-height:30px; padding:2px 8px; font-weight:700;" onclick="backToHamburgerMain(event)">⬅ Terug</button>
+        <span style="font-weight:800; font-size:0.9rem; color:var(--primary);">⚙️ Instellingen</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+                <button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left;" onclick="toggleHamburgerMenu(); toggleLayoutModal();">🎨 Kleur - Taal - Volgorde</button>
+
+        <button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left;" onclick="toggleHamburgerMenu(); downloadBackup();">💾 Back-up opslaan</button>
+        <button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left;" onclick="toggleHamburgerMenu(); document.getElementById('restoreInput').click();">📂 Back-up laden</button>
+        <button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left;" onclick="toggleHamburgerMenu(); changeCustomPin();">🔑 Teamcode beheren</button>
+        <button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left; color:var(--danger);" onclick="toggleHamburgerMenu(); lockKsvoApp();">🔒 App vergrendelen</button>
+      </div>
+    </div>
+
+    <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="restoreBackup(event)">
+  </div>
+</div>
+
+  <!-- INSTELLINGEN MENU VOOR LAY-OUT & KLEUREN -->
+<div id="layoutModal" style="display:none; background:var(--card); color:var(--text); border:2px solid var(--primary); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <h2 style="margin:0;">🎨 Eigen Weergave & Indeling</h2>
+    <button type="button" class="btn-outline btn-sm" onclick="toggleLayoutModal()">✕ Sluiten</button>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <label style="margin-top:0">Hoofdkleur kiezen</label>
+      <div class="flex-row" style="flex-wrap:nowrap;">
+        <input type="color" id="prefPrimaryColor" value="#dc2626" onchange="updateUserTheme()" style="height:44px; padding:2px; cursor:pointer;">
+        <button type="button" class="btn-outline btn-sm" onclick="setPresetColor('#dc2626')">Rood</button>
+        <button type="button" class="btn-outline btn-sm" onclick="setPresetColor('#2563eb')">Blauw</button>
+        <button type="button" class="btn-outline btn-sm" onclick="setPresetColor('#16a34a')">Groen</button>
+      </div>
+    </div>
+    <div>
+      <label style="margin-top:0">Thema (Binnen / Buiten)</label>
+      <select id="prefDarkMode" onchange="updateUserTheme()">
+        <option value="light">☀️ Licht thema (Standaard)</option>
+        <option value="dark">🌙 Donker thema (Dark Mode)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid-2 mt-2">
+    <div>
+      <label style="margin-top:0">Tekstgrootte op scherm</label>
+      <select id="prefFontSize" onchange="updateUserTheme()">
+        <option value="90%">Compact (meer op 1 scherm)</option>
+        <option value="100%" selected>Normaal</option>
+        <option value="112%">Groot (makkelijk langs de lijn)</option>
+      </select>
+    </div>
+    <div>
+      <label style="margin-top:0">Veldkleur</label>
+      <select id="prefPitchColor" onchange="updateUserTheme()">
+        <option value="green">🌱 Klassiek groen gras</option>
+        <option value="dark">🌑 Donkergroen (hoog contrast)</option>
+      </select>
+    </div>
+  </div>
+
+  <label style="margin-top:12px;">Volgorde van de onderdelen (verplaats omhoog/omlaag):</label>
+  <div id="sectionOrderList" style="margin-top:6px; border:1px solid var(--border); border-radius:8px; padding:6px;"></div>
+  <div style="margin-top:12px;">
+    <label style="margin-top:0">🌍 Taal / Langue / Language</label>
+    <select id="prefLanguage" onchange="changeAppLanguage(this.value)">
+      <option value="auto">📱 Automatisch (taal van telefoon)</option>
+      <option value="nl">🇳🇱 Nederlands</option>
+      <option value="fr">🇫🇷 Français</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="de">🇩🇪 Deutsch</option>
+    </select>
+  </div>
+
+  <div class="flex-row mt-2">
+    <button type="button" class="btn-outline btn-sm" onclick="resetUserTheme()">↺ Standaard herstellen</button>
+  </div>
+</div>
+
+<!-- 1. VASTE PLOEGLIJST, TRAINERS & TEGENSTANDERS -->
+<details id="clubDetails" open>
+  <summary>📋 Ploeglijst, Trainers & Tegenstanders (<span id="squadCount">0</span> spelers)</summary>
+  <div class="details-body">
+    <label style="margin-top:0">Speler toevoegen (rugnummer + naam):</label>
+    <div class="flex-row">
+      <input type="number" id="newPlayerNum" placeholder="Nr" style="width:72px" min="1" max="99">
+      <input type="text" id="newPlayerName" placeholder="Naam speler..." style="flex:1" onkeypress="if(event.key==='Enter') addSquadPlayer()">
+      <button type="button" class="btn-primary" onclick="addSquadPlayer()">+ Speler</button>
+    </div>
+
+    <div class="flex-row mt-2">
+      <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('excelPasteBox').style.display = document.getElementById('excelPasteBox').style.display === 'none' ? 'block' : 'none'">📊 Plakken uit Excel / CSV</button>
+      <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('csvFileInput').click()">📁 Excel/CSV bestand importeren</button>
+      <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none" onchange="importCSVFile(event)">
+    </div>
+
+    <div id="excelPasteBox" style="display:none; margin-top:8px; background:#f9fafb; padding:10px; border-radius:8px; border:1px solid var(--border)">
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px">Kopieer 1 of 2 kolommen uit Excel (bijv. <b>Nr [Tab] Naam</b> of enkel <b>Naam</b> per regel) en plak hieronder:</div>
+      <textarea id="excelPasteArea" rows="4" placeholder="1&#9;Lucas Janssens&#10;4&#9;Milan Peeters&#10;7&#9;Noah Willems"></textarea>
+      <button type="button" class="btn-primary btn-sm mt-2" onclick="importFromPaste()">✓ Lijst importeren</button>
+    </div>
+
+    <div id="squadListContainer" class="mt-2"></div>
+
+    <div class="grid-2 mt-2" style="border-top:1px solid var(--border); padding-top:10px">
+      <div>
+        <label style="margin-top:0">Vaste Trainers / Staf:</label>
+        <div class="flex-row">
+          <input type="text" id="newTrainerName" placeholder="Naam trainer..." style="flex:1" onkeypress="if(event.key==='Enter') addTrainer()">
+          <button type="button" class="btn-outline" onclick="addTrainer()">+ Staf</button>
+        </div>
+        <div id="trainerListContainer" class="mt-2"></div>
+      </div>
+
+      <div>
+        <label style="margin-top:0">Tegenstanders (op voorhand):</label>
+
+        <div class="flex-row">
+
+          <input type="text" id="newOppName" placeholder="Naam tegenstander..." style="flex:1" onkeypress="if(event.key==='Enter') addOpponent()">
+          <button type="button" class="btn-outline" onclick="addOpponent()">+ Club</button>
+        </div>
+        <div id="oppListContainer" class="mt-2"></div>
+      </div>
+    </div>
+  </div>
+</details>
+
+<!-- 2. WEDSTRIJDGEGEVENS & SPELVORM -->
+<details open>
+  <summary>⚙ Wedstrijdgegevens & Spelvorm (<span id="formatSummaryLabel">8v8 · 1-3-3-1</span>)</summary>
+  <div class="details-body">
+    <div class="grid-2">
+<div>
+  <label>Naam onze ploeg & Clublogo</label>
+  <div class="flex-row" style="flex-wrap:nowrap">
+    <input type="text" id="ourTeam" value="" placeholder="Typ naam van je club..." oninput="saveSettings()" onchange="saveSettings()">
+    <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('clubLogoInput').click()" title="Clublogo kiezen">🛡️ Logo</button>
+    <input type="file" id="clubLogoInput" accept="image/*" style="display:none" onchange="uploadClubLogo(event)">
+  </div>
+</div>
+
+           <div>
+        <label>Tegenstander & Kleur tegenstander</label>
+        <div class="flex-row" style="flex-wrap:nowrap">
+          <select id="oppSelectDropdown" onchange="selectOpponentFromDropdown()">
+            <option value="">-- Kies --</option>
+          </select>
+<input type="text" id="oppTeam" value="Tegenstander" placeholder="Typ naam..." oninput="document.getElementById('labelOppTeam').textContent = this.value || 'Tegenstander';" onchange="saveSettings()">
+
+          <input type="color" id="oppColor" value="#2563eb" onchange="saveSettings()" title="Kleur tegenstander kiezen" style="width:46px; min-width:46px; height:44px; padding:2px; cursor:pointer;">
+        </div>
+      </div>
+
+    <div class="grid-3">
+      <div>
+        <label>Spelvorm</label>
+        <select id="gameFormat" onchange="onGameFormatChange()">
+          <option value="5v5">5 tegen 5 (5 spelers)</option>
+          <option value="8v8" selected>8 tegen 8 (8 spelers)</option>
+          <option value="11v11">11 tegen 11 (11 spelers)</option>
+          <option value="custom">Aangepast aantal</option>
+        </select>
+      </div>
+      <div>
+        <label>Vaste Formatie</label>
+        <select id="formationSelect" onchange="applyFormation(true)"></select>
+      </div>
+      <div>
+        <label>Wij spelen</label>
+        <select id="homeAway" onchange="saveSettings()"><option value="Thuis">🏠 Thuis</option><option value="Uit">🚌 Uit</option></select>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div><label>Spelers op veld</label><input type="number" id="playersOnFieldCount" value="8" min="1" max="15" onchange="saveSettings()"></div>
+      <div><label>Aantal periodes</label><input type="number" id="totalPeriods" value="4" min="1" max="10" onchange="saveSettings()"></div>
+      <div><label>Minuten / periode</label><input type="number" id="minsPerPeriod" value="15" min="1" max="60" onchange="saveSettings()"></div>
+    </div>
+
+    <div class="flex-row mt-2">
+      <button type="button" class="btn-danger btn-sm" onclick="newMatch()">Nieuwe wedstrijd starten</button>
+    </div>
+  </div>
+</details>
+
+<!-- 3. WEDSTRIJDSELECTIE & VELDOPSTELLING -->
+<details open>
+  <summary>👥 Selectie & Vaste Veldposities (<span id="matchSquadCount">0</span>)</summary>
+  <div class="details-body">
+    <label style="margin-top:0">Speler oproepen uit ploeglijst:</label>
+    <div class="flex-row">
+      <select id="squadDropdown" style="flex:1">
+        <option value="">-- Selecteer speler --</option>
+      </select>
+      <button type="button" class="btn-primary" onclick="addPlayerFromDropdown()">+ Kiezen</button>
+      <button type="button" class="btn-outline" onclick="addAllSquadPlayers()">Alles</button>
+    </div>
+
+    <!-- INTERACTIEF VOETBALVELD MET VASTE POSITIES -->
+    <div class="info-note">
+      <b>Vaste posities op het veld:</b> Sleep een speler op een andere positie (of tik op 2 spelers om ze te wisselen). Bankzitters krijgen bij bevestiging 1 bankbeurt.
+    </div>
+    <div class="flex-row mt-2" style="background:#fef2f2; padding:8px 10px; border-radius:8px; border:1px solid #fecaca;">
+      <button type="button" id="toggleCustomPosBtn" class="btn-outline btn-sm" onclick="toggleCustomPositionMode()">✏️ Posities zelf verslepen: UIT</button>
+      <button type="button" id="saveCustomFormBtn" class="btn-primary btn-sm" style="display:none;" onclick="saveCustomFormation()">💾 Opslaan als eigen formatie</button>
+      <button type="button" id="delCustomFormBtn" class="btn-outline btn-sm" style="display:none; color:#991b1b;" onclick="deleteCustomFormation()">🗑️ Verwijderen</button>
+    </div>
+
+    <div class="pitch-wrapper" id="footballPitch">
+      <div class="pitch-line-mid"></div>
+      <div class="pitch-circle"></div>
+      <div class="pitch-box-top"></div>
+      <div class="pitch-box-bottom"></div>
+    </div>
+
+    <!-- LIJST MET DROPDOWN PER SPELER -->
+    <div id="matchPlayersList" class="mt-2"></div>
+    <button type="button" class="btn-primary mt-2" style="width:100%" onclick="confirmLineup()">✓ Beginopstelling bevestigen</button>
+  </div>
+</details>
+
+<!-- 4. WEDSTRIJDKLOK & SCOREBORD -->
+<div class="card clock-box">
+  <div style="font-size:0.85rem; opacity:0.8;">Periode <span id="currentPeriodDisplay">1</span> / <span id="totalPeriodsDisplay">4</span></div>
+  <div class="score-board">
+    <span id="labelOurTeam">Wij</span>
+    <button type="button" class="score-btn" onclick="changeScore('our', -1)">−</button>
+    <span id="ourScore">0</span>
+    <button type="button" class="score-btn plus" onclick="changeScore('our', 1)">+</button>
+    <span>:</span>
+    <button type="button" class="score-btn plus" onclick="changeScore('opp', 1)">+</button>
+    <span id="oppScore">0</span>
+    <button type="button" class="score-btn" onclick="changeScore('opp', -1)">−</button>
+    <span id="labelOppTeam">Zij</span>
+  </div>
+  <div class="clock-time" id="clockDisplay">15:00</div>
+  <div class="flex-row" style="justify-content:center">
+    <button type="button" class="btn-primary clock-start" id="startStopBtn" onclick="toggleClock()">▶ Start</button>
+    <button type="button" class="btn-accent" onclick="nextPeriod()">Volgende periode</button>
+    <button type="button" class="btn-outline" style="background:transparent; color:white; border-color:#4b5563" onclick="resetPeriodClock()">Opnieuw</button>
+  </div>
+</div>
+
+<!-- 5. WISSELEN -->
+<div class="card action-card">
+  <h2>🔄 Wisselen</h2>
+  <div class="grid-2">
+    <div><label>Uit (staat op veld)</label><select id="subOutSelect"></select></div>
+    <div><label>In (staat op bank - wachtrij)</label><select id="subInSelect"></select></div>
+  </div>
+  <button type="button" class="btn-outline btn-big mt-2" onclick="queueSub()">+ Wissel klaarzetten</button>
+  <div id="queuedSubsList" class="mt-2"></div>
+  <button type="button" class="btn-primary btn-big mt-2" id="confirmSubsBtn" style="width:100%; display:none" onclick="executeSubs()">✓ Wissels uitgevoerd (neemt positie over)</button>
+</div>
+
+<!-- 6. DOELPUNTEN & STATISTIEKEN -->
+<div class="card action-card">
+  <h2>⚽ Doelpunt registreren</h2>
+  <div class="grid-2">
+    <div><label>Doelpuntenmaker</label><select id="goalScorerSelect"></select></div>
+    <div><label>Assisteerder (optioneel)</label><select id="goalAssistSelect"></select></div>
+  </div>
+  <button type="button" class="btn-primary btn-big mt-2" onclick="recordGoal()">✓ Doelpunt bevestigen</button>
+</div>
+<!-- KAARTEN REGISTREREN -->
+<div class="card action-card">
+  <h2>🟨🟥 Kaart registreren</h2>
+  <label style="margin-top:0">Speler</label>
+  <select id="cardPlayerSelect"></select>
+  <div class="grid-2 mt-2">
+    <button type="button" class="btn-big" style="background:#facc15; color:#111827; border:2px solid #ca8a04;" onclick="recordCard('Geel')">🟨 Gele kaart</button>
+    <button type="button" class="btn-big" style="background:#dc2626; color:#ffffff;" onclick="recordCard('Rood')">🟥 Rode kaart</button>
+  </div>
+</div>
+
+<details id="analysisDetails" open>
+  <summary>📊 Speeltijd & Wedstrijdanalyse</summary>
+  <div class="details-body">
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Nr</th><th>Speler</th><th>Positie</th><th>Tijd</th><th>Bank</th><th>G/A</th><th>+/-</th></tr></thead>
+        <tbody id="statsTableBody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:10px;">
+      <label for="matchNotes" style="margin-top:0; font-size:0.9rem; color:var(--ink);">📝 Wedstrijdverslag & Belangrijke momenten:</label>
+      <textarea id="matchNotes" rows="4" placeholder="Noteer hier kansen, kaarten, blessures, opvallende acties of een kort verslag..." oninput="saveMatchNotes()" style="margin-top:6px; line-height:1.45;"></textarea>
+    </div>
+
+    <div class="flex-row mt-2 no-print">
+      <button type="button" class="btn-outline btn-sm" onclick="window.print()">📄 Opslaan als PDF</button>
+      <button type="button" class="btn-outline btn-sm" onclick="exportCSV()">📋 CSV exporteren</button>
+    </div>
+  </div>
+</details>
+
+<script>
+  // VASTE FORMATIES MET VASTE VELDCOÖRDINATEN
+  var FORMATIONS = {
+    "5v5": {
+      "1-2-1-1": [
+        { pos: "K", x: 50, y: 88 }, { pos: "LV", x: 26, y: 66 }, { pos: "RV", x: 74, y: 66 },
+        { pos: "CM", x: 50, y: 44 }, { pos: "SP", x: 50, y: 20 }
+      ],
+      "1-2-2": [
+        { pos: "K", x: 50, y: 88 }, { pos: "LV", x: 28, y: 64 }, { pos: "RV", x: 72, y: 64 },
+        { pos: "LA", x: 28, y: 28 }, { pos: "RA", x: 72, y: 28 }
+      ],
+      "1-1-2-1 (Ruit)": [
+        { pos: "K", x: 50, y: 88 }, { pos: "CV", x: 50, y: 68 }, { pos: "LM", x: 22, y: 45 },
+        { pos: "RM", x: 78, y: 45 }, { pos: "SP", x: 50, y: 20 }
+      ]
+    },
+    "8v8": {
+      "1-3-3-1": [
+        { pos: "K", x: 50, y: 90 }, { pos: "LV", x: 20, y: 70 }, { pos: "CV", x: 50, y: 72 },
+        { pos: "RV", x: 80, y: 70 }, { pos: "LM", x: 20, y: 45 }, { pos: "CM", x: 50, y: 47 },
+        { pos: "RM", x: 80, y: 45 }, { pos: "SP", x: 50, y: 20 }
+      ],
+      "1-2-3-2": [
+        { pos: "K", x: 50, y: 90 },
+        { pos: "LV", x: 30, y: 70 }, { pos: "RV", x: 70, y: 70 },
+        { pos: "LM", x: 18, y: 46 }, { pos: "CM", x: 50, y: 48 }, { pos: "RM", x: 82, y: 46 },
+        { pos: "LA", x: 32, y: 22 }, { pos: "RA", x: 68, y: 22 }
+      ],
+      "1-3-3-1 (Dubbele ruit)": [
+        { pos: "K", x: 50, y: 90 },
+        { pos: "CV", x: 50, y: 75 },
+        { pos: "LV", x: 22, y: 58 }, { pos: "RV", x: 78, y: 58 },
+        { pos: "CM", x: 50, y: 45 },
+        { pos: "LM", x: 22, y: 32 }, { pos: "RM", x: 78, y: 32 },
+        { pos: "SP", x: 50, y: 16 }
+      ],
+      "1-3-2-2": [
+        { pos: "K", x: 50, y: 90 }, { pos: "LV", x: 20, y: 70 }, { pos: "CV", x: 50, y: 72 },
+        { pos: "RV", x: 80, y: 70 }, { pos: "CM1", x: 34, y: 46 }, { pos: "CM2", x: 66, y: 46 },
+        { pos: "LA", x: 32, y: 22 }, { pos: "RA", x: 68, y: 22 }
+      ],
+      "1-2-3-1": [
+        { pos: "K", x: 50, y: 90 }, { pos: "LV", x: 30, y: 70 }, { pos: "RV", x: 70, y: 70 },
+        { pos: "LM", x: 20, y: 45 }, { pos: "CM", x: 50, y: 47 }, { pos: "RM", x: 80, y: 45 },
+        { pos: "SP", x: 50, y: 20 }
+      ]
+    },
+    "11v11": {
+      "1-4-3-3": [
+        { pos: "K", x: 50, y: 91 }, { pos: "LV", x: 16, y: 72 }, { pos: "LCV", x: 38, y: 74 },
+        { pos: "RCV", x: 62, y: 74 }, { pos: "RV", x: 84, y: 72 }, { pos: "LM", x: 25, y: 48 },
+        { pos: "CM", x: 50, y: 52 }, { pos: "RM", x: 75, y: 48 }, { pos: "LA", x: 18, y: 22 },
+        { pos: "SP", x: 50, y: 18 }, { pos: "RA", x: 82, y: 22 }
+      ],
+      "1-4-4-2": [
+        { pos: "K", x: 50, y: 91 }, { pos: "LV", x: 16, y: 72 }, { pos: "LCV", x: 38, y: 74 },
+        { pos: "RCV", x: 62, y: 74 }, { pos: "RV", x: 84, y: 72 }, { pos: "LM", x: 16, y: 46 },
+        { pos: "LCM", x: 38, y: 48 }, { pos: "RCM", x: 62, y: 48 }, { pos: "RM", x: 84, y: 46 },
+        { pos: "LA", x: 35, y: 20 }, { pos: "RA", x: 65, y: 20 }
+      ],
+      "1-3-5-2": [
+        { pos: "K", x: 50, y: 91 }, { pos: "LCV", x: 25, y: 73 }, { pos: "CV", x: 50, y: 75 },
+        { pos: "RCV", x: 75, y: 73 }, { pos: "LWB", x: 14, y: 48 }, { pos: "LCM", x: 34, y: 50 },
+        { pos: "CAM", x: 50, y: 38 }, { pos: "RCM", x: 66, y: 50 }, { pos: "RWB", x: 86, y: 48 },
+        { pos: "LA", x: 35, y: 18 }, { pos: "RA", x: 65, y: 18 }
+      ]
+    }
+  };
+
+  var state = {
+    squad: [], // [{ num: "7", name: "Lucas" }]
+    trainers: [],
+    opponents: [],
+    settings: { ourTeam: "Wij", oppTeam: "Tegenstander", coach: "", delegate: "", homeAway: "Thuis", format: "8v8", formation: "1-3-3-1", fieldCount: 8, periods: 4, minsPerPeriod: 15 },
+    matchPlayers: [], // { num, name, onField, slotIdx, playSeconds, benchCount, goals, assists, plusMinus, benchOrder }
+    clock: { running: false, period: 1, elapsedInPeriod: 0, lastTick: null },
+    score: { our: 0, opp: 0 },
+    queuedSubs: []
+  };
+
+  var timerInterval = null;
+  var dragSourceSlot = null;
+  var tapSelectedSlot = null;
+
+  function save() {
+    try { localStorage.setItem("submanager_v7", JSON.stringify(state)); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var s = localStorage.getItem("submanager_v7");
+      if (s) {
+        var parsed = JSON.parse(s);
+        state = Object.assign({}, state, parsed);
+        state.clock.running = false;
+      }
+    } catch (e) {}
+  }
+
+  function getActiveSlots() {
+    var fmt = state.settings.format === "custom" ? "8v8" : state.settings.format;
+    var fMap = FORMATIONS[fmt] || FORMATIONS["8v8"];
+    var slots = fMap[state.settings.formation];
+    if (!slots) {
+      var firstKey = Object.keys(fMap)[0];
+      state.settings.formation = firstKey;
+      slots = fMap[firstKey];
+    }
+    return slots;
+  }
+
+  // --- PLOEGLIJST, EXCEL IMPORT, TRAINERS & TEGENSTANDERS ---
+  function addSquadPlayer() {
+    var numIn = document.getElementById("newPlayerNum");
+    var nameIn = document.getElementById("newPlayerName");
+    var num = numIn.value.trim();
+    var name = nameIn.value.trim();
+    if (!name) return;
+    upsertSquadPlayer(num, name);
+    numIn.value = "";
+    nameIn.value = "";
+    sortSquad();
+    save();
+    render();
+  }
+
+  function upsertSquadPlayer(num, name) {
+    for (var i = 0; i < state.squad.length; i++) {
+      if (state.squad[i].name.toLowerCase() === name.toLowerCase()) {
+        if (num) state.squad[i].num = num;
+        return;
+      }
+    }
+    state.squad.push({ num: num || "", name: name });
+  }
+
+  function sortSquad() {
+    state.squad.sort(function(a, b) {
+      var na = parseInt(a.num), nb = parseInt(b.num);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      if (!isNaN(na)) return -1;
+      if (!isNaN(nb)) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  function parseBulkText(text) {
+    var lines = text.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      // Splits op tab (Excel), puntkomma of komma
+      var parts = line.split(/[\t;,]+/);
+      if (parts.length >= 2) {
+        var c1 = parts[0].trim(), c2 = parts[1].trim();
+        if (/^\d+$/.test(c1)) upsertSquadPlayer(c1, c2);
+        else if (/^\d+$/.test(c2)) upsertSquadPlayer(c2, c1);
+        else upsertSquadPlayer("", c1);
+      } else {
+        // Check of regel begint met nummer + spatie (bijv "10 Messi")
+        var m = line.match(/^(\d+)\s+(.+)$/);
+        if (m) upsertSquadPlayer(m[1], m[2].trim());
+        else upsertSquadPlayer("", line);
+      }
+    }
+    sortSquad();
+    save();
+    render();
+  }
+
+  function importFromPaste() {
+    var area = document.getElementById("excelPasteArea");
+    if (!area.value.trim()) return;
+    parseBulkText(area.value);
+    area.value = "";
+    document.getElementById("excelPasteBox").style.display = "none";
+  }
+
+  function importCSVFile(event) {
+    var file = event.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e) { parseBulkText(e.target.result); };
+    reader.readAsText(file);
+  }
+
+  function removeSquadPlayer(idx) {
+    state.squad.splice(idx, 1);
+    save();
+    render();
+  }
+
+  function addTrainer() {
+    var inp = document.getElementById("newTrainerName");
+    var name = inp.value.trim();
+    if (!name) return;
+    if (state.trainers.indexOf(name) === -1) state.trainers.push(name);
+    state.trainers.sort();
+    inp.value = "";
+    save();
+    render();
+  }
+
+  function removeTrainer(idx) {
+    state.trainers.splice(idx, 1);
+    save();
+    render();
+  }
+
+  function addOpponent() {
+    var inp = document.getElementById("newOppName");
+    var name = inp.value.trim();
+    if (!name) return;
+    if (state.opponents.indexOf(name) === -1) state.opponents.push(name);
+    state.opponents.sort();
+    inp.value = "";
+    save();
+    render();
+  }
+
+  function removeOpponent(idx) {
+    state.opponents.splice(idx, 1);
+    save();
+    render();
+  }
+
+  function selectOpponentFromDropdown() {
+    var val = document.getElementById("oppSelectDropdown").value;
+    if (val) {
+      document.getElementById("oppTeam").value = val;
+      saveSettings();
+    }
+  }
+
+  // --- SPELVORM & FORMATIES ---
+  function populateFormationDropdown() {
+    var fmt = document.getElementById("gameFormat").value;
+    var sel = document.getElementById("formationSelect");
+    var current = state.settings.formation;
+    sel.innerHTML = "";
+    var groups = fmt === "custom" ? ["5v5", "8v8", "11v11"] : [fmt];
+    groups.forEach(function(g) {
+      Object.keys(FORMATIONS[g]).forEach(function(fName) {
+        var opt = document.createElement("option");
+        opt.value = fName;
+        opt.textContent = fmt === "custom" ? g + " · " + fName : fName;
+        if (fName === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    });
+    if (!sel.value && sel.options.length > 0) sel.selectedIndex = 0;
+  }
+
+  function onGameFormatChange() {
+    var fmt = document.getElementById("gameFormat").value;
+    state.settings.format = fmt;
+    if (fmt === "5v5") {
+      document.getElementById("playersOnFieldCount").value = 5;
+      document.getElementById("totalPeriods").value = 4;
+      document.getElementById("minsPerPeriod").value = 10;
+    } else if (fmt === "8v8") {
+      document.getElementById("playersOnFieldCount").value = 8;
+      document.getElementById("totalPeriods").value = 4;
+      document.getElementById("minsPerPeriod").value = 15;
+    } else if (fmt === "11v11") {
+      document.getElementById("playersOnFieldCount").value = 11;
+      document.getElementById("totalPeriods").value = 2;
+      document.getElementById("minsPerPeriod").value = 35;
+    }
+    populateFormationDropdown();
+    state.settings.formation = document.getElementById("formationSelect").value;
+    saveSettings();
+    applyFormation(true);
+  }
+
+  function applyFormation(doSave) {
+    state.settings.formation = document.getElementById("formationSelect").value;
+    var slots = getActiveSlots();
+    var onField = state.matchPlayers.filter(function(p) { return p.onField; });
+    for (var i = 0; i < onField.length; i++) {
+      onField[i].slotIdx = i < slots.length ? i : -1;
+    }
+    if (doSave) { save(); render(); }
+  }
+
+    function saveSettings() {
+    var elOur = document.getElementById("ourTeam");
+    var elOpp = document.getElementById("oppTeam");
+    var elCoach = document.getElementById("coachSelect");
+    var elDel = document.getElementById("delegateSelect");
+    var elHome = document.getElementById("homeAway");
+    var elFmt = document.getElementById("gameFormat");
+    var elForm = document.getElementById("formationSelect");
+    var elField = document.getElementById("playersOnFieldCount");
+    var elPer = document.getElementById("totalPeriods");
+    var elMins = document.getElementById("minsPerPeriod");
+
+    if (elOur) state.settings.ourTeam = elOur.value || "Wij";
+    if (elOpp) state.settings.oppTeam = elOpp.value || "Tegenstander";
+    if (elCoach) state.settings.coach = elCoach.value;
+    if (elDel) state.settings.delegate = elDel.value;
+    if (elHome) state.settings.homeAway = elHome.value;
+    if (elFmt) state.settings.format = elFmt.value;
+    if (elForm) state.settings.formation = elForm.value;
+    if (elField) state.settings.fieldCount = parseInt(elField.value) || 8;
+    if (elPer) state.settings.periods = parseInt(elPer.value) || 4;
+    if (elMins) state.settings.minsPerPeriod = parseInt(elMins.value) || 15;
+    save();
+    render();
+  }
+
+  // --- WEDSTRIJDSELECTIE & POSITIES ---
+  function addPlayerFromDropdown() {
+    var val = document.getElementById("squadDropdown").value;
+    if (!val) return;
+    addMatchPlayerByName(val);
+    save();
+    render();
+  }
+
+  function addAllSquadPlayers() {
+    for (var i = 0; i < state.squad.length; i++) {
+      addMatchPlayerByName(state.squad[i].name);
+    }
+    save();
+    render();
+  }
+
+  function findFirstFreeSlot() {
+    var slots = getActiveSlots();
+    var used = {};
+    state.matchPlayers.forEach(function(p) { if (p.onField && p.slotIdx >= 0) used[p.slotIdx] = true; });
+    for (var i = 0; i < slots.length; i++) {
+      if (!used[i]) return i;
+    }
+    return -1;
+  }
+
+  function addMatchPlayerByName(name) {
+    for (var i = 0; i < state.matchPlayers.length; i++) {
+      if (state.matchPlayers[i].name === name) return;
+    }
+    var sqObj = state.squad.find(function(s) { return s.name === name; }) || { num: "", name: name };
+    var fieldCount = state.matchPlayers.filter(function(p) { return p.onField; }).length;
+    var canStart = fieldCount < state.settings.fieldCount;
+    var slot = canStart ? findFirstFreeSlot() : -1;
+
+    state.matchPlayers.push({
+      num: sqObj.num,
+      name: sqObj.name,
+      onField: canStart,
+      slotIdx: slot,
+      playSeconds: 0,
+      benchCount: 0,
+      goals: 0,
+      assists: 0,
+      plusMinus: 0,
+      benchOrder: Date.now() + Math.random()
+    });
+  }
+
+  function assignPlayerToSlot(playerIdx, newSlotVal) {
+    var p = state.matchPlayers[playerIdx];
+    if (newSlotVal === "bench") {
+      p.onField = false;
+      p.slotIdx = -1;
+    } else {
+      var targetSlot = parseInt(newSlotVal);
+      // Kijk of er al iemand op die positie staat
+      var occupant = state.matchPlayers.find(function(other, idx) {
+        return idx !== playerIdx && other.onField && other.slotIdx === targetSlot;
+      });
+      if (occupant) {
+        if (p.onField) {
+          occupant.slotIdx = p.slotIdx; // Wissel van positie op het veld
+        } else {
+          occupant.onField = false; // Oude veldspeler gaat naar bank
+          occupant.slotIdx = -1;
+        }
+      }
+      p.onField = true;
+      p.slotIdx = targetSlot;
+    }
+    save();
+    render();
+  }
+
+  function swapPitchSlots(slotA, slotB) {
+    if (slotA === slotB || slotA === null || slotB === null) return;
+    var pA = state.matchPlayers.find(function(p) { return p.onField && p.slotIdx === slotA; });
+    var pB = state.matchPlayers.find(function(p) { return p.onField && p.slotIdx === slotB; });
+    if (pA) pA.slotIdx = slotB;
+    if (pB) pB.slotIdx = slotA;
+    save();
+    render();
+  }
+  function changeMatchPlayerNum(idx, newNum) {
+    var val = String(newNum).trim();
+    state.matchPlayers[idx].num = val;
+    var sq = state.squad.find(function(s) { return s.name === state.matchPlayers[idx].name; });
+    if (sq) {
+      sq.num = val;
+      sortSquad();
+    }
+    save();
+    render();
+  }
+
+  function removeMatchPlayer(idx) {
+    state.matchPlayers.splice(idx, 1);
+    save();
+    render();
+  }
+
+  function confirmLineup() {
+    var order = 1;
+    state.matchPlayers.forEach(function(p) {
+      if (!p.onField) { p.benchCount = 1; p.benchOrder = order++; }
+      else { p.benchCount = 0; }
+    });
+    save();
+    render();
+  }
+
+  function newMatch() {
+    if (state.clock.running) toggleClock();
+    state.matchPlayers = [];
+    state.score = { our: 0, opp: 0 };
+    state.clock = { running: false, period: 1, elapsedInPeriod: 0, lastTick: null };
+    state.queuedSubs = [];
+    state.goalLog = [];
+    save();
+    render();
+  }
+
+  // --- KLOK, WISSELS & SCORE ---
+  function toggleClock() {
+    if (state.clock.running) {
+      state.clock.running = false;
+      clearInterval(timerInterval);
+      document.getElementById("startStopBtn").textContent = "▶ Start";
+    } else {
+      state.clock.running = true;
+      state.clock.lastTick = Date.now();
+      document.getElementById("startStopBtn").textContent = "⏸ Pauze";
+      timerInterval = setInterval(tick, 1000);
+    }
+  }
+
+  function tick() {
+    var now = Date.now();
+    var diff = Math.floor((now - state.clock.lastTick) / 1000);
+    if (diff < 1) return;
+    state.clock.lastTick = now;
+    var max = state.settings.minsPerPeriod * 60;
+    for (var s = 0; s < diff; s++) {
+      if (state.clock.elapsedInPeriod < max) {
+        state.clock.elapsedInPeriod++;
+        state.matchPlayers.forEach(function(p) { if (p.onField) p.playSeconds++; });
+      }
+    }
+    save();
+    render();
+  }
+
+  function nextPeriod() {
+    if (state.clock.running) toggleClock();
+    if (state.clock.period < state.settings.periods) {
+      state.clock.period++;
+      state.clock.elapsedInPeriod = 0;
+    }
+    save();
+    render();
+  }
+
+  function resetPeriodClock() {
+    if (state.clock.running) toggleClock();
+    state.clock.elapsedInPeriod = 0;
+    save();
+    render();
+  }
+
+  function queueSub() {
+    var outN = document.getElementById("subOutSelect").value;
+    var inN = document.getElementById("subInSelect").value;
+    if (!outN || !inN) return;
+    if (state.queuedSubs.some(function(s) { return s.out === outN || s.in === inN; })) return;
+    state.queuedSubs.push({ out: outN, in: inN });
+    render();
+  }
+
+  function executeSubs() {
+    var maxOrder = Date.now();
+    state.queuedSubs.forEach(function(sub) {
+      var pOut = state.matchPlayers.find(function(p) { return p.name === sub.out; });
+      var pIn = state.matchPlayers.find(function(p) { return p.name === sub.in; });
+      if (pOut && pIn) {
+        pIn.onField = true;
+        pIn.slotIdx = pOut.slotIdx; // Invaller neemt vaste positie op het veld over
+        pOut.onField = false;
+        pOut.slotIdx = -1;
+        pOut.benchCount++;
+        pOut.benchOrder = ++maxOrder;
+      }
+    });
+    state.queuedSubs = [];
+    save();
+    render();
+  }
+
+  function changeScore(team, d) {
+    if (team === "our") {
+      state.score.our = Math.max(0, state.score.our + d);
+      if (d > 0) state.matchPlayers.forEach(function(p) { if (p.onField) p.plusMinus++; });
+    } else {
+      state.score.opp = Math.max(0, state.score.opp + d);
+      if (d > 0) state.matchPlayers.forEach(function(p) { if (p.onField) p.plusMinus--; });
+    }
+    save();
+    render();
+  }
+
+     function recordGoal() {
+    var sc = document.getElementById("goalScorerSelect").value;
+    var as = document.getElementById("goalAssistSelect").value;
+    if (!sc) {
+      alert("Kies eerst een doelpuntenmaker.");
+      return;
+    }
+    state.matchPlayers.forEach(function(p) {
+      if (p.name === sc) p.goals = (Number(p.goals) || 0) + 1;
+      if (as && as !== sc && p.name === as) p.assists = (Number(p.assists) || 0) + 1;
+    });
+
+    if (!state.goalLog) state.goalLog = [];
+    var elapsed = Number(state.clock.elapsedInPeriod) || 0;
+    var period = Number(state.clock.period) || 1;
+    var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+    var totalSecs = ((period - 1) * minsPerP * 60) + elapsed;
+    var min = Math.floor(totalSecs / 60) + 1;
+    var exactTime = String(Math.floor(totalSecs / 60)).padStart(2, "0") + ":" + String(totalSecs % 60).padStart(2, "0");
+
+    state.goalLog.push({
+      score: (state.score.our + 1) + "-" + state.score.opp,
+      minute: min + " (" + exactTime + ")",
+      period: period,
+      scorer: sc,
+      assist: (as && as !== sc) ? as : ""
+    });
+
+    document.getElementById("goalScorerSelect").value = "";
+    document.getElementById("goalAssistSelect").value = "";
+    changeScore("our", 1);
+  }
+
+  // --- BACKUP & CSV ---
+  function downloadBackup() {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "submanager_backup.json";
+    a.click();
+  }
+
+  function restoreBackup(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(ev) {
+      state = Object.assign({}, state, JSON.parse(ev.target.result));
+      state.clock.running = false;
+      save();
+      render();
+    };
+    r.readAsText(f);
+  }
+
+  function exportCSV() {
+    var slots = getActiveSlots();
+    var csv = "Nr;Speler;Positie;Speeltijd;Bank;Goals;Assists;PlusMin\n";
+    state.matchPlayers.forEach(function(p) {
+      var posLabel = (p.onField && p.slotIdx >= 0 && slots[p.slotIdx]) ? slots[p.slotIdx].pos : "Bank";
+      var t = Math.floor(p.playSeconds / 60) + ":" + String(p.playSeconds % 60).padStart(2, "0");
+      csv += [p.num, p.name, posLabel, t, p.benchCount, p.goals, p.assists, p.plusMinus].join(";") + "\n";
+    });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "submanager_" + state.settings.ourTeam + ".csv";
+    a.click();
+  }
+
+  // --- RENDERING ---
+  function renderPitch() {
+    var pitch = document.getElementById("footballPitch");
+    var oldNodes = pitch.querySelectorAll(".pitch-slot");
+    for (var i = 0; i < oldNodes.length; i++) oldNodes[i].remove();
+
+    var slots = getActiveSlots();
+    slots.forEach(function(slot, idx) {
+      var player = state.matchPlayers.find(function(p) { return p.onField && p.slotIdx === idx; });
+      var wrapper = document.createElement("div");
+      wrapper.className = "pitch-slot";
+      wrapper.style.left = slot.x + "%";
+      wrapper.style.top = slot.y + "%";
+
+      var circle = document.createElement("div");
+      circle.className = "slot-circle" + (slot.pos === "K" ? " gk" : "") + (!player ? " empty" : "") + (tapSelectedSlot === idx ? " selected-swap" : "");
+
+      if (player) {
+        circle.draggable = true;
+        circle.innerHTML = (player.num ? "<span>" + player.num + "</span>" : "") + "<span class='slot-pos-tag'>" + slot.pos + "</span>";
+        
+        // Desktop Drag & Drop
+        circle.ondragstart = function() { dragSourceSlot = idx; };
+        // Mobiel & Desktop Tik-om-te-wisselen
+        circle.onclick = function() {
+          if (tapSelectedSlot === null) {
+            tapSelectedSlot = idx;
+            renderPitch();
+          } else if (tapSelectedSlot === idx) {
+            tapSelectedSlot = null;
+            renderPitch();
+          } else {
+            var from = tapSelectedSlot;
+            tapSelectedSlot = null;
+            swapPitchSlots(from, idx);
+          }
+        };
+      } else {
+        circle.innerHTML = "<span class='slot-pos-tag'>" + slot.pos + "</span>";
+        circle.onclick = function() {
+          if (tapSelectedSlot !== null) {
+            var from = tapSelectedSlot;
+            tapSelectedSlot = null;
+            swapPitchSlots(from, idx);
+          }
+        };
+      }
+
+      // Drop-target op elke vaste positie (ook lege posities)
+      circle.ondragover = function(e) { e.preventDefault(); circle.classList.add("drag-over"); };
+      circle.ondragleave = function() { circle.classList.remove("drag-over"); };
+      circle.ondrop = function(e) {
+        e.preventDefault();
+        circle.classList.remove("drag-over");
+        if (dragSourceSlot !== null) {
+          var src = dragSourceSlot;
+          dragSourceSlot = null;
+          swapPitchSlots(src, idx);
+        }
+      };
+
+      var label = document.createElement("div");
+      label.className = "slot-name";
+      label.textContent = player ? player.name : "Vrij (" + slot.pos + ")";
+
+      wrapper.appendChild(circle);
+      wrapper.appendChild(label);
+      pitch.appendChild(wrapper);
+    });
+  }
+
+  function render() {
+    var slots = getActiveSlots();
+
+    // 1. Vaste ploeglijst
+    document.getElementById("squadCount").textContent = state.squad.length;
+    document.getElementById("squadListContainer").innerHTML = state.squad.map(function(p, i) {
+      return '<span class="tag">' + (p.num ? '<b>' + p.num + '</b> ' : '') + p.name + ' <button type="button" onclick="removeSquadPlayer(' + i + ')">×</button></span>';
+    }).join("") || "<small style='color:#6b7280'>Voeg spelers toe of plak vanuit Excel.</small>";
+
+    // 2. Trainers & Tegenstanders
+    document.getElementById("trainerListContainer").innerHTML = state.trainers.map(function(t, i) {
+      return '<span class="tag tag-trainer">' + t + ' <button type="button" onclick="removeTrainer(' + i + ')">×</button></span>';
+    }).join("");
+
+    document.getElementById("oppListContainer").innerHTML = state.opponents.map(function(o, i) {
+      return '<span class="tag tag-opp">' + o + ' <button type="button" onclick="removeOpponent(' + i + ')">×</button></span>';
+    }).join("");
+    // Dropdowns vullen (veilig met controle)
+    var coachSel = document.getElementById("coachSelect");
+    var delSel = document.getElementById("delegateSelect");
+    var tOpts = '<option value="">-- Kies uit staf --</option>' + state.trainers.map(function(t) { return '<option value="' + t + '">' + t + '</option>'; }).join("");
+    if (coachSel) { coachSel.innerHTML = tOpts; coachSel.value = state.settings.coach; }
+    if (delSel) { delSel.innerHTML = tOpts; delSel.value = state.settings.delegate; }
+
+    var oppSel = document.getElementById("oppSelectDropdown");
+    if (oppSel) {
+      oppSel.innerHTML = '<option value="">-- Kies uit lijst --</option>' + state.opponents.map(function(o) { return '<option value="' + o + '">' + o + '</option>'; }).join("");
+      if (state.opponents.indexOf(state.settings.oppTeam) > -1) oppSel.value = state.settings.oppTeam;
+    }
+
+       document.getElementById("ourTeam").value = state.settings.ourTeam;
+    document.getElementById("oppTeam").value = state.settings.oppTeam;
+    document.getElementById("gameFormat").value = state.settings.format;
+    populateFormationDropdown();
+    document.getElementById("formationSelect").value = state.settings.formation;
+    document.getElementById("playersOnFieldCount").value = state.settings.fieldCount;
+    document.getElementById("totalPeriods").value = state.settings.periods;
+    document.getElementById("minsPerPeriod").value = state.settings.minsPerPeriod;
+    document.getElementById("formatSummaryLabel").textContent = state.settings.format + " · " + state.settings.formation;
+
+    // 3. Spelerselectie dropdown
+    var ddHtml = '<option value="">-- Selecteer speler --</option>';
+    state.squad.forEach(function(p) {
+      if (!state.matchPlayers.some(function(mp) { return mp.name === p.name; })) {
+        ddHtml += '<option value="' + p.name + '">' + (p.num ? '#' + p.num + ' ' : '') + p.name + '</option>';
+      }
+    });
+    document.getElementById("squadDropdown").innerHTML = ddHtml;
+
+    // 4. Wedstrijdselectie lijst met positie-dropdown
+    document.getElementById("matchSquadCount").textContent = state.matchPlayers.length;
+    var mpHtml = "";
+    state.matchPlayers.forEach(function(p, idx) {
+      var posOptions = '<option value="bench"' + (!p.onField ? ' selected' : '') + '>Bank</option>';
+      slots.forEach(function(sl, sIdx) {
+        var occ = state.matchPlayers.find(function(other, oIdx) { return oIdx !== idx && other.onField && other.slotIdx === sIdx; });
+        var occText = occ ? ' (' + occ.name + ')' : '';
+        posOptions += '<option value="' + sIdx + '"' + (p.onField && p.slotIdx === sIdx ? ' selected' : '') + '>' + sl.pos + occText + '</option>';
+      });
+            mpHtml += '<div class="player-row">' +
+        '<div class="flex-row" style="gap:8px; flex-wrap:nowrap">' +
+          '<input type="number" min="1" max="99" placeholder="Nr" value="' + (p.num || '') + '" onchange="changeMatchPlayerNum(' + idx + ', this.value)" onkeypress="if(event.key===\'Enter\') this.blur()" style="width:56px; padding:5px 4px; font-weight:700; text-align:center; font-size:0.85rem">' +
+          (p.photo ? '<img src="' + p.photo + '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #dc2626">' : '') +
+          '<b>' + p.name + '</b>' +
+          '<button type="button" class="btn-outline btn-sm" style="padding:2px 6px;min-height:28px;font-size:0.75rem" data-player="' + p.name.replace(/"/g, '&quot;') + '" onclick="triggerPlayerPhoto(this.dataset.player)" title="Foto uploaden">📷</button>' +
+        '</div>' +
+        '<div class="flex-row">' +
+          '<select style="width:auto; padding:5px 8px; font-size:0.85rem" onchange="assignPlayerToSlot(' + idx + ', this.value)">' + posOptions + '</select>' +
+          '<button type="button" class="btn-outline btn-sm" style="color:var(--danger)" onclick="removeMatchPlayer(' + idx + ')">✕</button>' +
+        '</div>' +
+      '</div>';
+
+          });
+    document.getElementById("matchPlayersList").innerHTML = mpHtml;
+
+    // 5. Scorebord & Klok
+    document.getElementById("labelOurTeam").textContent = state.settings.ourTeam;
+    document.getElementById("labelOppTeam").textContent = state.settings.oppTeam;
+    document.getElementById("ourScore").textContent = state.score.our;
+    document.getElementById("oppScore").textContent = state.score.opp;
+    var rem = Math.max(0, state.settings.minsPerPeriod * 60 - state.clock.elapsedInPeriod);
+    document.getElementById("clockDisplay").textContent = String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
+    document.getElementById("currentPeriodDisplay").textContent = state.clock.period;
+    document.getElementById("totalPeriodsDisplay").textContent = state.settings.periods;
+
+        // 6. Wissels & Doelpunten dropdowns
+    var outOpts = "", inOpts = "", allOpts = '<option value="">-- Kies --</option>';
+    var benchList = [];
+    state.matchPlayers.forEach(function(pl) {
+      var lbl = (pl.num ? pl.num + ' ' : '') + pl.name;
+      allOpts += '<option value="' + pl.name + '">' + lbl + '</option>';
+      if (pl.onField) {
+        var posTxt = (pl.slotIdx >= 0 && slots[pl.slotIdx]) ? slots[pl.slotIdx].pos + ' · ' : '';
+        outOpts += '<option value="' + pl.name + '">' + posTxt + lbl + ' (' + pl.benchCount + 'x)</option>';
+      } else {
+        benchList.push(pl);
+      }
+    });
+    benchList.sort(function(a, b) { return a.benchOrder - b.benchOrder; });
+    benchList.forEach(function(b) {
+      var lbl = (b.num ? b.num + ' ' : '') + b.name;
+      inOpts += '<option value="' + b.name + '">' + lbl + ' (' + b.benchCount + 'x)</option>';
+    });
+
+    if (window._lastOutOpts !== outOpts) {
+      window._lastOutOpts = outOpts;
+      var subOutEl = document.getElementById("subOutSelect");
+      var curOut = subOutEl.value;
+      subOutEl.innerHTML = outOpts;
+      if (curOut) subOutEl.value = curOut;
+    }
+    if (window._lastInOpts !== inOpts) {
+      window._lastInOpts = inOpts;
+      var subInEl = document.getElementById("subInSelect");
+      var curIn = subInEl.value;
+      subInEl.innerHTML = inOpts;
+      if (curIn) subInEl.value = curIn;
+    }
+    if (window._lastAllOpts !== allOpts) {
+      window._lastAllOpts = allOpts;
+      var scorerEl = document.getElementById("goalScorerSelect");
+      var assistEl = document.getElementById("goalAssistSelect");
+      var curScorer = scorerEl.value;
+      var curAssist = assistEl.value;
+      scorerEl.innerHTML = allOpts;
+      assistEl.innerHTML = allOpts;
+      if (curScorer) scorerEl.value = curScorer;
+      if (curAssist) assistEl.value = curAssist;
+    }
+
+    document.getElementById("queuedSubsList").innerHTML = state.queuedSubs.map(function(s, i) {
+      return '<div class="player-row"><span><b>' + s.out + '</b> ➔ <b>' + s.in + '</b></span><button type="button" class="btn-outline btn-sm" onclick="state.queuedSubs.splice(' + i + ',1);render()">✕</button></div>';
+    }).join("");
+    document.getElementById("confirmSubsBtn").style.display = state.queuedSubs.length > 0 ? "block" : "none";
+
+            // 7. Statistieken
+    document.getElementById("statsTableBody").innerHTML = state.matchPlayers.map(function(sp) {
+      var pm = Math.floor(sp.playSeconds / 60) + ":" + String(sp.playSeconds % 60).padStart(2, "0");
+      var posName = (sp.onField && sp.slotIdx >= 0 && slots[sp.slotIdx]) ? slots[sp.slotIdx].pos : "Bank";
+      return '<tr><td>' + (sp.num ? sp.num : '-') + '</td><td><b>' + sp.name + '</b></td><td><span class="badge ' + (sp.onField ? 'badge-field' : 'badge-bench') + '">' + posName + '</span></td><td>' + pm + '</td><td>' + sp.benchCount + '</td><td>' + sp.goals + '/' + sp.assists + '</td><td>' + sp.plusMinus + '</td></tr>';
+    }).join("");
+
+    var gLog = state.goalLog || [];
+    var gLogEl = document.getElementById("goalLogContainer");
+    if (!gLogEl) {
+      gLogEl = document.createElement("div");
+      gLogEl.id = "goalLogContainer";
+      gLogEl.style.marginTop = "10px";
+      gLogEl.style.fontSize = "0.85rem";
+      var tbl = document.getElementById("statsTableBody").closest("div");
+      tbl.parentNode.insertBefore(gLogEl, tbl.nextSibling);
+    }
+       gLogEl.innerHTML = gLog.length > 0
+      ? "<b>⚽ Doelpuntenoverzicht (" + gLog.length + "):</b><ul style='margin:6px 0 0 18px; padding:0; line-height:1.6'>" +
+        gLog.map(function(g) {
+          var minTekst = String(g.minute).replace("'", "");
+          var perTekst = g.period ? " (Periode " + g.period + ")" : "";
+          return "<li><b>" + g.score + "</b> · Minuut " + minTekst + perTekst + " – <b>" + g.scorer + "</b>" + (g.assist ? " <i>(assist: " + g.assist + ")</i>" : "") + "</li>";
+        }).join("") + "</ul>"
+      : "";
+
+    renderPitch();
+  }
+
+  load();
+    var printHdr = document.getElementById("printMatchHeader");
+    if (!printHdr) {
+      printHdr = document.createElement("div");
+      printHdr.id = "printMatchHeader";
+      document.body.insertBefore(printHdr, document.body.firstChild);
+    }
+    var vandaag = new Date().toLocaleDateString("nl-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    var stafLijst = [];
+    if (state.settings.coach) stafLijst.push("Trainer: " + state.settings.coach);
+    if (state.settings.delegate) stafLijst.push("Afgevaardigde: " + state.settings.delegate);
+
+    printHdr.innerHTML =
+      "<h2 style='margin:0 0 4px; color:#dc2626'>⚽ " + state.settings.ourTeam + " vs " + state.settings.oppTeam + " (" + state.settings.homeAway + ")</h2>" +
+      "<div style='font-size:0.95rem; margin-bottom:4px'><b>Eindstand:</b> " + state.score.our + " - " + state.score.opp + " &nbsp;|&nbsp; <b>Spelvorm:</b> " + state.settings.format + " (" + state.settings.formation + ")</div>" +
+      "<div style='font-size:0.85rem; color:#4b5563'><b>Datum:</b> " + vandaag + (stafLijst.length > 0 ? " &nbsp;|&nbsp; <b>Staf:</b> " + stafLijst.join(" · ") : "") + "</div>";
+
+  render();
+  document.getElementById("appStatus").textContent = "✓ Klaar voor gebruik";
+</script>
+<script>
+  // Offline modus: registreer de service worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+
+  // Houd het scherm aan langs het veld (Wake Lock)
+  var wakeLock = null;
+  async function keepScreenAwake() {
+    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', function () { wakeLock = null; });
+    } catch (err) {
+      wakeLock = null; // bv. batterijbesparing actief of niet toegestaan
+    }
+  }
+  // Browsers vereisen een gebruikersactie: eerste aanraking en het starten van de klok
+  document.addEventListener('pointerdown', keepScreenAwake);
+  var startBtn = document.getElementById('startStopBtn');
+  if (startBtn) startBtn.addEventListener('click', keepScreenAwake);
+  // Het slot vervalt bij wisselen van app of vergrendelen: opnieuw aanvragen bij terugkeer
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') keepScreenAwake();
+  });
+</script>
+<input type="file" id="playerPhotoInput" accept="image/*" style="display:none" onchange="handlePlayerPhotoUpload(event)">
+<script>
+  var currentPhotoPlayer = "";
+
+  // Verkleint foto's automatisch zodat de app snel blijft
+  function resizeImageFile(file, maxSize, callback) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var canvas = document.createElement('canvas');
+        var w = img.width, h = img.height;
+        if (w > h) { if (w > maxSize) { h *= maxSize / w; w = maxSize; } }
+        else { if (h > maxSize) { w *= maxSize / h; h = maxSize; } }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL('image/jpeg', 0.75));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Clublogo uploaden en overal tonen
+  function uploadClubLogo(event) {
+    var file = event.target.files[0];
+    if (!file) return;
+    resizeImageFile(file, 160, function (dataUrl) {
+      state.settings.clubLogo = dataUrl;
+      save();
+      applyClubLogo();
+    });
+  }
+
+  function applyClubLogo() {
+    var logo = state.settings && state.settings.clubLogo;
+    var hdrImg = document.getElementById('headerClubLogo');
+    var hdrBall = document.getElementById('headerBallIcon');
+    if (logo && hdrImg) {
+      hdrImg.src = logo;
+      hdrImg.style.display = 'inline-block';
+      if (hdrBall) hdrBall.style.display = 'none';
+    }
+  }
+
+  // Spelerfoto kiezen en koppelen
+  function triggerPlayerPhoto(playerName) {
+    currentPhotoPlayer = playerName;
+    document.getElementById('playerPhotoInput').click();
+  }
+
+  function handlePlayerPhotoUpload(event) {
+    var file = event.target.files[0];
+    if (!file || !currentPhotoPlayer) return;
+    resizeImageFile(file, 140, function (dataUrl) {
+      state.squad.forEach(function (s) { if (s.name === currentPhotoPlayer) s.photo = dataUrl; });
+      state.matchPlayers.forEach(function (mp) { if (mp.name === currentPhotoPlayer) mp.photo = dataUrl; });
+      save();
+      render();
+    });
+    event.target.value = '';
+  }
+
+  // Zorg dat spelerfoto's ook zichtbaar zijn op het voetbalveld en bij oproepen
+  var origAddMatchPlayer = addMatchPlayerByName;
+  addMatchPlayerByName = function (name) {
+    origAddMatchPlayer(name);
+    var sq = state.squad.find(function (s) { return s.name === name; });
+    var mp = state.matchPlayers.find(function (m) { return m.name === name; });
+    if (sq && sq.photo && mp) mp.photo = sq.photo;
+  };
+
+  var origRenderPitch = renderPitch;
+  renderPitch = function () {
+    origRenderPitch();
+    applyClubLogo();
+    var slots = getActiveSlots();
+    var pitchSlots = document.querySelectorAll('#footballPitch .pitch-slot');
+    slots.forEach(function (slot, idx) {
+      var player = state.matchPlayers.find(function (p) { return p.onField && p.slotIdx === idx; });
+      if (player && player.photo && pitchSlots[idx]) {
+        var circle = pitchSlots[idx].querySelector('.slot-circle');
+        if (circle) {
+          circle.style.backgroundImage = 'url(' + player.photo + ')';
+          circle.style.backgroundSize = 'cover';
+          circle.style.backgroundPosition = 'center';
+          circle.style.color = '#fff';
+          circle.style.textShadow = '0 1px 3px #000, 0 0 4px #000';
+        }
+      }
+    });
+  };
+
+  applyClubLogo();
+  renderPitch();
+</script>
+<script>
+  // Wedstrijdverslag opslaan & laden
+  function saveMatchNotes() {
+    var el = document.getElementById('matchNotes');
+    if (el) {
+      state.matchNotes = el.value;
+      save();
+    }
+  }
+
+  function loadMatchNotes() {
+    var el = document.getElementById('matchNotes');
+    if (el) el.value = state.matchNotes || '';
+  }
+
+  // Zorg dat bij 'Nieuwe wedstrijd starten' ook het verslag leeg wordt gemaakt
+  var origNewMatch = newMatch;
+  newMatch = function () {
+    origNewMatch();
+    state.matchNotes = '';
+    save();
+    loadMatchNotes();
+  };
+
+  // Zorg dat bij Back-up herstellen ook het verslag terugkomt
+  var origRenderNotes = render;
+  render = function () {
+    origRenderNotes();
+    loadMatchNotes();
+  };
+
+  loadMatchNotes();
+</script>
+<script>
+  // Gele & rode kaarten registreren met exacte minuut
+  function recordCard(type) {
+    var pl = document.getElementById('cardPlayerSelect').value;
+    if (!pl) {
+      alert('Kies eerst een speler voor de ' + type.toLowerCase() + 'e kaart.');
+      return;
+    }
+    if (!state.cardLog) state.cardLog = [];
+
+    var elapsed = Number(state.clock.elapsedInPeriod) || 0;
+    var period = Number(state.clock.period) || 1;
+    var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+    var totalSecs = ((period - 1) * minsPerP * 60) + elapsed;
+    var min = Math.floor(totalSecs / 60) + 1;
+    var exactTime = String(Math.floor(totalSecs / 60)).padStart(2, '0') + ':' + String(totalSecs % 60).padStart(2, '0');
+
+    state.cardLog.push({
+      type: type,
+      player: pl,
+      minute: min + ' (' + exactTime + ')',
+      period: period
+    });
+
+    document.getElementById('cardPlayerSelect').value = '';
+    save();
+    render();
+  }
+
+  function removeCardLog(idx) {
+    if (state.cardLog) {
+      state.cardLog.splice(idx, 1);
+      save();
+      render();
+    }
+  }
+
+  // Koppel aan bestaande render- en reset-functies
+  var origRenderCards = render;
+  render = function () {
+    origRenderCards();
+
+    // Vul speler-dropdown voor kaarten
+    var cardSel = document.getElementById('cardPlayerSelect');
+    if (cardSel) {
+      var curCardPl = cardSel.value;
+      var opts = '<option value="">-- Kies speler --</option>';
+      state.matchPlayers.forEach(function (pl) {
+        var lbl = (pl.num ? pl.num + ' ' : '') + pl.name;
+        opts += '<option value="' + pl.name + '">' + lbl + '</option>';
+      });
+      cardSel.innerHTML = opts;
+      if (curCardPl) cardSel.value = curCardPl;
+    }
+
+    // Toon overzicht onder statistieken (ook voor PDF-afdruk)
+    var cLog = state.cardLog || [];
+    var cLogEl = document.getElementById('cardLogContainer');
+    if (!cLogEl) {
+      cLogEl = document.createElement('div');
+      cLogEl.id = 'cardLogContainer';
+      cLogEl.style.marginTop = '10px';
+      cLogEl.style.fontSize = '0.85rem';
+      var anchor = document.getElementById('goalLogContainer') || document.getElementById('statsTableBody').closest('div');
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(cLogEl, anchor.nextSibling);
+      }
+    }
+
+    cLogEl.innerHTML = cLog.length > 0
+      ? "<b>🟨🟥 Kaartenoverzicht (" + cLog.length + "):</b><ul style='margin:6px 0 0 18px; padding:0; line-height:1.7'>" +
+        cLog.map(function (c, i) {
+          var icon = c.type === 'Geel' ? '🟨' : '🟥';
+          var perTxt = c.period ? ' (Periode ' + c.period + ')' : '';
+          return "<li>" + icon + " <b>" + c.type + "</b> · Minuut " + c.minute + perTxt + " – <b>" + c.player + "</b> <button type='button' class='btn-outline btn-sm no-print' style='padding:1px 6px;min-height:22px;font-size:0.75rem;margin-left:4px' onclick='removeCardLog(" + i + ")'>✕</button></li>";
+        }).join('') + "</ul>"
+      : "";
+  };
+
+  var origNewMatchCards = newMatch;
+  newMatch = function () {
+    origNewMatchCards();
+    state.cardLog = [];
+    save();
+    render();
+  };
+
+  render();
+</script>
+<script>
+  var customPositionMode = false;
+
+  // Laad eerder opgeslagen eigen formaties bij opstarten
+  function loadSavedCustomFormations() {
+    if (!state.customFormations) state.customFormations = { "5v5": {}, "8v8": {}, "11v11": {} };
+    ["5v5", "8v8", "11v11"].forEach(function (fmt) {
+      if (state.customFormations[fmt]) {
+        Object.keys(state.customFormations[fmt]).forEach(function (fName) {
+          FORMATIONS[fmt][fName] = state.customFormations[fmt][fName];
+        });
+      }
+    });
+  }
+
+  function toggleCustomPositionMode() {
+    customPositionMode = !customPositionMode;
+    var btn = document.getElementById("toggleCustomPosBtn");
+    var saveBtn = document.getElementById("saveCustomFormBtn");
+    if (customPositionMode) {
+      btn.textContent = "✏️ Posities zelf verslepen: AAN (sleep rondjes)";
+      btn.style.background = "#dc2626";
+      btn.style.color = "#fff";
+      saveBtn.style.display = "inline-block";
+    } else {
+      btn.textContent = "✏️ Posities zelf verslepen: UIT";
+      btn.style.background = "#fff";
+      btn.style.color = "#111827";
+      saveBtn.style.display = "none";
+    }
+    renderPitch();
+  }
+
+  function saveCustomFormation() {
+    var fmt = state.settings.format === "custom" ? "8v8" : state.settings.format;
+    var naam = prompt("Geef een naam aan jouw " + fmt + " formatie (bijv. 'Eigen 1-2-3-2' of 'Aanvallend'):");
+    if (!naam || !naam.trim()) return;
+    naam = "⭐ " + naam.trim();
+
+    var huidigeSlots = JSON.parse(JSON.stringify(getActiveSlots()));
+    if (!state.customFormations) state.customFormations = { "5v5": {}, "8v8": {}, "11v11": {} };
+    if (!state.customFormations[fmt]) state.customFormations[fmt] = {};
+
+    state.customFormations[fmt][naam] = huidigeSlots;
+    FORMATIONS[fmt][naam] = huidigeSlots;
+    state.settings.formation = naam;
+
+    customPositionMode = false;
+    var btn = document.getElementById("toggleCustomPosBtn");
+    btn.textContent = "✏️ Posities zelf verslepen: UIT";
+    btn.style.background = "#fff";
+    btn.style.color = "#111827";
+    document.getElementById("saveCustomFormBtn").style.display = "none";
+
+    save();
+    render();
+    alert("Formatie '" + naam + "' opgeslagen onder " + fmt + "!");
+  }
+
+  function deleteCustomFormation() {
+    var fmt = state.settings.format === "custom" ? "8v8" : state.settings.format;
+    var cur = state.settings.formation;
+    if (!state.customFormations || !state.customFormations[fmt] || !state.customFormations[fmt][cur]) return;
+    if (!confirm("Eigen formatie '" + cur + "' verwijderen?")) return;
+
+    delete state.customFormations[fmt][cur];
+    delete FORMATIONS[fmt][cur];
+    state.settings.formation = Object.keys(FORMATIONS[fmt])[0];
+    save();
+    render();
+  }
+
+  // Maak vrij slepen mogelijk op muis én touchscreen wanneer 'Posities zelf verslepen' AAN staat
+  var origRenderPitchCustom = renderPitch;
+  renderPitch = function () {
+    loadSavedCustomFormations();
+    origRenderPitchCustom();
+
+    var fmt = state.settings.format === "custom" ? "8v8" : state.settings.format;
+    var isCustom = state.customFormations && state.customFormations[fmt] && state.customFormations[fmt][state.settings.formation];
+    var delBtn = document.getElementById("delCustomFormBtn");
+    if (delBtn) delBtn.style.display = isCustom ? "inline-block" : "none";
+
+    if (!customPositionMode) return;
+
+    var pitch = document.getElementById("footballPitch");
+    var slots = getActiveSlots();
+    var slotEls = pitch.querySelectorAll(".pitch-slot");
+
+    slotEls.forEach(function (el, idx) {
+      var circle = el.querySelector(".slot-circle");
+      if (!circle || !slots[idx]) return;
+
+      circle.draggable = false;
+      circle.style.cursor = "move";
+      circle.style.borderColor = "#facc15";
+      circle.style.boxShadow = "0 0 0 3px rgba(250,204,21,0.6)";
+
+      // Tik op label om eventueel positienaam aan te passen (bijv. CAM, LCV)
+      var nameTag = el.querySelector(".slot-name");
+      if (nameTag) {
+        nameTag.style.cursor = "pointer";
+        nameTag.title = "Tik om positienaam te wijzigen";
+        nameTag.onclick = function (e) {
+          e.stopPropagation();
+          var nieuwPos = prompt("Positienaam wijzigen (bijv. CV, CAM, LA):", slots[idx].pos);
+          if (nieuwPos && nieuwPos.trim()) {
+            slots[idx].pos = nieuwPos.trim().toUpperCase();
+            save();
+            render();
+          }
+        };
+      }
+
+      // Vrij slepen met vinger of muis over het veld
+      circle.onpointerdown = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        circle.setPointerCapture(e.pointerId);
+
+        function onMove(ev) {
+          var rect = pitch.getBoundingClientRect();
+          var x = Math.round(((ev.clientX - rect.left) / rect.width) * 100);
+          var y = Math.round(((ev.clientY - rect.top) / rect.height) * 100);
+          x = Math.max(8, Math.min(92, x));
+          y = Math.max(8, Math.min(94, y));
+          slots[idx].x = x;
+          slots[idx].y = y;
+          el.style.left = x + "%";
+          el.style.top = y + "%";
+        }
+
+        function onUp(ev) {
+          circle.releasePointerCapture(ev.pointerId);
+          circle.removeEventListener("pointermove", onMove);
+          circle.removeEventListener("pointerup", onUp);
+          save();
+        }
+
+        circle.addEventListener("pointermove", onMove);
+        circle.addEventListener("pointerup", onUp);
+      };
+    });
+  };
+
+  loadSavedCustomFormations();
+  render();
+</script>
+<script>
+  var DEFAULT_PREFS = {
+    primary: "#dc2626",
+    darkMode: "light",
+    fontSize: "100%",
+    pitchColor: "green",
+    order: ["clubDetails", "matchDetails", "pitchDetails", "clockBox", "subCard", "goalCard", "cardCard", "analysisDetails"],
+    hidden: []
+  };
+
+  function getUserPrefs() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("ksvo_user_layout"));
+      var merged = Object.assign({}, DEFAULT_PREFS, saved || {});
+      if (!Array.isArray(merged.hidden)) merged.hidden = [];
+      return merged;
+    } catch (e) { return Object.assign({}, DEFAULT_PREFS); }
+  }
+
+  function saveUserPrefs(prefs) {
+    localStorage.setItem("ksvo_user_layout", JSON.stringify(prefs));
+  }
+
+  function toggleLayoutModal() {
+    var m = document.getElementById("layoutModal");
+    m.style.display = (m.style.display === "none") ? "block" : "none";
+    if (m.style.display === "block") renderOrderList();
+  }
+
+  function setPresetColor(hex) {
+    document.getElementById("prefPrimaryColor").value = hex;
+    updateUserTheme();
+  }
+
+  function updateUserTheme() {
+    var prefs = getUserPrefs();
+    prefs.primary = document.getElementById("prefPrimaryColor").value;
+    prefs.darkMode = document.getElementById("prefDarkMode").value;
+    prefs.fontSize = document.getElementById("prefFontSize").value;
+    prefs.pitchColor = document.getElementById("prefPitchColor").value;
+    saveUserPrefs(prefs);
+    applyUserTheme();
+  }
+
+  function resetUserTheme() {
+    localStorage.removeItem("ksvo_user_layout");
+    applyUserTheme();
+    renderOrderList();
+  }
+
+  function toggleSectionVisibility(id) {
+    var prefs = getUserPrefs();
+    var pos = prefs.hidden.indexOf(id);
+    if (pos > -1) {
+      prefs.hidden.splice(pos, 1);
+    } else {
+      prefs.hidden.push(id);
+    }
+    saveUserPrefs(prefs);
+    applyUserTheme();
+    renderOrderList();
+  }
+
+  function tagMainSections() {
+    var map = [
+      { id: "clubDetails", selector: "#clubDetails" },
+      { id: "matchDetails", matchText: "Wedstrijdgegevens" },
+      { id: "pitchDetails", matchText: "Vaste Veldposities" },
+      { id: "clockBox", selector: ".clock-box" },
+      { id: "subCard", matchText: "Wisselen" },
+      { id: "goalCard", matchText: "Doelpunt registreren" },
+      { id: "cardCard", matchText: "Kaart registreren" },
+      { id: "analysisDetails", selector: "#analysisDetails" }
+    ];
+    var children = Array.from(document.body.children);
+    map.forEach(function (item) {
+      if (item.selector) {
+        var el = document.querySelector(item.selector);
+        if (el) el.id = item.id;
+      } else {
+        var found = children.find(function (c) { return c.textContent && c.textContent.indexOf(item.matchText) > -1 && (c.tagName === "DETAILS" || c.classList.contains("card")); });
+        if (found) found.id = item.id;
+      }
+    });
+  }
+
+  var SECTION_LABELS = {
+    clubDetails: "📋 Ploeglijst & Staf",
+    matchDetails: "⚙ Wedstrijdgegevens",
+    pitchDetails: "👥 Veldopstelling",
+    clockBox: "⏱ Scorebord & Klok",
+    subCard: "🔄 Wisselen",
+    goalCard: "⚽ Doelpunt registreren",
+    cardCard: "🟨🟥 Kaarten registreren",
+    analysisDetails: "📊 Speeltijd & Analyse"
+  };
+
+  function renderOrderList() {
+    var prefs = getUserPrefs();
+    var container = document.getElementById("sectionOrderList");
+    if (!container) return;
+    container.innerHTML = prefs.order.map(function (id, idx) {
+      if (!document.getElementById(id)) return "";
+      var isHidden = prefs.hidden.indexOf(id) > -1;
+      var eyeBtnStyle = isHidden
+        ? "min-height:30px;padding:2px 8px;background:#fee2e2;color:#991b1b;border-color:#fca5a5;"
+        : "min-height:30px;padding:2px 8px;";
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid var(--border);font-size:0.9rem;' + (isHidden ? 'opacity:0.55;' : '') + '">' +
+        '<span>' + (SECTION_LABELS[id] || id) + '</span>' +
+        '<div class="flex-row" style="gap:4px;">' +
+          '<button type="button" class="btn-outline btn-sm" style="' + eyeBtnStyle + '" onclick="toggleSectionVisibility(\'' + id + '\')" title="Tonen of verbergen">' + (isHidden ? '🙈 Uit' : '👁️ Aan') + '</button>' +
+          '<button type="button" class="btn-outline btn-sm" style="min-height:30px;padding:2px 8px;" onclick="moveSection(' + idx + ',-1)">▲</button>' +
+          '<button type="button" class="btn-outline btn-sm" style="min-height:30px;padding:2px 8px;" onclick="moveSection(' + idx + ',1)">▼</button>' +
+        '</div></div>';
+    }).join("");
+  }
+
+  function moveSection(idx, dir) {
+    var prefs = getUserPrefs();
+    var target = idx + dir;
+    if (target < 0 || target >= prefs.order.length) return;
+    var tmp = prefs.order[idx];
+    prefs.order[idx] = prefs.order[target];
+    prefs.order[target] = tmp;
+    saveUserPrefs(prefs);
+    applyUserTheme();
+    renderOrderList();
+  }
+
+  function applyUserTheme() {
+    tagMainSections();
+    var prefs = getUserPrefs();
+    var root = document.documentElement.style;
+
+    root.setProperty("--primary", prefs.primary);
+    root.setProperty("--primary-dark", prefs.primary);
+    root.setProperty("--primary-ink", prefs.primary);
+    document.documentElement.style.fontSize = prefs.fontSize;
+
+    if (prefs.darkMode === "dark") {
+      root.setProperty("--bg", "#111827");
+      root.setProperty("--card", "#1f2937");
+      root.setProperty("--text", "#f9fafb");
+      root.setProperty("--ink", "#f9fafb");
+      root.setProperty("--muted", "#9ca3af");
+      root.setProperty("--border", "#374151");
+      var modal = document.getElementById("layoutModal");
+      if (modal) { modal.style.background = "#1f2937"; modal.style.color = "#f9fafb"; }
+    } else {
+      root.setProperty("--bg", "#f3f4f6");
+      root.setProperty("--card", "#ffffff");
+      root.setProperty("--text", "#111827");
+      root.setProperty("--ink", "#111827");
+      root.setProperty("--muted", "#4b5563");
+      root.setProperty("--border", "#d1d5db");
+      var modalL = document.getElementById("layoutModal");
+      if (modalL) { modalL.style.background = "#ffffff"; modalL.style.color = "#111827"; }
+    }
+
+    var pitch = document.getElementById("footballPitch");
+    if (pitch) {
+      pitch.style.background = (prefs.pitchColor === "dark")
+        ? "linear-gradient(180deg, #14532d 0%, #166534 50%, #14532d 100%)"
+        : "linear-gradient(180deg, #2e7d32 0%, #388e3c 50%, #2e7d32 100%)";
+    }
+
+    // Volgorde én zichtbaarheid (tonen/verbergen) toepassen
+    var anchor = document.getElementById("layoutModal") || document.querySelector(".header-bar");
+    prefs.order.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) {
+        el.style.display = (prefs.hidden.indexOf(id) > -1) ? "none" : "";
+        if (anchor && anchor.parentNode) {
+          anchor.parentNode.insertBefore(el, anchor.nextSibling);
+          anchor = el;
+        }
+      }
+    });
+
+    if (document.getElementById("prefPrimaryColor")) document.getElementById("prefPrimaryColor").value = prefs.primary;
+    if (document.getElementById("prefDarkMode")) document.getElementById("prefDarkMode").value = prefs.darkMode;
+    if (document.getElementById("prefFontSize")) document.getElementById("prefFontSize").value = prefs.fontSize;
+    if (document.getElementById("prefPitchColor")) document.getElementById("prefPitchColor").value = prefs.pitchColor;
+  }
+
+  applyUserTheme();
+</script>
+<script>
+  function toggleHamburgerMenu() {
+    var menu = document.getElementById("hamburgerDropdown");
+    if (!menu) return;
+    var isOpen = (menu.style.display === "block");
+    menu.style.display = isOpen ? "none" : "block";
+    if (!isOpen) renderHamburgerTabs();
+  }
+
+  function renderHamburgerTabs() {
+    var container = document.getElementById("hamburgerSectionChecks");
+    if (!container) return;
+    var prefs = getUserPrefs();
+
+    var html = '<button type="button" class="btn-primary btn-sm" style="width:100%; text-align:left; margin-bottom:2px;" onclick="showAllSectionsFromMenu()">👁️ Alles tonen (Overzicht)</button>';
+
+    html += prefs.order.map(function (id) {
+      if (!document.getElementById(id)) return "";
+      return '<button type="button" class="btn-outline btn-sm" style="width:100%; text-align:left; font-weight:700;" onclick="openSectionTab(\'' + id + '\')">' +
+        (SECTION_LABELS[id] || id) +
+      '</button>';
+    }).join("");
+
+    container.innerHTML = html;
+  }
+
+  // Open alleen het gekozen tabblad (plus het scorebord zodat je de klok altijd blijft zien)
+  function openSectionTab(id) {
+    var prefs = getUserPrefs();
+    prefs.order.forEach(function (secId) {
+      var el = document.getElementById(secId);
+      if (!el) return;
+      if (secId === id || secId === "clockBox") {
+        el.style.display = "";
+        if (el.tagName === "DETAILS") el.open = true;
+      } else {
+        el.style.display = "none";
+      }
+    });
+    toggleHamburgerMenu();
+    var target = document.getElementById(id);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Keer terug naar het volledige overzicht met alle onderdelen
+  function showAllSectionsFromMenu() {
+    var prefs = getUserPrefs();
+    prefs.hidden = [];
+    saveUserPrefs(prefs);
+    applyUserTheme();
+    toggleHamburgerMenu();
+  }
+
+  // Sluit het hamburger-menu automatisch als je ergens buiten het menu klikt
+  document.addEventListener("click", function (e) {
+    var menu = document.getElementById("hamburgerDropdown");
+    var btn = document.getElementById("hamburgerBtn");
+    if (menu && menu.style.display === "block" && !menu.contains(e.target) && e.target !== btn) {
+      menu.style.display = "none";
+    }
+  });
+</script>
+<script>
+  // Toon de ingevulde clubnaam automatisch naast 'Submanager' in de rode balk
+  function updateHeaderClubName() {
+    var naamEl = document.getElementById("headerClubName");
+    if (!naamEl) return;
+    var ploeg = (state && state.settings && state.settings.ourTeam) ? state.settings.ourTeam.trim() : "";
+    naamEl.textContent = (ploeg && ploeg !== "Wij") ? "· " + ploeg : "";
+  }
+
+  var origSaveSettingsClub = saveSettings;
+  saveSettings = function () {
+    origSaveSettingsClub();
+    updateHeaderClubName();
+  };
+
+  var origRenderClub = render;
+  render = function () {
+    origRenderClub();
+    updateHeaderClubName();
+  };
+
+  updateHeaderClubName();
+</script>
+<script>
+  // Werk naam en kleur van de tegenstander bij in het scorebord & de klok
+  function updateOpponentScoreboardStyle() {
+    // Zorg dat de dropdown de gekozen tegenstander blijft tonen als die in de lijst staat
+    var oppDrop = document.getElementById("oppSelectDropdown");
+    if (oppDrop && state && state.settings && state.settings.oppTeam) {
+      if (state.opponents && state.opponents.indexOf(state.settings.oppTeam) > -1) {
+        oppDrop.value = state.settings.oppTeam;
+      }
+    }
+
+    var colorInput = document.getElementById("oppColor");
+    var oppColor = (state && state.settings && state.settings.oppColor) ? state.settings.oppColor : "#2563eb";
+    if (colorInput && colorInput.value !== oppColor) {
+      colorInput.value = oppColor;
+    }
+
+    // Naam van de tegenstander in het scorebord voorzien van hun kleurlabel
+    var oppLabel = document.getElementById("labelOppTeam");
+    if (oppLabel) {
+      oppLabel.textContent = (state && state.settings && state.settings.oppTeam) ? state.settings.oppTeam : "Tegenstander";
+      oppLabel.style.background = oppColor;
+      oppLabel.style.color = "#ffffff";
+      oppLabel.style.padding = "3px 8px";
+      oppLabel.style.borderRadius = "8px";
+    }
+
+    // Geef de '+' knop van de tegenstander op het scorebord ook hun eigen kleur
+    var oppPlusBtn = document.querySelector(".score-board button[onclick=\"changeScore('opp', 1)\"]");
+    if (oppPlusBtn) {
+      oppPlusBtn.style.setProperty("background", oppColor, "important");
+      oppPlusBtn.style.setProperty("color", "#ffffff", "important");
+    }
+  }
+
+  var origSaveSettingsOpp = saveSettings;
+  saveSettings = function () {
+    var colorEl = document.getElementById("oppColor");
+    if (colorEl && state && state.settings) {
+      state.settings.oppColor = colorEl.value;
+    }
+    origSaveSettingsOpp();
+    updateOpponentScoreboardStyle();
+  };
+
+  var origRenderOpp = render;
+  render = function () {
+    origRenderOpp();
+    updateOpponentScoreboardStyle();
+  };
+
+  updateOpponentScoreboardStyle();
+</script>
+<script>
+   var TRANSLATIONS = {
+    nl: {
+      squadTitle: "📋 Ploeglijst, Trainers & Tegenstanders",
+      matchTitle: "⚙ Wedstrijdgegevens & Spelvorm",
+      pitchTitle: "👥 Selectie & Vaste Veldposities",
+      subTitle: "🔄 Wisselen",
+      goalTitle: "⚽ Doelpunt registreren",
+      cardTitle: "🟨🟥 Kaart registreren",
+      statsTitle: "📊 Speeltijd & Wedstrijdanalyse",
+      startBtn: "▶ Start",
+      pauseBtn: "⏸ Pauze",
+      nextPeriod: "Volgende periode",
+      resetClock: "Opnieuw",
+      confirmLineup: "✓ Beginopstelling bevestigen",
+      queueSub: "+ Wissel klaarzetten",
+      execSubs: "✓ Wissels uitvoeren (neemt positie over)",
+      confirmGoal: "✓ Doelpunt bevestigen",
+      yellowCard: "🟨 Gele kaart",
+      redCard: "🟥 Rode kaart",
+      savePdf: "📄 Opslaan als PDF",
+      exportCsv: "📋 CSV exporteren",
+      newMatch: "Nieuwe wedstrijd starten",
+      readyPill: "✓ Klaar voor gebruik",
+      periodLbl: "Periode",
+      notesLbl: "📝 Wedstrijdverslag & Belangrijke momenten:",
+      notesPh: "Noteer hier kansen, kaarten, blessures of een kort verslag...",
+      lblOurTeam: "Naam onze ploeg & Clublogo",
+      lblOppTeam: "Tegenstander & Kleur tegenstander",
+      lblCoach: "Coach / trainer",
+      lblDelegate: "Afgevaardigde",
+      lblFormat: "Spelvorm",
+      lblFormation: "Vaste Formatie",
+      lblHomeAway: "Wij spelen",
+      lblFieldCnt: "Spelers op veld",
+      lblPeriods: "Aantal periodes",
+      lblMins: "Minuten / periode",
+      lblOut: "Uit (staat op veld)",
+      lblIn: "In (staat op bank - wachtrij)",
+      lblScorer: "Doelpuntenmaker",
+      lblAssist: "Assisteerder (optioneel)",
+      lblCardPl: "Speler",
+      thNr: "Nr", thPlayer: "Speler", thPos: "Positie", thTime: "Tijd", thBench: "Bank",
+      menuShowAll: "👁️ Alles tonen (Overzicht)",
+      menuColors: "🎨 Kleur - Taal - Volgorde",
+      menuBackup: "💾 Back-up opslaan",
+      menuRestore: "📂 Back-up laden",
+      menuLock: "🔒 App vergrendelen",
+      sec_clubDetails: "📋 Ploeglijst & Staf",
+      sec_matchDetails: "⚙ Wedstrijdgegevens",
+      sec_pitchDetails: "👥 Veldopstelling",
+      sec_clockBox: "⏱ Scorebord & Klok",
+      sec_subCard: "🔄 Wisselen",
+      sec_goalCard: "⚽ Doelpunt registreren",
+      sec_cardCard: "🟨🟥 Kaarten registreren",
+      sec_analysisDetails: "📊 Speeltijd & Analyse",
+      addPlayerLbl: "Speler toevoegen (rugnummer + naam):",
+      playerNamePh: "Naam speler...",
+      addPlayerBtn: "+ Speler",
+      pasteExcelBtn: "📊 Plakken uit Excel / CSV",
+      importCsvBtn: "📁 Excel/CSV bestand importeren",
+      importListBtn: "✓ Lijst importeren",
+      trainersLbl: "Vaste Trainers / Staf:",
+      trainerPh: "Naam trainer...",
+      addStaffBtn: "+ Staf",
+      oppsLbl: "Tegenstanders (op voorhand):",
+      oppPh: "Naam tegenstander...",
+      addClubBtn: "+ Club",
+      callupLbl: "Speler oproepen uit ploeglijst:",
+      chooseBtn: "+ Kiezen",
+      allBtn: "Alles",
+      customPosOff: "✏️ Posities zelf verslepen: UIT",
+      customPosOn: "✏️ Posities zelf verslepen: AAN (sleep rondjes)",
+      saveFormBtn: "💾 Opslaan als eigen formatie",
+      delFormBtn: "🗑️ Verwijderen",
+      pitchNote: "Vaste posities op het veld: Sleep een speler op een andere positie (of tik op 2 spelers om ze te wisselen). Bankzitters krijgen bij bevestiging 1 bankbeurt.",
+      layoutTitle: "🎨 Eigen Weergave & Indeling",
+      closeBtn: "✕ Sluiten",
+      primaryColorLbl: "Hoofdkleur kiezen",
+      themeLbl: "Thema (Binnen / Buiten)",
+      fontSizeLbl: "Tekstgrootte op scherm",
+      pitchColorLbl: "Veldkleur",
+      orderLbl: "Volgorde van de onderdelen (verplaats omhoog/omlaag):",
+      resetThemeBtn: "↺ Standaard herstellen",
+      logoBtn: "🛡️ Logo"
+    },
+    fr: {
+      squadTitle: "📋 Effectif, Entraîneurs & Adversaires",
+      matchTitle: "⚙ Infos Match & Format",
+      pitchTitle: "👥 Sélection & Postes sur le terrain",
+      subTitle: "🔄 Remplacements",
+      goalTitle: "⚽ Enregistrer un but",
+      cardTitle: "🟨🟥 Enregistrer un carton",
+      statsTitle: "📊 Temps de jeu & Analyse",
+      startBtn: "▶ Démarrer",
+      pauseBtn: "⏸ Pause",
+      nextPeriod: "Période suivante",
+      resetClock: "Réinitialiser",
+      confirmLineup: "✓ Confirmer la composition",
+      queueSub: "+ Préparer le changement",
+      execSubs: "✓ Effectuer les changements",
+      confirmGoal: "✓ Confirmer le but",
+      yellowCard: "🟨 Carton jaune",
+      redCard: "🟥 Carton rouge",
+      savePdf: "📄 Enregistrer en PDF",
+      exportCsv: "📋 Exporter CSV",
+      newMatch: "Nouveau match",
+      readyPill: "✓ Prêt à l'emploi",
+      periodLbl: "Période",
+      notesLbl: "📝 Résumé du match & Moments clés :",
+      notesPh: "Notez ici les occasions, cartons, blessures ou faits marquants...",
+      lblOurTeam: "Nom de notre équipe & Logo",
+      lblOppTeam: "Adversaire & Couleur",
+      lblCoach: "Entraîneur / Coach",
+      lblDelegate: "Délégué",
+      lblFormat: "Format de jeu",
+      lblFormation: "Formation",
+      lblHomeAway: "Lieu du match",
+      lblFieldCnt: "Joueurs sur le terrain",
+      lblPeriods: "Nombre de périodes",
+      lblMins: "Minutes / période",
+      lblOut: "Sortant (sur le terrain)",
+      lblIn: "Entrant (sur le banc)",
+      lblScorer: "Buteur",
+      lblAssist: "Passeur (optionnel)",
+      lblCardPl: "Joueur",
+      thNr: "N°", thPlayer: "Joueur", thPos: "Poste", thTime: "Temps", thBench: "Banc",
+      menuShowAll: "👁️ Tout afficher (Vue d'ensemble)",
+      menuColors: "🎨 Couleur - Langue - Ordre",
+      menuBackup: "💾 Sauvegarder",
+      menuRestore: "📂 Charger sauvegarde",
+      menuLock: "🔒 Verrouiller l'app",
+      sec_clubDetails: "📋 Effectif & Staff",
+      sec_matchDetails: "⚙ Infos Match",
+      sec_pitchDetails: "👥 Composition",
+      sec_clockBox: "⏱ Score & Chrono",
+      sec_subCard: "🔄 Remplacements",
+      sec_goalCard: "⚽ Enregistrer un but",
+      sec_cardCard: "🟨🟥 Cartons",
+      sec_analysisDetails: "📊 Temps de jeu & Analyse",
+      addPlayerLbl: "Ajouter un joueur (numéro + nom) :",
+      playerNamePh: "Nom du joueur...",
+      addPlayerBtn: "+ Joueur",
+      pasteExcelBtn: "📊 Coller depuis Excel / CSV",
+      importCsvBtn: "📁 Importer fichier Excel/CSV",
+      importListBtn: "✓ Importer la liste",
+      trainersLbl: "Entraîneurs / Staff :",
+      trainerPh: "Nom de l'entraîneur...",
+      addStaffBtn: "+ Staff",
+      oppsLbl: "Adversaires (à l'avance) :",
+      oppPh: "Nom de l'adversaire...",
+      addClubBtn: "+ Club",
+      callupLbl: "Convoquer un joueur de l'effectif :",
+      chooseBtn: "+ Choisir",
+      allBtn: "Tous",
+      customPosOff: "✏️ Déplacer les postes : NON",
+      customPosOn: "✏️ Déplacer les postes : OUI (glissez)",
+      saveFormBtn: "💾 Sauvegarder la formation",
+      delFormBtn: "🗑️ Supprimer",
+      pitchNote: "Postes fixes : Glissez un joueur sur un autre poste (ou touchez 2 joueurs pour les échanger). Les remplaçants reçoivent 1 tour de banc à la confirmation.",
+      layoutTitle: "🎨 Affichage & Disposition",
+      closeBtn: "✕ Fermer",
+      primaryColorLbl: "Couleur principale",
+      themeLbl: "Thème (Jour / Nuit)",
+      fontSizeLbl: "Taille du texte",
+      pitchColorLbl: "Couleur du terrain",
+      orderLbl: "Ordre des sections (monter/descendre) :",
+      resetThemeBtn: "↺ Réinitialiser",
+      logoBtn: "🛡️ Logo"
+    },
+    en: {
+      squadTitle: "📋 Squad, Coaches & Opponents",
+      matchTitle: "⚙ Match Details & Format",
+      pitchTitle: "👥 Lineup & Pitch Positions",
+      subTitle: "🔄 Substitutions",
+      goalTitle: "⚽ Record Goal",
+      cardTitle: "🟨🟥 Record Card",
+      statsTitle: "📊 Playing Time & Match Analysis",
+      startBtn: "▶ Start",
+      pauseBtn: "⏸ Pause",
+      nextPeriod: "Next period",
+      resetClock: "Reset",
+      confirmLineup: "✓ Confirm starting lineup",
+      queueSub: "+ Queue substitution",
+      execSubs: "✓ Execute substitutions",
+      confirmGoal: "✓ Confirm goal",
+      yellowCard: "🟨 Yellow card",
+      redCard: "🟥 Red card",
+      savePdf: "📄 Save as PDF",
+      exportCsv: "📋 Export CSV",
+      newMatch: "Start new match",
+      readyPill: "✓ Ready to use",
+      periodLbl: "Period",
+      notesLbl: "📝 Match Report & Key Moments:",
+      notesPh: "Write down chances, cards, injuries or match highlights here...",
+      lblOurTeam: "Our Team Name & Club Logo",
+      lblOppTeam: "Opponent & Kit Color",
+      lblCoach: "Coach / Manager",
+      lblDelegate: "Team Delegate",
+      lblFormat: "Game Format",
+      lblFormation: "Formation",
+      lblHomeAway: "Home / Away",
+      lblFieldCnt: "Players on pitch",
+      lblPeriods: "Number of periods",
+      lblMins: "Minutes / period",
+      lblOut: "Out (on pitch)",
+      lblIn: "In (on bench)",
+      lblScorer: "Goalscorer",
+      lblAssist: "Assist (optional)",
+      lblCardPl: "Player",
+      thNr: "No.", thPlayer: "Player", thPos: "Position", thTime: "Time", thBench: "Bench",
+      menuShowAll: "👁️ Show All (Overview)",
+      menuColors: "🎨 Color - Language - Order",
+      menuBackup: "💾 Save Backup",
+      menuRestore: "📂 Load Backup",
+      menuLock: "🔒 Lock App",
+      sec_clubDetails: "📋 Squad & Staff",
+      sec_matchDetails: "⚙ Match Details",
+      sec_pitchDetails: "👥 Pitch Lineup",
+      sec_clockBox: "⏱ Scoreboard & Clock",
+      sec_subCard: "🔄 Substitutions",
+      sec_goalCard: "⚽ Record Goal",
+      sec_cardCard: "🟨🟥 Cards",
+      sec_analysisDetails: "📊 Playing Time & Analysis",
+      addPlayerLbl: "Add player (shirt number + name):",
+      playerNamePh: "Player name...",
+      addPlayerBtn: "+ Player",
+      pasteExcelBtn: "📊 Paste from Excel / CSV",
+      importCsvBtn: "📁 Import Excel/CSV file",
+      importListBtn: "✓ Import list",
+      trainersLbl: "Coaches / Staff:",
+      trainerPh: "Coach name...",
+      addStaffBtn: "+ Staff",
+      oppsLbl: "Opponents (saved list):",
+      oppPh: "Opponent name...",
+      addClubBtn: "+ Club",
+      callupLbl: "Call up player from squad:",
+      chooseBtn: "+ Select",
+      allBtn: "All",
+      customPosOff: "✏️ Drag positions freely: OFF",
+      customPosOn: "✏️ Drag positions freely: ON (drag circles)",
+      saveFormBtn: "💾 Save as custom formation",
+      delFormBtn: "🗑️ Delete",
+      pitchNote: "Fixed pitch positions: Drag a player onto another position (or tap 2 players to swap). Bench players get 1 bench turn upon confirmation.",
+      layoutTitle: "🎨 Custom Appearance & Layout",
+      closeBtn: "✕ Close",
+      primaryColorLbl: "Primary color",
+      themeLbl: "Theme (Light / Dark)",
+      fontSizeLbl: "Text size",
+      pitchColorLbl: "Pitch color",
+      orderLbl: "Section order (move up/down):",
+      resetThemeBtn: "↺ Reset to default",
+      logoBtn: "🛡️ Logo"
+    },
+    de: {
+      squadTitle: "📋 Kader, Trainer & Gegner",
+      matchTitle: "⚙ Spieldaten & Spielform",
+      pitchTitle: "👥 Aufstellung & Positionen",
+      subTitle: "🔄 Auswechslungen",
+      goalTitle: "⚽ Tor eintragen",
+      cardTitle: "🟨🟥 Karte eintragen",
+      statsTitle: "📊 Spielzeit & Analyse",
+      startBtn: "▶ Start",
+      pauseBtn: "⏸ Pause",
+      nextPeriod: "Nächste Halbzeit",
+      resetClock: "Zurücksetzen",
+      confirmLineup: "✓ Startaufstellung bestätigen",
+      queueSub: "+ Wechsel vorbereiten",
+      execSubs: "✓ Wechsel durchführen",
+      confirmGoal: "✓ Tor bestätigen",
+      yellowCard: "🟨 Gelbe Karte",
+      redCard: "🟥 Rote Karte",
+      savePdf: "📄 Als PDF speichern",
+      exportCsv: "📋 CSV exportieren",
+      newMatch: "Neues Spiel starten",
+      readyPill: "✓ Einsatzbereit",
+      periodLbl: "Halbzeit",
+      notesLbl: "📝 Spielbericht & Wichtige Momente:",
+      notesPh: "Notieren Sie hier Chancen, Karten, Verletzungen oder Highlights...",
+      lblOurTeam: "Unser Teamname & Logo",
+      lblOppTeam: "Gegner & Trikotfarbe",
+      lblCoach: "Trainer / Coach",
+      lblDelegate: "Betreuer",
+      lblFormat: "Spielform",
+      lblFormation: "Formation",
+      lblHomeAway: "Heim / Auswärts",
+      lblFieldCnt: "Spieler auf dem Feld",
+      lblPeriods: "Anzahl Halbzeiten",
+      lblMins: "Minuten / Halbzeit",
+      lblOut: "Raus (auf dem Feld)",
+      lblIn: "Rein (auf der Bank)",
+      lblScorer: "Torschütze",
+      lblAssist: "Vorlage (optional)",
+      lblCardPl: "Spieler",
+      thNr: "Nr.", thPlayer: "Spieler", thPos: "Position", thTime: "Zeit", thBench: "Bank",
+      menuShowAll: "👁️ Alles anzeigen (Übersicht)",
+      menuColors: "🎨 Farbe - Sprache - Reihenfolge",
+      menuBackup: "💾 Backup speichern",
+      menuRestore: "📂 Backup laden",
+      menuLock: "🔒 App sperren",
+      sec_clubDetails: "📋 Kader & Trainer",
+      sec_matchDetails: "⚙ Spieldaten",
+      sec_pitchDetails: "👥 Aufstellung",
+      sec_clockBox: "⏱ Spielstand & Uhr",
+      sec_subCard: "🔄 Auswechslungen",
+      sec_goalCard: "⚽ Tor eintragen",
+      sec_cardCard: "🟨🟥 Karten",
+      sec_analysisDetails: "📊 Spielzeit & Analyse",
+      addPlayerLbl: "Spieler hinzufügen (Rückennummer + Name):",
+      playerNamePh: "Spielername...",
+      addPlayerBtn: "+ Spieler",
+      pasteExcelBtn: "📊 Aus Excel / CSV einfügen",
+      importCsvBtn: "📁 Excel/CSV-Datei importieren",
+      importListBtn: "✓ Liste importieren",
+      trainersLbl: "Trainer / Betreuerstab:",
+      trainerPh: "Trainername...",
+      addStaffBtn: "+ Stab",
+      oppsLbl: "Gegner (Liste):",
+      oppPh: "Gegnername...",
+      addClubBtn: "+ Verein",
+      callupLbl: "Spieler aus Kader berufen:",
+      chooseBtn: "+ Wählen",
+      allBtn: "Alle",
+      customPosOff: "✏️ Positionen frei verschieben: AUS",
+      customPosOn: "✏️ Positionen frei verschieben: AN (Kreise ziehen)",
+      saveFormBtn: "💾 Als eigene Formation speichern",
+      delFormBtn: "🗑️ Löschen",
+      pitchNote: "Feste Positionen: Ziehen Sie einen Spieler auf eine andere Position (oder tippen Sie 2 Spieler zum Tauschen an). Bankspieler erhalten bei Bestätigung 1 Bankeinsatz.",
+      layoutTitle: "🎨 Darstellung & Layout",
+      closeBtn: "✕ Schließen",
+      primaryColorLbl: "Hauptfarbe wählen",
+      themeLbl: "Design (Hell / Dunkel)",
+      fontSizeLbl: "Textgröße",
+      pitchColorLbl: "Spielfeldfarbe",
+      orderLbl: "Reihenfolge der Bereiche (hoch/runter):",
+      resetThemeBtn: "↺ Standard wiederherstellen",
+      logoBtn: "🛡️ Logo"
+    }
+  };
+
+  function detectActiveLang() {
+    var pref = localStorage.getItem("ksvo_app_lang") || "auto";
+    if (pref !== "auto" && TRANSLATIONS[pref]) return pref;
+    var browserLang = (navigator.language || navigator.userLanguage || "nl").slice(0, 2).toLowerCase();
+    return TRANSLATIONS[browserLang] ? browserLang : "nl";
+  }
+
+  function changeAppLanguage(val) {
+    localStorage.setItem("ksvo_app_lang", val);
+    applyAppLanguage();
+    if (typeof renderHamburgerTabs === "function") renderHamburgerTabs();
+    if (typeof renderOrderList === "function") renderOrderList();
+  }
+
+  function setLabelBefore(elId, text) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    var container = el.closest("div");
+    if (container && container.parentElement && container.parentElement.tagName === "DIV" && !container.querySelector("label")) {
+      container = container.parentElement;
+    }
+    var lbl = container ? container.querySelector("label") : null;
+    if (lbl) lbl.textContent = text;
+  }
+
+  function applyAppLanguage() {
+    var pref = localStorage.getItem("ksvo_app_lang") || "auto";
+    var sel = document.getElementById("prefLanguage");
+    if (sel) sel.value = pref;
+
+    var lang = detectActiveLang();
+    var t = TRANSLATIONS[lang] || TRANSLATIONS.nl;
+    document.documentElement.lang = lang;
+
+    if (typeof SECTION_LABELS !== "undefined") {
+      SECTION_LABELS.clubDetails = t.sec_clubDetails;
+      SECTION_LABELS.matchDetails = t.sec_matchDetails;
+      SECTION_LABELS.pitchDetails = t.sec_pitchDetails;
+      SECTION_LABELS.clockBox = t.sec_clockBox;
+      SECTION_LABELS.subCard = t.sec_subCard;
+      SECTION_LABELS.goalCard = t.sec_goalCard;
+      SECTION_LABELS.cardCard = t.sec_cardCard;
+      SECTION_LABELS.analysisDetails = t.sec_analysisDetails;
+    }
+
+    var pill = document.getElementById("appStatus");
+    if (pill && pill.textContent.indexOf("✓") > -1) pill.textContent = t.readyPill;
+
+    var clubSum = document.querySelector("#clubDetails > summary");
+    if (clubSum) clubSum.innerHTML = t.squadTitle + ' (<span id="squadCount">' + (state.squad ? state.squad.length : 0) + '</span>)';
+
+    var matchSum = document.querySelector("#matchDetails > summary");
+    if (matchSum) matchSum.innerHTML = t.matchTitle + ' (<span id="formatSummaryLabel">' + state.settings.format + ' · ' + state.settings.formation + '</span>)';
+
+    var pitchSum = document.querySelector("#pitchDetails > summary");
+    if (pitchSum) pitchSum.innerHTML = t.pitchTitle + ' (<span id="matchSquadCount">' + (state.matchPlayers ? state.matchPlayers.length : 0) + '</span>)';
+
+    var statsSum = document.querySelector("#analysisDetails > summary");
+    if (statsSum) statsSum.textContent = t.statsTitle;
+
+    setLabelBefore("ourTeam", t.lblOurTeam);
+    setLabelBefore("oppTeam", t.lblOppTeam);
+    setLabelBefore("coachSelect", t.lblCoach);
+    setLabelBefore("delegateSelect", t.lblDelegate);
+    setLabelBefore("gameFormat", t.lblFormat);
+    setLabelBefore("formationSelect", t.lblFormation);
+    setLabelBefore("homeAway", t.lblHomeAway);
+    setLabelBefore("playersOnFieldCount", t.lblFieldCnt);
+    setLabelBefore("totalPeriods", t.lblPeriods);
+    setLabelBefore("minsPerPeriod", t.lblMins);
+    setLabelBefore("subOutSelect", t.lblOut);
+    setLabelBefore("subInSelect", t.lblIn);
+    setLabelBefore("goalScorerSelect", t.lblScorer);
+    setLabelBefore("goalAssistSelect", t.lblAssist);
+    setLabelBefore("cardPlayerSelect", t.lblCardPl);
+    setLabelBefore("prefPrimaryColor", t.primaryColorLbl);
+    setLabelBefore("prefDarkMode", t.themeLbl);
+    setLabelBefore("prefFontSize", t.fontSizeLbl);
+    setLabelBefore("prefPitchColor", t.pitchColorLbl);
+
+    var clubLbls = document.querySelectorAll("#clubDetails label");
+    if (clubLbls[0]) clubLbls[0].textContent = t.addPlayerLbl;
+    if (clubLbls[1]) clubLbls[1].textContent = t.trainersLbl;
+    if (clubLbls[2]) clubLbls[2].textContent = t.oppsLbl;
+
+    var pitchLbl = document.querySelector("#pitchDetails label");
+    if (pitchLbl) pitchLbl.textContent = t.callupLbl;
+
+    var orderLbl = document.querySelector("#layoutModal > label");
+    if (orderLbl) orderLbl.textContent = t.orderLbl;
+
+    var layoutH2 = document.querySelector("#layoutModal h2");
+    if (layoutH2) layoutH2.textContent = t.layoutTitle;
+
+    var phMap = [
+      ["newPlayerName", t.playerNamePh],
+      ["newTrainerName", t.trainerPh],
+      ["newOppName", t.oppPh],
+      ["matchNotes", t.notesPh]
+    ];
+    phMap.forEach(function (p) {
+      var el = document.getElementById(p[0]);
+      if (el) el.placeholder = p[1];
+    });
+
+    var notesLbl = document.querySelector("label[for='matchNotes']");
+    if (notesLbl) notesLbl.textContent = t.notesLbl;
+
+    var pitchNote = document.querySelector("#pitchDetails .info-note");
+    if (pitchNote) pitchNote.textContent = t.pitchNote;
+
+    var ths = document.querySelectorAll("#analysisDetails thead th");
+    if (ths.length >= 5) {
+      ths[0].textContent = t.thNr;
+      ths[1].textContent = t.thPlayer;
+      ths[2].textContent = t.thPos;
+      ths[3].textContent = t.thTime;
+      ths[4].textContent = t.thBench;
+    }
+
+    var perDiv = document.querySelector(".clock-box > div:first-child");
+    if (perDiv && document.getElementById("currentPeriodDisplay")) {
+      perDiv.innerHTML = t.periodLbl + ' <span id="currentPeriodDisplay">' + state.clock.period + '</span> / <span id="totalPeriodsDisplay">' + state.settings.periods + '</span>';
+    }
+
+    var subH2 = document.querySelector("#subCard h2");
+    if (subH2) subH2.textContent = t.subTitle;
+       var goalH2 = document.querySelector("#goalCard h2");
+    if (goalH2) goalH2.textContent = t.goalTitle;
+    var cardH2 = document.querySelector("#cardCard h2");
+    if (cardH2) cardH2.textContent = t.cardTitle;
+
+    var startBtn = document.getElementById("startStopBtn");
+    if (startBtn) startBtn.textContent = (state && state.clock && state.clock.running) ? t.pauseBtn : t.startBtn;
+
+    var cPosBtn = document.getElementById("toggleCustomPosBtn");
+    if (cPosBtn && typeof customPositionMode !== "undefined") {
+      cPosBtn.textContent = customPositionMode ? t.customPosOn : t.customPosOff;
+    }
+
+    var btnMap = [
+      ["button[onclick='nextPeriod()']", t.nextPeriod],
+      ["button[onclick='resetPeriodClock()']", t.resetClock],
+      ["button[onclick='confirmLineup()']", t.confirmLineup],
+      ["button[onclick='queueSub()']", t.queueSub],
+      ["#confirmSubsBtn", t.execSubs],
+      ["button[onclick='recordGoal()']", t.confirmGoal],
+      ["button[onclick=\"recordCard('Geel')\"]", t.yellowCard],
+      ["button[onclick=\"recordCard('Rood')\"]", t.redCard],
+      ["button[onclick='window.print()']", t.savePdf],
+      ["button[onclick='exportCSV()']", t.exportCsv],
+      ["button[onclick='newMatch()']", t.newMatch],
+      ["button[onclick='showAllSectionsFromMenu()']", t.menuShowAll],
+      ["button[onclick*='toggleLayoutModal()']", t.menuColors],
+      ["button[onclick*='downloadBackup()']", t.menuBackup],
+      ["button[onclick*='restoreInput']", t.menuRestore],
+      ["button[onclick*='lockKsvoApp()']", t.menuLock],
+      ["button[onclick='addSquadPlayer()']", t.addPlayerBtn],
+      ["button[onclick*='excelPasteBox']", t.pasteExcelBtn],
+      ["button[onclick*='csvFileInput']", t.importCsvBtn],
+      ["button[onclick='importFromPaste()']", t.importListBtn],
+      ["button[onclick='addTrainer()']", t.addStaffBtn],
+      ["button[onclick='addOpponent()']", t.addClubBtn],
+      ["button[onclick='addPlayerFromDropdown()']", t.chooseBtn],
+      ["button[onclick='addAllSquadPlayers()']", t.allBtn],
+      ["#saveCustomFormBtn", t.saveFormBtn],
+      ["#delCustomFormBtn", t.delFormBtn],
+      ["#layoutModal button[onclick='toggleLayoutModal()']", t.closeBtn],
+      ["button[onclick='resetUserTheme()']", t.resetThemeBtn],
+      ["button[onclick*='clubLogoInput']", t.logoBtn]
+    ];
+    btnMap.forEach(function (pair) {
+      var el = document.querySelector(pair[0]);
+      if (el) el.textContent = pair[1];
+    });
+  }
+
+  var origRenderLang = render;
+  render = function () {
+    origRenderLang();
+    applyAppLanguage();
+  };
+
+  applyAppLanguage();
+</script>
+
+  <script>
+  // Pincode controle (5956)
+  var KSVO_PIN = "5956";
+  var pinOverlay = document.getElementById('pinOverlay');
+  var pinField = document.getElementById('pinField');
+
+  if (pinOverlay && localStorage.getItem('ksvo_submanager_unlocked') === 'true') {
+    pinOverlay.style.display = 'none';
+  }
+  if (pinField) {
+    pinField.addEventListener('keyup', function (e) {
+      if (e.key === 'Enter' || e.target.value.length === 4) checkKsvoPin();
+    });
+  }
+  function checkKsvoPin() {
+    var val = pinField ? pinField.value.trim() : '';
+    if (val === KSVO_PIN) {
+      localStorage.setItem('ksvo_submanager_unlocked', 'true');
+      if (pinOverlay) pinOverlay.style.display = 'none';
+      var errEl = document.getElementById('pinError');
+      if (errEl) errEl.textContent = '';
+    } else {
+      var errEl2 = document.getElementById('pinError');
+      if (errEl2) errEl2.textContent = 'Onjuiste code. Probeer opnieuw.';
+      if (pinField) pinField.value = '';
+    }
+  }
+  function lockKsvoApp() {
+    localStorage.removeItem('ksvo_submanager_unlocked');
+    if (pinField) pinField.value = '';
+    if (pinOverlay) pinOverlay.style.display = 'flex';
+  }
+</script>
+<script>
+  // Volledige pagina-vertaler voor alle dropdown-opties, dynamische teksten en resterende labels
+  var EXTRA_DICT = {
+    fr: {
+      "-- Kies --": "-- Choisir --",
+      "-- Selecteer speler --": "-- Sélectionner un joueur --",
+      "-- Kies uit staf --": "-- Choisir dans le staff --",
+      "-- Kies uit lijst --": "-- Choisir dans la liste --",
+      "-- Kies speler --": "-- Choisir un joueur --",
+      "Bank": "Banc",
+      "5 tegen 5 (5 spelers)": "5 contre 5 (5 joueurs)",
+      "8 tegen 8 (8 spelers)": "8 contre 8 (8 joueurs)",
+      "11 tegen 11 (11 spelers)": "11 contre 11 (11 joueurs)",
+      "Aangepast aantal": "Nombre personnalisé",
+      "🏠 Thuis": "🏠 Domicile",
+      "🚌 Uit": "🚌 Extérieur",
+      "☀️ Licht thema (Standaard)": "☀️ Thème clair (Défaut)",
+      "🌙 Donker thema (Dark Mode)": "🌙 Thème sombre (Dark Mode)",
+      "Compact (meer op 1 scherm)": "Compact (plus sur 1 écran)",
+      "Normaal": "Normal",
+      "Groot (makkelijk langs de lijn)": "Grand (facile au bord du terrain)",
+      "🌱 Klassiek groen gras": "🌱 Pelouse verte classique",
+      "🌑 Donkergroen (hoog contrast)": "🌑 Vert foncé (haut contraste)",
+      "Rood": "Rouge",
+      "Blauw": "Bleu",
+      "Groen": "Vert",
+      "📌 Onderdelen tonen / verbergen": "📌 Navigation rapide",
+      "⚙️ Acties & Weergave": "⚙️ Actions & Affichage",
+      "Voeg spelers toe of plak vanuit Excel.": "Ajoutez des joueurs ou collez depuis Excel.",
+      "Laden...": "Chargement...",
+      "✓ Klaar voor gebruik": "✓ Prêt à l'emploi",
+      " spelers": " joueurs",
+      "speler": "joueur"
+    },
+    en: {
+      "-- Kies --": "-- Choose --",
+      "-- Selecteer speler --": "-- Select player --",
+      "-- Kies uit staf --": "-- Choose from staff --",
+      "-- Kies uit lijst --": "-- Choose from list --",
+      "-- Kies speler --": "-- Choose player --",
+      "Bank": "Bench",
+      "5 tegen 5 (5 spelers)": "5 vs 5 (5 players)",
+      "8 tegen 8 (8 spelers)": "8 vs 8 (8 players)",
+      "11 tegen 11 (11 spelers)": "11 vs 11 (11 players)",
+      "Aangepast aantal": "Custom number",
+      "🏠 Thuis": "🏠 Home",
+      "🚌 Uit": "🚌 Away",
+      "☀️ Licht thema (Standaard)": "☀️ Light theme (Default)",
+      "🌙 Donker thema (Dark Mode)": "🌙 Dark theme (Dark Mode)",
+      "Compact (meer op 1 scherm)": "Compact (more on 1 screen)",
+      "Normaal": "Normal",
+      "Groot (makkelijk langs de lijn)": "Large (easy on the touchline)",
+      "🌱 Klassiek groen gras": "🌱 Classic green grass",
+      "🌑 Donkergroen (hoog contrast)": "🌑 Dark green (high contrast)",
+      "Rood": "Red",
+      "Blauw": "Blue",
+      "Groen": "Green",
+      "📌 Onderdelen tonen / verbergen": "📌 Quick Navigation",
+      "⚙️ Acties & Weergave": "⚙️ Actions & View",
+      "Voeg spelers toe of plak vanuit Excel.": "Add players or paste from Excel.",
+      "Laden...": "Loading...",
+      "✓ Klaar voor gebruik": "✓ Ready to use",
+      " spelers": " players",
+      "speler": "player"
+    },
+    de: {
+      "-- Kies --": "-- Wählen --",
+      "-- Selecteer speler --": "-- Spieler auswählen --",
+      "-- Kies uit staf --": "-- Aus Trainerstab wählen --",
+      "-- Kies uit lijst --": "-- Aus Liste wählen --",
+      "-- Kies speler --": "-- Spieler wählen --",
+      "Bank": "Bank",
+      "5 tegen 5 (5 spelers)": "5 gegen 5 (5 Spieler)",
+      "8 tegen 8 (8 spelers)": "8 gegen 8 (8 Spieler)",
+      "11 tegen 11 (11 spelers)": "11 gegen 11 (11 Spieler)",
+      "Aangepast aantal": "Benutzerdefinierte Anzahl",
+      "🏠 Thuis": "🏠 Heim",
+      "🚌 Uit": "🚌 Auswärts",
+      "☀️ Licht thema (Standaard)": "☀️ Helles Design (Standard)",
+      "🌙 Donker thema (Dark Mode)": "🌙 Dunkles Design (Dark Mode)",
+      "Compact (meer op 1 scherm)": "Kompakt (mehr auf 1 Bildschirm)",
+      "Normaal": "Normal",
+      "Groot (makkelijk langs de lijn)": "Groß (gut lesbar am Spielfeldrand)",
+      "🌱 Klassiek groen gras": "🌱 Klassisches grünes Gras",
+      "🌑 Donkergroen (hoog contrast)": "🌑 Dunkelgrün (hoher Kontrast)",
+      "Rood": "Rot",
+      "Blauw": "Blau",
+      "Groen": "Grün",
+      "📌 Onderdelen tonen / verbergen": "📌 Schnellnavigation",
+      "⚙️ Acties & Weergave": "⚙️ Aktionen & Ansicht",
+      "Voeg spelers toe of plak vanuit Excel.": "Spieler hinzufügen oder aus Excel einfügen.",
+      "Laden...": "Laden...",
+      "✓ Klaar voor gebruik": "✓ Einsatzbereit",
+      " spelers": " Spieler",
+      "speler": "Spieler"
+    }
+  };
+
+  function translateRemainingNodes() {
+    var lang = (typeof detectActiveLang === "function") ? detectActiveLang() : "nl";
+    if (lang === "nl" || !EXTRA_DICT[lang]) return;
+    var map = EXTRA_DICT[lang];
+
+    // Vertaal alle dropdown-opties (<option>)
+    document.querySelectorAll("option").forEach(function (opt) {
+      var txt = opt.textContent.trim();
+      if (map[txt]) opt.textContent = map[txt];
+    });
+
+    // Vertaal alle losse tekst-elementen en knoppen die exact overeenkomen
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (!node.parentElement || node.parentElement.tagName === "SCRIPT" || node.parentElement.tagName === "STYLE") continue;
+      var raw = node.nodeValue;
+      var trimmed = raw.trim();
+      if (trimmed && map[trimmed]) {
+        node.nodeValue = raw.replace(trimmed, map[trimmed]);
+      } else if (trimmed.indexOf(" spelers") > -1) {
+        node.nodeValue = raw.replace(" spelers", map[" spelers"]);
+      } else if (trimmed === "Vrij (" + trimmed.slice(6)) {
+        node.nodeValue = raw.replace("Vrij (", lang === "fr" ? "Libre (" : (lang === "en" ? "Free (" : "Frei ("));
+      }
+    }
+  }
+
+  // Koppel aan taalwissel én aan elke render-beurt
+  var origApplyLangFull = applyAppLanguage;
+  applyAppLanguage = function () {
+    origApplyLangFull();
+    translateRemainingNodes();
+  };
+
+  var origRenderFull = render;
+  render = function () {
+    origRenderFull();
+    translateRemainingNodes();
+  };
+
+  translateRemainingNodes();
+</script>
+<script>
+  // Toon de ingevulde clubnaam direct bij openen (op pincode-scherm, kopbalk én scorebord)
+  function syncCustomClubName() {
+    var ploeg = "";
+    try {
+      var savedData = JSON.parse(localStorage.getItem("submanager_v7") || "{}");
+      if (savedData.settings && savedData.settings.ourTeam && savedData.settings.ourTeam !== "Wij" && savedData.settings.ourTeam !== "KSVO") {
+        ploeg = savedData.settings.ourTeam.trim();
+      }
+    } catch (e) {}
+
+    if (typeof state !== "undefined" && state.settings && state.settings.ourTeam && state.settings.ourTeam !== "Wij" && state.settings.ourTeam !== "KSVO") {
+      ploeg = state.settings.ourTeam.trim();
+    }
+
+    var pinTitle = document.getElementById("pinTitle");
+    if (pinTitle) pinTitle.textContent = ploeg ? "Submanager · " + ploeg : "Submanager";
+
+    var hdrName = document.getElementById("headerClubName");
+    if (hdrName) hdrName.textContent = ploeg ? "· " + ploeg : "";
+
+    var ourInput = document.getElementById("ourTeam");
+    if (ourInput && ourInput.value === "Wij") ourInput.value = "";
+  }
+
+  var origSaveClubSync = saveSettings;
+  saveSettings = function () {
+    origSaveClubSync();
+    syncCustomClubName();
+  };
+
+  var origRenderClubSync = render;
+  render = function () {
+    origRenderClubSync();
+    syncCustomClubName();
+  };
+
+  syncCustomClubName();
+</script>
+<script>
+  // Pas de clubkleur en het clublogo direct bij openen toe op het pincode-scherm en de hele app
+  function syncClubColorEverywhere() {
+    var clubColor = "#dc2626";
+    var clubLogo = "";
+
+    try {
+      var layoutPrefs = JSON.parse(localStorage.getItem("ksvo_user_layout") || "{}");
+      if (layoutPrefs.primary) clubColor = layoutPrefs.primary;
+      var savedMatch = JSON.parse(localStorage.getItem("submanager_v7") || "{}");
+      if (savedMatch.settings && savedMatch.settings.clubLogo) clubLogo = savedMatch.settings.clubLogo;
+    } catch (e) {}
+
+    if (typeof state !== "undefined" && state.settings && state.settings.clubLogo) {
+      clubLogo = state.settings.clubLogo;
+    }
+    // Kleur van het pincode-scherm, titel en knop aanpassen aan clubkleur
+    var overlay = document.getElementById("pinOverlay");
+    if (overlay) {
+      overlay.style.background = "linear-gradient(135deg, " + clubColor + " 0%, #111827 100%)";
+      var pinH1 = overlay.querySelector("h1");
+      if (pinH1) pinH1.style.color = clubColor;
+      var pinKnop = overlay.querySelector("button");
+      if (pinKnop) {
+        pinKnop.style.setProperty("background", clubColor, "important");
+        pinKnop.style.setProperty("color", "#ffffff", "important");
+      }
+    }
+
+    // Toon clublogo ook op het pincode-scherm als die is geüpload
+    var pinLogoImg = document.getElementById("pinClubLogo");
+    var pinBall = document.getElementById("pinBallIcon");
+    if (clubLogo && pinLogoImg) {
+      pinLogoImg.src = clubLogo;
+      pinLogoImg.style.display = "block";
+      if (pinBall) pinBall.style.display = "none";
+    }
+  }
+
+  var origUpdateTheme = updateUserTheme;
+  updateUserTheme = function () {
+    origUpdateTheme();
+    syncClubColorEverywhere();
+  };
+
+  syncClubColorEverywhere();
+</script>
+  <script>
+  // Wissel tussen Hoofdmenu en Submenu Instellingen in het hamburger-menu
+  function openHamburgerSettingsSub(e) {
+    if (e) e.stopPropagation();
+    var mainV = document.getElementById("menuMainView");
+    var subV = document.getElementById("menuSettingsView");
+    if (mainV) mainV.style.display = "none";
+    if (subV) subV.style.display = "block";
+  }
+
+  function backToHamburgerMain(e) {
+    if (e) e.stopPropagation();
+    var subV = document.getElementById("menuSettingsView");
+    var mainV = document.getElementById("menuMainView");
+    if (subV) subV.style.display = "none";
+    if (mainV) mainV.style.display = "block";
+  }
+
+  // Zorg dat bij opnieuw openen van ☰ altijd eerst het hoofdmenu getoond wordt
+  if (typeof toggleHamburgerMenu === "function") {
+    var origToggleHamSub = toggleHamburgerMenu;
+    toggleHamburgerMenu = function () {
+      origToggleHamSub();
+      var menu = document.getElementById("hamburgerDropdown");
+      if (menu && menu.style.display === "block") {
+        backToHamburgerMain();
+      }
+    };
+  }
+</script>
+<script>
+  // Definitieve koppeling voor het clublogo op het vergrendelscherm & in de balk
+  (function () {
+    function toonPloegLogo() {
+      var logo = localStorage.getItem("ksvo_saved_club_logo") || "";
+      if (!logo && typeof state !== "undefined" && state.settings && state.settings.clubLogo) {
+        logo = state.settings.clubLogo;
+      }
+      if (!logo) {
+        try {
+          var s = JSON.parse(localStorage.getItem("submanager_v7") || "{}");
+          if (s.settings && s.settings.clubLogo) logo = s.settings.clubLogo;
+        } catch (e) {}
+      }
+      if (!logo) return;
+
+      // 1. Kopbalk bovenaan
+      var hdrImg = document.getElementById("headerClubLogo");
+      var hdrBall = document.getElementById("headerBallIcon");
+      if (hdrImg) { hdrImg.src = logo; hdrImg.style.display = "inline-block"; }
+      if (hdrBall) hdrBall.style.display = "none";
+
+      // 2. Pincode-scherm (ook als <img id="pinClubLogo"> nog niet bestond, maakt hij hem zelf aan!)
+      var overlay = document.getElementById("pinOverlay");
+      if (overlay) {
+        var pinImg = document.getElementById("pinClubLogo");
+        var pinBall = document.getElementById("pinBallIcon");
+        if (!pinImg) {
+          var kaart = overlay.firstElementChild;
+          var eersteDiv = kaart ? kaart.querySelector("div") : null;
+          if (eersteDiv) {
+            eersteDiv.style.display = "none";
+            pinImg = document.createElement("img");
+            pinImg.id = "pinClubLogo";
+            pinImg.style.cssText = "display:block;width:68px;height:68px;margin:0 auto;object-fit:contain;";
+            kaart.insertBefore(pinImg, eersteDiv);
+          }
+        }
+        if (pinImg) { pinImg.src = logo; pinImg.style.display = "block"; }
+        if (pinBall) pinBall.style.display = "none";
+      }
+    }
+
+    // Controleer elke halve seconde en bij elke klik automatisch of het logo op het vergrendelscherm staat
+    setInterval(toonPloegLogo, 500);
+    document.addEventListener("click", toonPloegLogo);
+    toonPloegLogo();
+  })();
+</script>
+<script>
+  // Zorg dat 'Teamcode beheren' onder Instellingen altijd direct werkt voor de clubverantwoordelijke
+  var CLUB_ADMIN_CODE = "5956";
+
+  function changeCustomPin() {
+    var adminCheck = prompt("Beveiligde actie: voer de geheime mastercode van de clubverantwoordelijke in:");
+    if (adminCheck === null) return;
+    if (adminCheck.trim() !== CLUB_ADMIN_CODE) {
+      alert("Toegang geweigerd: onjuiste mastercode. Alleen de verantwoordelijke van de club mag de teamcode wijzigen.");
+      return;
+    }
+
+    var nieuw = prompt("Mastercode akkoord! Typ de nieuwe 4-cijferige teamcode voor deze ploeg:");
+    if (!nieuw) return;
+    nieuw = nieuw.trim();
+    if (!/^\d{4}$/.test(nieuw)) {
+      alert("Een teamcode moet uit exact 4 cijfers bestaan.");
+      return;
+    }
+    localStorage.setItem('ksvo_custom_team_pin', nieuw);
+    alert("De teamcode voor deze ploeg is gewijzigd naar: " + nieuw);
+  }
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
+  <!-- ... hier staat al jouw bestaande HTML en jouw eigen <script> ... -->
+
+  <script>
+    // 1. Automatische taal op het startscherm
+    (function() {
+      const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+      const translations = {
+        nl: 'Opstellingen & Wissels',
+        fr: 'Compositions & Remplacements',
+        de: 'Aufstellungen & Auswechslungen',
+        es: 'Alineaciones y Sustituciones',
+        it: 'Formazioni e Sostituzioni',
+        pt: 'Escalações e Substituições',
+        en: 'Lineups & Substitutions'
+      };
+
+      const subtitleEl = document.getElementById('splashSubtitle');
+      if (subtitleEl) {
+        subtitleEl.textContent = translations[lang] || translations.en;
+      }
+
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          const splash = document.getElementById('splashScreen');
+          if (splash) splash.classList.add('hidden');
+        }, 3000);
+      });
+    })();
+
+    // 2. Service Worker registreren zodat de app installeerbaar is
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
+</body>
+</html>
+
+</body>
+</html>
+<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="a3deb74f-ee4f-4f46-b478-1552674aa8d0" data-app-host="app.netlify.com" data-account-tier="free"></script>
