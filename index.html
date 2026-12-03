@@ -200,62 +200,6 @@
   .clock-box .clock-time, .clock-box .score-num, .clock-box .clock-period, .clock-box .score-team {
     color: #ffffff !important;
   }
-/* Startscherm (Splash Screen) */
-#splashScreen {
-  position: fixed;
-  inset: 0;
-  z-index: 99999;
-  background: #142613 url('startscherm.jpg') center center / cover no-repeat;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  padding-bottom: max(48px, env(safe-area-inset-bottom));
-  transition: opacity 0.4s ease, visibility 0.4s ease;
-}
-
-#splashScreen.hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.splash-content {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.splash-title {
-  color: #ffffff;
-  font-size: 2.5rem;
-  font-weight: 800;
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8);
-  line-height: 1.1;
-}
-
-.splash-subtitle {
-  color: #f3f4f6;
-  font-size: 1.15rem;
-  font-weight: 500;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
-  margin-bottom: 10px;
-}
-
-.splash-spinner {
-  width: 38px;
-  height: 38px;
-  border: 4px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: spinLoader 0.8s linear infinite;
-}
-
-@keyframes spinLoader {
-  to { transform: rotate(360deg); }
-}
 
 </style>
 </head>
@@ -408,6 +352,7 @@
       <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('excelPasteBox').style.display = document.getElementById('excelPasteBox').style.display === 'none' ? 'block' : 'none'">📊 Plakken uit Excel / CSV</button>
       <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('csvFileInput').click()">📁 Excel/CSV bestand importeren</button>
       <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none" onchange="importCSVFile(event)">
+              <button type="button" class="btn-outline btn-sm" style="color:var(--danger);" onclick="clearAllSquadPlayers()">🗑️ Alle spelers wissen</button>
     </div>
 
     <div id="excelPasteBox" style="display:none; margin-top:8px; background:#f9fafb; padding:10px; border-radius:8px; border:1px solid var(--border)">
@@ -446,35 +391,62 @@
 <details open>
   <summary>⚙ Wedstrijdgegevens & Spelvorm (<span id="formatSummaryLabel">8v8 · 1-3-3-1</span>)</summary>
   <div class="details-body">
-    <div class="grid-2">
-<div>
-  <label>Naam onze ploeg & Clublogo</label>
-  <div class="flex-row" style="flex-wrap:nowrap">
-    <input type="text" id="ourTeam" value="" placeholder="Typ naam van je club..." oninput="saveSettings()" onchange="saveSettings()">
-    <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('clubLogoInput').click()" title="Clublogo kiezen">🛡️ Logo</button>
-    <input type="file" id="clubLogoInput" accept="image/*" style="display:none" onchange="uploadClubLogo(event)">
-  </div>
-</div>
+    <div style="background:var(--primary-soft); padding:10px; border-radius:8px; border:1px solid var(--primary); margin-bottom:10px;">
+      <label style="margin-top:0; color:var(--primary-ink);">🏆 Actieve ploeg (eigen opstelling, klok & score):</label>
+      <div class="flex-row" style="flex-wrap:nowrap;">
+        <select id="teamProfileSelect" onchange="switchTeamProfile(this.value)" style="flex:1; font-weight:700;"></select>
+        <button type="button" class="btn-primary btn-sm" onclick="addTeamProfile()">+ Ploeg</button>
+        <button type="button" class="btn-outline btn-sm" onclick="renameTeamProfile()" title="Ploegnaam wijzigen">✏️</button>
+        <button type="button" class="btn-outline btn-sm" onclick="deleteTeamProfile()" style="color:var(--danger);" title="Ploeg verwijderen">🗑️</button>
+      </div>
+    </div>
 
-           <div>
+       <div class="grid-2">
+      <div>
+        <label>Naam onze ploeg & Clublogo</label>
+        <div class="flex-row" style="flex-wrap:nowrap">
+          <input type="text" id="ourTeam" value="" placeholder="Typ naam van je club..." oninput="saveSettings()" onchange="saveSettings()">
+          <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('clubLogoInput').click()" title="Clublogo kiezen">🛡️ Logo</button>
+          <input type="file" id="clubLogoInput" accept="image/*" style="display:none" onchange="uploadClubLogo(event)">
+        </div>
+      </div>
+
+      <div>
         <label>Tegenstander & Kleur tegenstander</label>
         <div class="flex-row" style="flex-wrap:nowrap">
           <select id="oppSelectDropdown" onchange="selectOpponentFromDropdown()">
             <option value="">-- Kies --</option>
           </select>
-<input type="text" id="oppTeam" value="Tegenstander" placeholder="Typ naam..." oninput="document.getElementById('labelOppTeam').textContent = this.value || 'Tegenstander';" onchange="saveSettings()">
-
+          <input type="text" id="oppTeam" value="Tegenstander" placeholder="Typ naam..." oninput="document.getElementById('labelOppTeam').textContent = this.value || 'Tegenstander';" onchange="saveSettings()">
           <input type="color" id="oppColor" value="#2563eb" onchange="saveSettings()" title="Kleur tegenstander kiezen" style="width:46px; min-width:46px; height:44px; padding:2px; cursor:pointer;">
         </div>
       </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Coach / trainer</label>
+        <select id="coachSelect" onchange="saveSettings()">
+          <option value="">-- Kies uit staf --</option>
+        </select>
+      </div>
+      <div>
+        <label>Afgevaardigde</label>
+        <select id="delegateSelect" onchange="saveSettings()">
+          <option value="">-- Kies uit staf --</option>
+        </select>
+      </div>
+    </div>
 
     <div class="grid-3">
       <div>
         <label>Spelvorm</label>
-        <select id="gameFormat" onchange="onGameFormatChange()">
-          <option value="5v5">5 tegen 5 (5 spelers)</option>
-          <option value="8v8" selected>8 tegen 8 (8 spelers)</option>
-          <option value="11v11">11 tegen 11 (11 spelers)</option>
+               <select id="gameFormat" onchange="onGameFormatChange()">
+          <option value="5v5">5 tegen 5 (4 × 10 min)</option>
+          <option value="8v8" selected>8 tegen 8 · t/m U11 (4 × 15 min)</option>
+          <option value="8v8_u12">8 tegen 8 · vanaf U12 (4 × 20 min)</option>
+          <option value="11v11">11 tegen 11 (2 × 45 min)</option>
+          <option value="11v11_4x20">11 tegen 11 · blokjes (4 × 20 min)</option>
           <option value="custom">Aangepast aantal</option>
         </select>
       </div>
@@ -497,6 +469,58 @@
     <div class="flex-row mt-2">
       <button type="button" class="btn-danger btn-sm" onclick="newMatch()">Nieuwe wedstrijd starten</button>
     </div>
+    <!-- WEDSTRIJDKALENDER OP VOORHAND INVULLEN -->
+    <div style="margin-top:14px; border-top:2px solid var(--border); padding-top:12px;">
+      <div style="font-weight:800; font-size:0.98rem; color:var(--primary-ink); margin-bottom:6px;">🗓️ Wedstrijdkalender (op voorhand invullen)</div>
+      <div class="grid-2">
+        <div>
+          <label style="margin-top:0">Datum</label>
+          <input type="date" id="schedDate">
+        </div>
+        <div>
+          <label style="margin-top:0">Aftrapuur</label>
+          <input type="time" id="schedTime" value="10:00">
+        </div>
+      </div>
+      <div class="grid-2 mt-2">
+        <div>
+          <label style="margin-top:0">Thuis / Uit</label>
+          <select id="schedHomeAway">
+            <option value="Thuis">🏠 Thuis</option>
+            <option value="Uit">🚌 Uit</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0">Tegenstander</label>
+          <div class="flex-row" style="flex-wrap:nowrap; gap:4px;">
+            <select id="schedOppSelect" onchange="if(this.value) document.getElementById('schedOppName').value=this.value;" style="max-width:45%;">
+              <option value="">-- Lijst --</option>
+            </select>
+            <input type="text" id="schedOppName" placeholder="Naam tegenstander...">
+          </div>
+        </div>
+      </div>
+      <div class="flex-row mt-2">
+        <button type="button" class="btn-primary btn-sm" onclick="addScheduledMatch()">+ Wedstrijd toevoegen aan kalender</button>
+        <button type="button" id="clearAllMatchesBtn" class="btn-outline btn-sm" style="color:var(--danger);" onclick="clearAllScheduledMatches()">🗑️ Alle wedstrijden wissen</button>
+      </div>
+
+      <!-- IMPORTEREN UIT PROSOCCERDATA / GOOGLE AGENDA -->
+      <div style="margin-top:10px; padding:8px 10px; background:var(--bg); border-radius:8px; border:1px dashed var(--border);">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--muted); margin-bottom:6px;">📥 Importeren uit ProSoccerData of Google Agenda:</div>
+        <div class="flex-row" style="flex-wrap:nowrap; gap:6px; margin-bottom:6px;">
+          <input type="url" id="icalFeedUrl" placeholder="Plak hier je ProSoccerData / Google iCal-link (.ics)..." style="font-size:0.85rem; padding:7px;">
+          <button type="button" class="btn-primary btn-sm" onclick="importMatchesFromIcalUrl()" style="white-space:nowrap;">🔄 Ophalen</button>
+        </div>
+        <div class="flex-row">
+          <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('icsFileInput').click()">📂 .ics agendabestand kiezen</button>
+          <input type="file" id="icsFileInput" accept=".ics,text/calendar" style="display:none" onchange="importMatchesFromIcsFile(event)">
+        </div>
+    
+      </div>
+      <div id="scheduledMatchesList" class="mt-2"></div>
+    </div>
+
   </div>
 </details>
 
@@ -511,6 +535,7 @@
       </select>
       <button type="button" class="btn-primary" onclick="addPlayerFromDropdown()">+ Kiezen</button>
       <button type="button" class="btn-outline" onclick="addAllSquadPlayers()">Alles</button>
+              <button type="button" class="btn-outline" style="color:var(--danger);" onclick="clearAllMatchPlayers()" title="Alle opgeroepen spelers wissen">🗑️ Wis</button>
     </div>
 
     <!-- INTERACTIEF VOETBALVELD MET VASTE POSITIES -->
@@ -533,28 +558,78 @@
     <!-- LIJST MET DROPDOWN PER SPELER -->
     <div id="matchPlayersList" class="mt-2"></div>
     <button type="button" class="btn-primary mt-2" style="width:100%" onclick="confirmLineup()">✓ Beginopstelling bevestigen</button>
-  </div>
+      <!-- VOORAF INGEPLAND WISSELSCHEMA -->
+    <div style="margin-top:16px; border-top:2px solid var(--border); padding-top:12px;">
+      <div style="font-weight:800; font-size:0.98rem; color:var(--primary-ink); margin-bottom:4px;">📅 Wisselplan op voorhand klaarzetten</div>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">
+        Kies om de hoeveel minuten (of op welke minuut) je wilt wisselen. Je ziet bij de spelers hierboven meteen hoe vaak ze vervangen worden en hoeveel minuten ze spelen.
+      </div>
+      <div class="grid-3">
+        <div>
+          <label style="margin-top:0">Wissel op minuut</label>
+          <div class="flex-row" style="flex-wrap:nowrap; gap:4px;">
+            <input type="number" id="planSubMinute" value="10" min="1" max="120" style="padding:8px;">
+            <button type="button" class="btn-outline btn-sm" onclick="stepPlanMinute()" title="Volgende wisselstap optellen">+Stap</button>
+          </div>
+        </div>
+        <div>
+          <label style="margin-top:0">Uit (veld)</label>
+          <select id="planSubOut" style="padding:8px;"></select>
+        </div>
+        <div>
+          <label style="margin-top:0">In (bank)</label>
+          <select id="planSubIn" style="padding:8px;"></select>
+        </div>
+      </div>
+      <div class="flex-row mt-2">
+        <button type="button" class="btn-primary btn-sm" onclick="addPlannedSub()">+ Wissel inplannen</button>
+        <div style="display:flex; align-items:center; gap:4px; margin-left:auto; font-size:0.8rem; color:var(--muted);">
+          <span>Elke</span>
+          <input type="number" id="planSubInterval" value="10" min="1" max="45" style="width:54px; padding:4px 6px; text-align:center;">
+          <span>min</span>
+        </div>
+      </div>
+      <div id="plannedSubsList" class="mt-2"></div>
+    </div>
+
+</div>
 </details>
 
-<!-- 4. WEDSTRIJDKLOK & SCOREBORD -->
-<div class="card clock-box">
-  <div style="font-size:0.85rem; opacity:0.8;">Periode <span id="currentPeriodDisplay">1</span> / <span id="totalPeriodsDisplay">4</span></div>
-  <div class="score-board">
-    <span id="labelOurTeam">Wij</span>
-    <button type="button" class="score-btn" onclick="changeScore('our', -1)">−</button>
-    <span id="ourScore">0</span>
-    <button type="button" class="score-btn plus" onclick="changeScore('our', 1)">+</button>
-    <span>:</span>
-    <button type="button" class="score-btn plus" onclick="changeScore('opp', 1)">+</button>
-    <span id="oppScore">0</span>
-    <button type="button" class="score-btn" onclick="changeScore('opp', -1)">−</button>
-    <span id="labelOppTeam">Zij</span>
+<!-- 4. WEDSTRIJDKLOK & SCOREBORD (STADION LED) -->
+<div class="card clock-box" style="background: linear-gradient(180deg, #0b1120 0%, #111827 100%) !important; border: 2px solid #374151; border-top: 4px solid var(--primary); padding: 12px 14px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.08em; color:#9ca3af; font-weight:800; margin-bottom:2px;">
+    <span>⏱️ Wedstrijdklok</span>
+    <span style="background:#1f2937; padding:3px 10px; border-radius:20px; color:#facc15 !important; border:1px solid #374151;">
+      Periode <span id="currentPeriodDisplay">1</span> / <span id="totalPeriodsDisplay">4</span>
+    </span>
   </div>
-  <div class="clock-time" id="clockDisplay">15:00</div>
-  <div class="flex-row" style="justify-content:center">
-    <button type="button" class="btn-primary clock-start" id="startStopBtn" onclick="toggleClock()">▶ Start</button>
-    <button type="button" class="btn-accent" onclick="nextPeriod()">Volgende periode</button>
-    <button type="button" class="btn-outline" style="background:transparent; color:white; border-color:#4b5563" onclick="resetPeriodClock()">Opnieuw</button>
+
+  <!-- GROTE GROENE LED-KLOK (OPTELLEND) -->
+  <div class="clock-time" id="clockDisplay" style="font-size:3.5rem; font-family:'Courier New', Courier, monospace; font-weight:900; color:#4ade80 !important; text-shadow:0 0 18px rgba(74, 222, 128, 0.55); letter-spacing:0.06em; margin:4px 0 6px;">00:00</div>
+
+  <!-- LICHTGEVENDE VOORTGANGSBALK VAN DE PERIODE -->
+  <div style="width:100%; height:6px; background:#1f2937; border-radius:999px; overflow:hidden; margin-bottom:10px; border:1px solid #374151;">
+    <div id="clockProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #22c55e, #4ade80); box-shadow:0 0 10px #4ade80; transition:width 0.4s ease;"></div>
+  </div>
+
+  <!-- DONKER SCOREBORD VAK MET GELE LED-CIJFERS -->
+  <div class="score-board" style="background:#030712; padding:8px 10px; border-radius:10px; border:1px solid #1f2937; margin:0 0 10px;">
+    <span class="score-team" id="labelOurTeam" style="font-weight:800; font-size:0.95rem;">Wij</span>
+    <button type="button" class="score-btn" onclick="changeScore('our', -1)" style="width:42px; height:42px; min-height:42px;">−</button>
+    <span class="score-num" id="ourScore" style="color:#facc15 !important; font-family:'Courier New', Courier, monospace; font-size:2.2rem; font-weight:900; text-shadow:0 0 12px rgba(250, 204, 21, 0.45);">0</span>
+    <button type="button" class="score-btn plus" onclick="changeScore('our', 1)" style="width:42px; height:42px; min-height:42px;">+</button>
+    <span style="color:#6b7280; font-size:1.6rem; font-weight:800;">:</span>
+    <button type="button" class="score-btn plus" onclick="changeScore('opp', 1)" style="width:42px; height:42px; min-height:42px;">+</button>
+    <span class="score-num" id="oppScore" style="color:#facc15 !important; font-family:'Courier New', Courier, monospace; font-size:2.2rem; font-weight:900; text-shadow:0 0 12px rgba(250, 204, 21, 0.45);">0</span>
+    <button type="button" class="score-btn" onclick="changeScore('opp', -1)" style="width:42px; height:42px; min-height:42px;">−</button>
+    <span class="score-team" id="labelOppTeam" style="font-weight:800; font-size:0.95rem;">Zij</span>
+  </div>
+
+  <!-- KNOPPEN ONDERAAN -->
+  <div class="clock-actions">
+    <button type="button" class="btn-primary clock-start" id="startStopBtn" onclick="toggleClock()" style="min-height:44px; font-size:1rem;">▶ Start</button>
+    <button type="button" class="btn-accent" onclick="nextPeriod()" style="min-height:44px;">Volgende periode</button>
+    <button type="button" class="btn-ghost" onclick="resetPeriodClock()" style="min-height:44px;">Opnieuw</button>
   </div>
 </div>
 
@@ -711,8 +786,10 @@
     } catch (e) {}
   }
 
-  function getActiveSlots() {
-    var fmt = state.settings.format === "custom" ? "8v8" : state.settings.format;
+    function getActiveSlots() {
+    var fmt = state.settings.format;
+    if (fmt === "8v8_u12" || fmt === "custom") fmt = "8v8";
+    if (fmt === "11v11_4x20") fmt = "11v11";
     var fMap = FORMATIONS[fmt] || FORMATIONS["8v8"];
     var slots = fMap[state.settings.formation];
     if (!slots) {
@@ -803,6 +880,13 @@
     save();
     render();
   }
+  function clearAllSquadPlayers() {
+    if (state.squad.length === 0) return;
+    if (!confirm("Wil je echt ALLE " + state.squad.length + " spelers uit de vaste ploeglijst wissen?")) return;
+    state.squad = [];
+    save();
+    render();
+  }
 
   function addTrainer() {
     var inp = document.getElementById("newTrainerName");
@@ -847,17 +931,18 @@
   }
 
   // --- SPELVORM & FORMATIES ---
-  function populateFormationDropdown() {
+    function populateFormationDropdown() {
     var fmt = document.getElementById("gameFormat").value;
     var sel = document.getElementById("formationSelect");
     var current = state.settings.formation;
     sel.innerHTML = "";
-    var groups = fmt === "custom" ? ["5v5", "8v8", "11v11"] : [fmt];
+    var baseFmt = (fmt === "8v8_u12") ? "8v8" : (fmt === "11v11_4x20" ? "11v11" : fmt);
+    var groups = baseFmt === "custom" ? ["5v5", "8v8", "11v11"] : [baseFmt];
     groups.forEach(function(g) {
       Object.keys(FORMATIONS[g]).forEach(function(fName) {
         var opt = document.createElement("option");
         opt.value = fName;
-        opt.textContent = fmt === "custom" ? g + " · " + fName : fName;
+        opt.textContent = baseFmt === "custom" ? g + " · " + fName : fName;
         if (fName === current) opt.selected = true;
         sel.appendChild(opt);
       });
@@ -876,10 +961,18 @@
       document.getElementById("playersOnFieldCount").value = 8;
       document.getElementById("totalPeriods").value = 4;
       document.getElementById("minsPerPeriod").value = 15;
+    } else if (fmt === "8v8_u12") {
+      document.getElementById("playersOnFieldCount").value = 8;
+      document.getElementById("totalPeriods").value = 4;
+      document.getElementById("minsPerPeriod").value = 20;
     } else if (fmt === "11v11") {
       document.getElementById("playersOnFieldCount").value = 11;
       document.getElementById("totalPeriods").value = 2;
-      document.getElementById("minsPerPeriod").value = 35;
+      document.getElementById("minsPerPeriod").value = 45;
+    } else if (fmt === "11v11_4x20") {
+      document.getElementById("playersOnFieldCount").value = 11;
+      document.getElementById("totalPeriods").value = 4;
+      document.getElementById("minsPerPeriod").value = 20;
     }
     populateFormationDropdown();
     state.settings.formation = document.getElementById("formationSelect").value;
@@ -897,9 +990,10 @@
     if (doSave) { save(); render(); }
   }
 
-    function saveSettings() {
+       function saveSettings() {
     var elOur = document.getElementById("ourTeam");
     var elOpp = document.getElementById("oppTeam");
+    var elOppColor = document.getElementById("oppColor");
     var elCoach = document.getElementById("coachSelect");
     var elDel = document.getElementById("delegateSelect");
     var elHome = document.getElementById("homeAway");
@@ -911,6 +1005,7 @@
 
     if (elOur) state.settings.ourTeam = elOur.value || "Wij";
     if (elOpp) state.settings.oppTeam = elOpp.value || "Tegenstander";
+    if (elOppColor) state.settings.oppColor = elOppColor.value;
     if (elCoach) state.settings.coach = elCoach.value;
     if (elDel) state.settings.delegate = elDel.value;
     if (elHome) state.settings.homeAway = elHome.value;
@@ -1025,6 +1120,14 @@
     save();
     render();
   }
+  function clearAllMatchPlayers() {
+    if (state.matchPlayers.length === 0) return;
+    if (!confirm("Alle " + state.matchPlayers.length + " opgeroepen spelers voor deze wedstrijd wissen?")) return;
+    state.matchPlayers = [];
+    state.queuedSubs = [];
+    save();
+    render();
+  }
 
   function confirmLineup() {
     var order = 1;
@@ -1053,19 +1156,25 @@
       state.clock.running = false;
       clearInterval(timerInterval);
       document.getElementById("startStopBtn").textContent = "▶ Start";
+      save();
+      render();
     } else {
       state.clock.running = true;
       state.clock.lastTick = Date.now();
       document.getElementById("startStopBtn").textContent = "⏸ Pauze";
-      timerInterval = setInterval(tick, 1000);
+      timerInterval = setInterval(tick, 250);
     }
   }
 
   function tick() {
+    if (!state.clock.running) return;
     var now = Date.now();
     var diff = Math.floor((now - state.clock.lastTick) / 1000);
     if (diff < 1) return;
-    state.clock.lastTick = now;
+
+    // Schuif lastTick op met exact de verstreken seconden (geen milliseconden verliezen)
+    state.clock.lastTick += diff * 1000;
+
     var max = state.settings.minsPerPeriod * 60;
     for (var s = 0; s < diff; s++) {
       if (state.clock.elapsedInPeriod < max) {
@@ -1073,8 +1182,23 @@
         state.matchPlayers.forEach(function(p) { if (p.onField) p.playSeconds++; });
       }
     }
-    save();
-    render();
+
+    // Werk alleen de klok, voortgangsbalk, speeltijden en wisselalarm bij (supersnel, zonder de hele pagina opnieuw te tekenen)
+    if (typeof updateStadiumLedClock === "function") updateStadiumLedClock();
+    if (typeof checkPlannedSubsAlarm === "function") checkPlannedSubsAlarm();
+
+    var slots = getActiveSlots();
+    var statsBody = document.getElementById("statsTableBody");
+    if (statsBody) {
+      statsBody.innerHTML = state.matchPlayers.map(function(sp) {
+        var pm = Math.floor(sp.playSeconds / 60) + ":" + String(sp.playSeconds % 60).padStart(2, "0");
+        var posName = (sp.onField && sp.slotIdx >= 0 && slots[sp.slotIdx]) ? slots[sp.slotIdx].pos : "Bank";
+        return '<tr><td>' + (sp.num ? sp.num : '-') + '</td><td><b>' + sp.name + '</b></td><td><span class="badge ' + (sp.onField ? 'badge-field' : 'badge-bench') + '">' + posName + '</span></td><td>' + pm + '</td><td>' + sp.benchCount + '</td><td>' + sp.goals + '/' + sp.assists + '</td><td>' + sp.plusMinus + '</td></tr>';
+      }).join("");
+    }
+
+    // Bewaar elke 5 seconden naar localStorage zodat de schijf niet elke seconde belast wordt
+    if (state.clock.elapsedInPeriod % 5 === 0) save();
   }
 
   function nextPeriod() {
@@ -2704,12 +2828,15 @@
 </script>
 
   <script>
-  // Pincode controle (5956)
-  var KSVO_PIN = "5956";
+    var DEFAULT_PIN = "5956";
   var pinOverlay = document.getElementById('pinOverlay');
   var pinField = document.getElementById('pinField');
 
-  if (pinOverlay && localStorage.getItem('ksvo_submanager_unlocked') === 'true') {
+  function getActivePin() {
+    return localStorage.getItem('ksvo_custom_team_pin') || DEFAULT_PIN;
+  }
+
+    if (pinOverlay && localStorage.getItem('ksvo_submanager_unlocked') === 'true') {
     pinOverlay.style.display = 'none';
   }
   if (pinField) {
@@ -2719,18 +2846,20 @@
   }
   function checkKsvoPin() {
     var val = pinField ? pinField.value.trim() : '';
-    if (val === KSVO_PIN) {
+    if (val === getActivePin()) {
       localStorage.setItem('ksvo_submanager_unlocked', 'true');
       if (pinOverlay) pinOverlay.style.display = 'none';
       var errEl = document.getElementById('pinError');
       if (errEl) errEl.textContent = '';
     } else {
-      var errEl2 = document.getElementById('pinError');
+          var errEl2 = document.getElementById('pinError');
       if (errEl2) errEl2.textContent = 'Onjuiste code. Probeer opnieuw.';
       if (pinField) pinField.value = '';
     }
   }
+ 
   function lockKsvoApp() {
+
     localStorage.removeItem('ksvo_submanager_unlocked');
     if (pinField) pinField.value = '';
     if (pinOverlay) pinOverlay.style.display = 'flex';
@@ -3104,9 +3233,838 @@
       navigator.serviceWorker.register('./sw.js');
     }
   </script>
-</body>
-</html>
+<script>
+  // === MEERDERE PLOEGEN (U11A / U11B / U11C) MET 1 GEDEELDE SPELERSLIJST ===
+  function initMultiTeamProfiles() {
+    if (!state.teamProfiles) {
+      var eersteNaam = (state.settings && state.settings.ourTeam && state.settings.ourTeam !== "Wij")
+        ? state.settings.ourTeam
+        : "Ploeg A";
+      state.activeTeamId = "team_1";
+      state.teamProfiles = {
+        "team_1": {
+          name: eersteNaam,
+          settings: JSON.parse(JSON.stringify(state.settings)),
+          matchPlayers: JSON.parse(JSON.stringify(state.matchPlayers || [])),
+          clock: JSON.parse(JSON.stringify(state.clock || { running: false, period: 1, elapsedInPeriod: 0, lastTick: null })),
+          score: JSON.parse(JSON.stringify(state.score || { our: 0, opp: 0 })),
+          queuedSubs: JSON.parse(JSON.stringify(state.queuedSubs || [])),
+          goalLog: JSON.parse(JSON.stringify(state.goalLog || [])),
+          cardLog: JSON.parse(JSON.stringify(state.cardLog || [])),
+          matchNotes: state.matchNotes || ""
+        }
+      };
+    }
+  }
+
+  function syncActiveProfileFromState() {
+    initMultiTeamProfiles();
+    var id = state.activeTeamId;
+    var prof = state.teamProfiles[id];
+    if (!prof) return;
+    prof.settings = JSON.parse(JSON.stringify(state.settings));
+    prof.matchPlayers = JSON.parse(JSON.stringify(state.matchPlayers || []));
+    prof.clock = JSON.parse(JSON.stringify(state.clock));
+    prof.score = JSON.parse(JSON.stringify(state.score));
+    prof.queuedSubs = JSON.parse(JSON.stringify(state.queuedSubs || []));
+    prof.goalLog = JSON.parse(JSON.stringify(state.goalLog || []));
+    prof.cardLog = JSON.parse(JSON.stringify(state.cardLog || []));
+    prof.matchNotes = state.matchNotes || "";
+  }
+
+  function loadProfileIntoState(id) {
+    var prof = state.teamProfiles[id];
+    if (!prof) return;
+    state.activeTeamId = id;
+    state.settings = JSON.parse(JSON.stringify(prof.settings));
+    state.matchPlayers = JSON.parse(JSON.stringify(prof.matchPlayers || []));
+    state.clock = JSON.parse(JSON.stringify(prof.clock || { running: false, period: 1, elapsedInPeriod: 0, lastTick: null }));
+    state.clock.running = false;
+    state.score = JSON.parse(JSON.stringify(prof.score || { our: 0, opp: 0 }));
+    state.queuedSubs = JSON.parse(JSON.stringify(prof.queuedSubs || []));
+    state.goalLog = JSON.parse(JSON.stringify(prof.goalLog || []));
+    state.cardLog = JSON.parse(JSON.stringify(prof.cardLog || []));
+    state.matchNotes = prof.matchNotes || "";
+    window._lastOutOpts = null;
+    window._lastInOpts = null;
+    window._lastAllOpts = null;
+  }
+
+  function switchTeamProfile(newId) {
+    if (state.clock && state.clock.running) toggleClock();
+    syncActiveProfileFromState();
+    loadProfileIntoState(newId);
+    save();
+    render();
+  }
+
+  function addTeamProfile() {
+    var naam = prompt("Naam van de nieuwe ploeg (bijv. U11 B of U11 C):");
+    if (!naam || !naam.trim()) return;
+    naam = naam.trim();
+
+    if (state.clock && state.clock.running) toggleClock();
+    syncActiveProfileFromState();
+
+    var newId = "team_" + Date.now();
+    var nieuweSettings = JSON.parse(JSON.stringify(state.settings));
+    nieuweSettings.ourTeam = naam;
+    nieuweSettings.oppTeam = "Tegenstander";
+
+    state.teamProfiles[newId] = {
+      name: naam,
+      settings: nieuweSettings,
+      matchPlayers: [],
+      clock: { running: false, period: 1, elapsedInPeriod: 0, lastTick: null },
+      score: { our: 0, opp: 0 },
+      queuedSubs: [],
+      goalLog: [],
+      cardLog: [],
+      matchNotes: ""
+    };
+
+    loadProfileIntoState(newId);
+    save();
+    render();
+  }
+
+  function renameTeamProfile() {
+    initMultiTeamProfiles();
+    var prof = state.teamProfiles[state.activeTeamId];
+    if (!prof) return;
+    var nieuw = prompt("Nieuwe naam voor deze ploeg:", prof.name);
+    if (!nieuw || !nieuw.trim()) return;
+    prof.name = nieuw.trim();
+    state.settings.ourTeam = prof.name;
+    save();
+    render();
+  }
+
+  function deleteTeamProfile() {
+    initMultiTeamProfiles();
+    var keys = Object.keys(state.teamProfiles);
+    if (keys.length <= 1) {
+      alert("Je moet minstens 1 ploeg behouden.");
+      return;
+    }
+    var prof = state.teamProfiles[state.activeTeamId];
+    if (!confirm("Ploeg '" + prof.name + "' verwijderen?")) return;
+    delete state.teamProfiles[state.activeTeamId];
+    var nextId = Object.keys(state.teamProfiles)[0];
+    loadProfileIntoState(nextId);
+    save();
+    render();
+  }
+
+  function renderTeamProfileBar() {
+    initMultiTeamProfiles();
+    var sel = document.getElementById("teamProfileSelect");
+    if (!sel) return;
+    var keys = Object.keys(state.teamProfiles);
+    sel.innerHTML = keys.map(function (k) {
+      var p = state.teamProfiles[k];
+      var aantal = (p.matchPlayers || []).length;
+      return '<option value="' + k + '"' + (k === state.activeTeamId ? ' selected' : '') + '>' +
+        p.name + ' (' + aantal + ' spelers)' +
+      '</option>';
+    }).join("");
+  }
+
+  // Koppel automatisch aan opslaan en tekenen
+  var origSaveMulti = save;
+  save = function () {
+    syncActiveProfileFromState();
+    origSaveMulti();
+  };
+
+  var origRenderMulti = render;
+  render = function () {
+    renderTeamProfileBar();
+    origRenderMulti();
+  };
+
+  initMultiTeamProfiles();
+  render();
+</script>
+<script>
+  // === VOORAF INGEPLAND WISSELSCHEMA & SPEELTIJD-OVERZICHT BIJ OPSTELLING ===
+  var lastAlertedPlanMinute = -1;
+
+  function getPlannedSubs() {
+    if (!state.plannedSubs) state.plannedSubs = [];
+    return state.plannedSubs;
+  }
+
+  function stepPlanMinute() {
+    var minEl = document.getElementById("planSubMinute");
+    var stepEl = document.getElementById("planSubInterval");
+    if (!minEl || !stepEl) return;
+    var cur = parseInt(minEl.value) || 0;
+    var step = parseInt(stepEl.value) || 10;
+    var totalMatchMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+    minEl.value = Math.min(totalMatchMins, cur + step);
+  }
+
+  function addPlannedSub() {
+    var min = parseInt(document.getElementById("planSubMinute").value);
+    var outName = document.getElementById("planSubOut").value;
+    var inName = document.getElementById("planSubIn").value;
+    if (!min || min < 1 || !outName || !inName) {
+      alert("Kies een minuut, een speler die eruit gaat en een invaller.");
+      return;
+    }
+    if (outName === inName) {
+      alert("Een speler kan niet voor zichzelf gewisseld worden.");
+      return;
+    }
+    var list = getPlannedSubs();
+    list.push({ id: "ps_" + Date.now() + Math.random(), minute: min, out: outName, in: inName, done: false });
+    list.sort(function (a, b) { return a.minute - b.minute; });
+    save();
+    render();
+  }
+
+  function removePlannedSub(idx) {
+    var list = getPlannedSubs();
+    list.splice(idx, 1);
+    save();
+    render();
+  }
+
+  // Berekent voor elke speler op basis van basisopstelling + wisselplan:
+  // - hoe vaak hij/zij gewisseld wordt (wisselBeurten)
+  // - hoeveel totale minuten hij/zij zal spelen (geplandeMinuten)
+  // - wie er op een gekozen minuut op het veld of op de bank staat
+  function simulateMatchPlan(untilMinute) {
+    var totalMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+    var endMin = (typeof untilMinute === "number") ? untilMinute : totalMins;
+    var plan = getPlannedSubs().slice().sort(function (a, b) { return a.minute - b.minute; });
+
+    var status = {};
+    state.matchPlayers.forEach(function (p) {
+      status[p.name] = {
+        onField: !!p.onField,
+        lastChangeMin: 0,
+        plannedSeconds: 0,
+        subOutCount: 0,
+        subInCount: 0
+      };
+    });
+
+    plan.forEach(function (s) {
+      if (s.minute > endMin) return;
+      // Tel minuten tot aan deze wissel voor iedereen die op het veld stond
+      Object.keys(status).forEach(function (name) {
+        var st = status[name];
+        if (st.onField && s.minute > st.lastChangeMin) {
+          st.plannedSeconds += (s.minute - st.lastChangeMin);
+        }
+        st.lastChangeMin = s.minute;
+      });
+      if (status[s.out]) {
+        status[s.out].onField = false;
+        status[s.out].subOutCount++;
+      }
+      if (status[s.in]) {
+        status[s.in].onField = true;
+        status[s.in].subInCount++;
+      }
+    });
+
+    // Tel resterende minuten vanaf de laatste wissel tot het einde
+    Object.keys(status).forEach(function (name) {
+      var st = status[name];
+      if (st.onField && endMin > st.lastChangeMin) {
+        st.plannedSeconds += (endMin - st.lastChangeMin);
+      }
+    });
+
+    return status;
+  }
+
+  // Zet een geplande wissel direct klaar in het wisselvak tijdens de wedstrijd
+  function loadPlannedSubIntoLive(idx) {
+    var item = getPlannedSubs()[idx];
+    if (!item) return;
+    if (!state.queuedSubs.some(function (s) { return s.out === item.out || s.in === item.in; })) {
+      state.queuedSubs.push({ out: item.out, in: item.in });
+    }
+    item.done = true;
+    save();
+    render();
+    var subCard = document.getElementById("subCard");
+    if (subCard) subCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function renderPlannedSubsUI() {
+    var plan = getPlannedSubs();
+    var simEnd = simulateMatchPlan();
+
+    // 1. Toon bij elke speler in de selectielijst hoeveel keer hij/zij vervangen wordt + geplande speeltijd
+    var rows = document.querySelectorAll("#matchPlayersList .player-row");
+    state.matchPlayers.forEach(function (p, idx) {
+      if (!rows[idx]) return;
+      var info = simEnd[p.name] || { subOutCount: 0, plannedSeconds: 0 };
+      var leftBox = rows[idx].firstElementChild;
+      if (!leftBox) return;
+
+      var badge = leftBox.querySelector(".plan-sub-badge");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "plan-sub-badge";
+        badge.style.cssText = "font-size:0.74rem; padding:2px 7px; border-radius:10px; font-weight:700; white-space:nowrap;";
+        leftBox.appendChild(badge);
+      }
+
+      if (plan.length === 0) {
+        badge.textContent = p.onField ? "Basis" : "Bank";
+        badge.style.background = p.onField ? "#dcfce7" : "#f3f4f6";
+        badge.style.color = p.onField ? "#166534" : "#4b5563";
+      } else {
+        badge.textContent = "🔄 " + info.subOutCount + "× uit · " + info.plannedSeconds + "m";
+        badge.style.background = info.subOutCount === 0 ? "#dbeafe" : "#fef3c7";
+        badge.style.color = info.subOutCount === 0 ? "#1e40af" : "#92400e";
+      }
+    });
+
+    // 2. Vul de dropdowns voor 'Uit (veld)' en 'In (bank)' slim op basis van de gekozen minuut
+    var minVal = parseInt((document.getElementById("planSubMinute") || {}).value) || 1;
+    var simAtMin = simulateMatchPlan(minVal - 0.1);
+    var outSel = document.getElementById("planSubOut");
+    var inSel = document.getElementById("planSubIn");
+
+    if (outSel && inSel) {
+      var prevOut = outSel.value;
+      var prevIn = inSel.value;
+      var outHtml = '<option value="">-- Kies veldspeler --</option>';
+      var inHtml = '<option value="">-- Kies invaller --</option>';
+
+      state.matchPlayers.forEach(function (p) {
+        var stNow = simAtMin[p.name];
+        var stTot = simEnd[p.name] || { subOutCount: 0, plannedSeconds: 0 };
+        var lbl = (p.num ? "#" + p.num + " " : "") + p.name + " (" + stTot.subOutCount + "× uit · " + stTot.plannedSeconds + "m)";
+        if (stNow && stNow.onField) {
+          outHtml += '<option value="' + p.name + '">' + lbl + '</option>';
+        } else {
+          inHtml += '<option value="' + p.name + '">' + lbl + '</option>';
+        }
+      });
+
+      outSel.innerHTML = outHtml;
+      inSel.innerHTML = inHtml;
+      if (prevOut) outSel.value = prevOut;
+      if (prevIn) inSel.value = prevIn;
+    }
+
+    // 3. Toon het overzicht van alle geplande wissels onder elkaar
+    var listEl = document.getElementById("plannedSubsList");
+    if (listEl) {
+      if (plan.length === 0) {
+        listEl.innerHTML = '<div style="font-size:0.8rem; color:var(--muted);">Nog geen wissels op voorhand ingepland.</div>';
+      } else {
+        listEl.innerHTML = plan.map(function (s, idx) {
+          var doneStyle = s.done ? "opacity:0.55; text-decoration:line-through;" : "";
+          return '<div class="player-row" style="' + doneStyle + '">' +
+            '<span><b>Minuut ' + s.minute + '\'</b> · <span style="color:#dc2626">' + s.out + '</span> ➔ <span style="color:#16a34a">' + s.in + '</span></span>' +
+            '<div class="flex-row" style="gap:4px;">' +
+              (!s.done ? '<button type="button" class="btn-outline btn-sm" onclick="loadPlannedSubIntoLive(' + idx + ')" title="Nu klaarzetten om te wisselen">▶ Wissel</button>' : '') +
+              '<button type="button" class="btn-outline btn-sm" style="color:var(--danger)" onclick="removePlannedSub(' + idx + ')">✕</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }
+    }
+  }
+
+  // 4. Geef tijdens de wedstrijd een melding + pieptoon wanneer een geplande wisselminuut bereikt is
+  function checkPlannedSubsAlarm() {
+    if (!state.clock || !state.clock.running) return;
+    var period = Number(state.clock.period) || 1;
+    var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+    var elapsed = Number(state.clock.elapsedInPeriod) || 0;
+    var currentMatchMinute = ((period - 1) * minsPerP) + Math.floor(elapsed / 60);
+
+    if (currentMatchMinute === lastAlertedPlanMinute) return;
+
+    var due = getPlannedSubs().filter(function (s) { return !s.done && s.minute === currentMatchMinute; });
+    if (due.length > 0) {
+      lastAlertedPlanMinute = currentMatchMinute;
+      due.forEach(function (item) {
+        if (!state.queuedSubs.some(function (q) { return q.out === item.out || q.in === item.in; })) {
+          state.queuedSubs.push({ out: item.out, in: item.in });
+        }
+        item.done = true;
+      });
+      save();
+      render();
+
+      // Trillen & kort signaal langs de lijn
+      if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        setTimeout(function () { osc.stop(); }, 250);
+      } catch (e) {}
+
+      var tekst = due.map(function (d) { return d.out + " ➔ " + d.in; }).join("\n");
+      alert("⏱️ WISSELTIJD (Minuut " + currentMatchMinute + "'):\n\n" + tekst + "\n\nDe wissel staat al klaar onder 'Wisselen'!");
+    }
+  }
+
+  // Koppel aan minuut-invoerveld, render, nieuwe wedstrijd en ploegprofielen
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.id === "planSubMinute") renderPlannedSubsUI();
+  });
+
+  var origRenderPlan = render;
+  render = function () {
+    origRenderPlan();
+    renderPlannedSubsUI();
+    checkPlannedSubsAlarm();
+  };
+  var origNewMatchPlan = newMatch;
+  newMatch = function () {
+    origNewMatchPlan();
+    state.plannedSubs = [];
+    lastAlertedPlanMinute = -1;
+    save();
+    render();
+  };
+
+  // Zorg dat het wisselplan ook apart bewaard wordt per ploeg (U11 A / U11 B / U11 C)
+  if (typeof syncActiveProfileFromState === "function") {
+    var origSyncProfPlan = syncActiveProfileFromState;
+    syncActiveProfileFromState = function () {
+      origSyncProfPlan();
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof) prof.plannedSubs = JSON.parse(JSON.stringify(state.plannedSubs || []));
+    };
+  }
+  if (typeof loadProfileIntoState === "function") {
+    var origLoadProfPlan = loadProfileIntoState;
+    loadProfileIntoState = function (id) {
+      origLoadProfPlan(id);
+      var prof = state.teamProfiles && state.teamProfiles[id];
+      state.plannedSubs = prof && prof.plannedSubs ? JSON.parse(JSON.stringify(prof.plannedSubs)) : [];
+      lastAlertedPlanMinute = -1;
+    };
+  }
+
+  render();
+</script>
+
+<script>
+  // === WEDSTRIJDKALENDER (DATUM, UUR, THUIS/UIT, TEGENSTANDER) ===
+  function getScheduleList() {
+    if (!state.schedule) state.schedule = [];
+    return state.schedule;
+  }
+  function addScheduledMatch() {
+    var dateVal = document.getElementById("schedDate").value;
+    var timeVal = document.getElementById("schedTime").value;
+    var homeAwayVal = document.getElementById("schedHomeAway").value;
+    var oppVal = document.getElementById("schedOppName").value.trim();
+
+    if (!dateVal || !oppVal) {
+      alert("Vul minstens een datum en een tegenstander in.");
+      return;
+    }
+
+    var list = getScheduleList();
+
+      list.push({
+      id: "match_" + Date.now() + Math.random(),
+      date: dateVal,
+      time: timeVal || "",
+      homeAway: homeAwayVal || "Thuis",
+      opponent: oppVal
+    });
+
+    // Sorteer automatisch chronologisch op datum en uur
+    list.sort(function (a, b) {
+      var da = a.date + " " + (a.time || "00:00");
+      var db = b.date + " " + (b.time || "00:00");
+      return da.localeCompare(db);
+    });
+
+    // Zet tegenstander ook meteen in de vaste clublijst als hij er nog niet in staat
+    if (state.opponents && state.opponents.indexOf(oppVal) === -1) {
+      state.opponents.push(oppVal);
+      state.opponents.sort();
+    }
+
+    document.getElementById("schedOppName").value = "";
+    document.getElementById("schedOppSelect").value = "";
+    save();
+    render();
+  }
+
+  function removeScheduledMatch(idx) {
+     var list = getScheduleList();
+    if (!confirm("Deze geplande wedstrijd verwijderen?")) return;
+    list.splice(idx, 1);
+    save();
+    render();
+  }
+  function clearAllScheduledMatches() {
+    var list = getScheduleList();
+    if (list.length === 0) return;
+    if (!confirm("Wil je echt ALLE " + list.length + " geplande wedstrijden van deze ploeg in één keer verwijderen?")) return;
+    state.schedule = [];
+    save();
+    render();
+  }
+
+  // Laad een wedstrijd uit de kalender in als actieve wedstrijd
+  function loadScheduledMatch(idx) {
+    var item = getScheduleList()[idx];
+    if (!item) return;
+
+    if (!confirm("Wedstrijd tegen " + item.opponent + " (" + item.homeAway + ") klaarzetten? De score en klok van de vorige wedstrijd worden op 0 gezet.")) {
+      return;
+    }
+
+    if (state.clock && state.clock.running) toggleClock();
+
+    // Reset klok, score en live logs, maar behoud je ploeglijst & instellingen
+    state.score = { our: 0, opp: 0 };
+    state.clock = { running: false, period: 1, elapsedInPeriod: 0, lastTick: null };
+    state.queuedSubs = [];
+    state.goalLog = [];
+    state.cardLog = [];
+    state.matchNotes = "";
+
+    // Reset wedstrijdstatistieken van geselecteerde spelers naar 0
+    state.matchPlayers.forEach(function (p) {
+      p.playSeconds = 0;
+      p.benchCount = 0;
+      p.goals = 0;
+      p.assists = 0;
+      p.plusMinus = 0;
+    });
+
+    // Vul de gegevens van deze wedstrijd in
+    state.settings.oppTeam = item.opponent;
+    state.settings.homeAway = item.homeAway;
+    state.settings.matchDate = item.date;
+    state.settings.matchTime = item.time;
+
+    var oppIn = document.getElementById("oppTeam");
+    if (oppIn) oppIn.value = item.opponent;
+    var haIn = document.getElementById("homeAway");
+    if (haIn) haIn.value = item.homeAway;
+
+    save();
+    render();
+  }
+
+  function formatBelgianDate(isoDate) {
+    if (!isoDate) return "";
+    var parts = isoDate.split("-");
+    if (parts.length !== 3) return isoDate;
+    var d = new Date(parts[0], parseInt(parts[1], 10) - 1, parts[2]);
+    return d.toLocaleDateString("nl-BE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+
+  function renderScheduleUI() {
+    // Vul de tegenstander-dropdown in de kalender
+    var sel = document.getElementById("schedOppSelect");
+    if (sel) {
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">-- Lijst --</option>' +
+        (state.opponents || []).map(function (o) { return '<option value="' + o + '">' + o + '</option>'; }).join("");
+      if (cur) sel.value = cur;
+    }
+
+    // Toon alle geplande wedstrijden
+    var box = document.getElementById("scheduledMatchesList");
+    if (!box) return;
+    var list = getScheduleList();
+    var clearBtn = document.getElementById("clearAllMatchesBtn");
+         if (clearBtn) clearBtn.style.display = list.length > 0 ? "inline-block" : "none";
+    if (list.length === 0) {
+      box.innerHTML = '<div style="font-size:0.8rem; color:var(--muted);">Nog geen wedstrijden ingepland.</div>';
+      return;
+    }
+
+    var todayIso = new Date().toISOString().slice(0, 10);
+    box.innerHTML = list.map(function (m, idx) {
+      var isPast = m.date < todayIso;
+      var icon = m.homeAway === "Uit" ? "🚌 Uit" : "🏠 Thuis";
+      var rowStyle = isPast ? "opacity:0.6;" : "";
+      return '<div class="player-row" style="' + rowStyle + '">' +
+        '<div style="font-size:0.88rem;">' +
+          '<b>' + formatBelgianDate(m.date) + (m.time ? ' · ' + m.time : '') + '</b><br>' +
+          '<span class="badge ' + (m.homeAway === "Thuis" ? "badge-field" : "badge-bench") + '">' + icon + '</span> ' +
+          '<b>vs ' + m.opponent + '</b>' +
+        '</div>' +
+        '<div class="flex-row" style="gap:4px;">' +
+          '<button type="button" class="btn-primary btn-sm" onclick="loadScheduledMatch(' + idx + ')" title="Deze wedstrijd nu starten">▶ Starten</button>' +
+          '<button type="button" class="btn-outline btn-sm" style="color:var(--danger)" onclick="removeScheduledMatch(' + idx + ')">✕</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  // Koppel aan render en aan de aparte ploegprofielen (U11 A / U11 B / U11 C)
+  var origRenderSched = render;
+  render = function () {
+    origRenderSched();
+    renderScheduleUI();
+  };
+
+  if (typeof syncActiveProfileFromState === "function") {
+    var origSyncProfSched = syncActiveProfileFromState;
+    syncActiveProfileFromState = function () {
+      origSyncProfSched();
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof) prof.schedule = JSON.parse(JSON.stringify(state.schedule || []));
+    };
+  }
+    if (typeof loadProfileIntoState === "function") {
+    var origLoadProfSched = loadProfileIntoState;
+    loadProfileIntoState = function (id) {
+      origLoadProfSched(id);
+      var prof = state.teamProfiles && state.teamProfiles[id];
+      state.schedule = prof && prof.schedule ? JSON.parse(JSON.stringify(prof.schedule)) : [];
+    };
+  }
+
+  render();
+</script>
+<script>
+  // === STADION LED-KLOK: OPTELLENDE WEDSTRIJDMINUUT & VOORTGANGSBALK ===
+  function updateStadiumLedClock() {
+    if (typeof state === "undefined" || !state.clock || !state.settings) return;
+    var period = Number(state.clock.period) || 1;
+    var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+    var elapsedInP = Number(state.clock.elapsedInPeriod) || 0;
+    var maxSecsInP = minsPerP * 60;
+
+    // Totale optellende wedstrijdtijd (bv. periode 2 minuut 03:24 -> 18:24)
+    var totalElapsedSecs = ((period - 1) * maxSecsInP) + elapsedInP;
+    var m = Math.floor(totalElapsedSecs / 60);
+    var s = totalElapsedSecs % 60;
+
+    var clockEl = document.getElementById("clockDisplay");
+    if (clockEl) {
+      clockEl.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    // Groene voortgangsbalk van de huidige periode bijwerken (0% tot 100%)
+    var barEl = document.getElementById("clockProgressBar");
+    if (barEl) {
+      var pct = Math.min(100, Math.max(0, (elapsedInP / maxSecsInP) * 100));
+      barEl.style.width = pct + "%";
+      // Kleurt oranje in de laatste minuut van de periode
+      if (maxSecsInP - elapsedInP <= 60 && elapsedInP < maxSecsInP) {
+        barEl.style.background = "linear-gradient(90deg, #f59e0b, #facc15)";
+        barEl.style.boxShadow = "0 0 10px #facc15";
+      } else {
+        barEl.style.background = "linear-gradient(90deg, #22c55e, #4ade80)";
+        barEl.style.boxShadow = "0 0 10px #4ade80";
+      }
+    }
+  }
+
+  var origRenderLed = render;
+  render = function () {
+    origRenderLed();
+    updateStadiumLedClock();
+  };
+
+  updateStadiumLedClock();
+
+</script>
+<script>
+  // === IMPORTEREN UIT PROSOCCERDATA & GOOGLE AGENDA (.ICS LINK OF BESTAND) ===
+  function parseAndImportICS(icsText) {
+    // Voeg regels die over meerdere regels lopen weer samen (ICS standaard)
+    var unfolded = icsText.replace(/\r?\n[ \t]/g, "");
+    var lines = unfolded.split(/\r?\n/);
+
+    var events = [];
+    var cur = null;
+
+    lines.forEach(function (line) {
+      if (line.indexOf("BEGIN:VEVENT") === 0) {
+        cur = {};
+      } else if (line.indexOf("END:VEVENT") === 0 && cur) {
+        events.push(cur);
+        cur = null;
+      } else if (cur) {
+        var colonIdx = line.indexOf(":");
+        if (colonIdx === -1) return;
+        var keyPart = line.slice(0, colonIdx).toUpperCase();
+        var valPart = line.slice(colonIdx + 1).trim();
+
+        if (keyPart.indexOf("DTSTART") === 0) cur.dtstart = valPart;
+        if (keyPart.indexOf("SUMMARY") === 0) cur.summary = valPart.replace(/\\,/g, ",").replace(/\\;/g, ";");
+        if (keyPart.indexOf("LOCATION") === 0) cur.location = valPart.replace(/\\,/g, ",");
+      }
+    });
+
+    var ourTeam = (state.settings && state.settings.ourTeam) ? state.settings.ourTeam.trim().toLowerCase() : "";
+    var list = getScheduleList();
+    var addedCount = 0;
+
+    events.forEach(function (ev) {
+      if (!ev.dtstart || !ev.summary) return;
+
+      // Datum & uur uitlezen (bijv. 20261205T100000 of 20261205T090000Z)
+      var mDate = ev.dtstart.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+      if (!mDate) return;
+
+      var year = parseInt(mDate[1], 10);
+      var month = parseInt(mDate[2], 10) - 1;
+      var day = parseInt(mDate[3], 10);
+      var hour = mDate[4] ? parseInt(mDate[4], 10) : 10;
+      var min = mDate[5] ? parseInt(mDate[5], 10) : 0;
+
+      var dtObj;
+      if (ev.dtstart.endsWith("Z")) {
+        // UTC tijd omzetten naar lokale Belgische tijd
+        dtObj = new Date(Date.UTC(year, month, day, hour, min));
+      } else {
+        dtObj = new Date(year, month, day, hour, min);
+      }
+
+      var isoDate = dtObj.getFullYear() + "-" +
+        String(dtObj.getMonth() + 1).padStart(2, "0") + "-" +
+        String(dtObj.getDate()).padStart(2, "0");
+      var timeStr = String(dtObj.getHours()).padStart(2, "0") + ":" +
+        String(dtObj.getMinutes()).padStart(2, "0");
+
+            // Filter alle trainingen, activiteiten en niet-wedstrijden eruit (ook van ProSoccerData)
+      var sumClean = ev.summary.replace(/^⚽\s*/, "").trim();
+      if (/\b(training|trainen|oefensessie|keeperstraining|conditie|fysiek|vergadering|ouderavond|afgelast|vrij)\b/i.test(sumClean)) {
+        return;
+      }
+      // In ProSoccerData staat bij een wedstrijd bijna altijd een scheidingsteken tussen twee ploegen (-, vs, tegen)
+      if (!/\s+(?:-|–|—|vs\.?|tegen)\s+/i.test(sumClean)) {
+        return;
+      }
+
+
+      // Bepaal Thuis/Uit en Tegenstander (bijv. "KSV Oostkamp U11A - Club Brugge" of "Club Brugge vs KSVO")
+      var homeAway = "Thuis";
+      var opponent = sumClean;
+      var parts = sumClean.split(/\s+(?:-|–|—|vs\.?|tegen)\s+/i);
+
+      if (parts.length >= 2) {
+        var teamA = parts[0].trim();
+        var teamB = parts[1].trim();
+        if (ourTeam && ourTeam !== "wij") {
+          if (teamB.toLowerCase().indexOf(ourTeam) > -1 || ourTeam.indexOf(teamB.toLowerCase()) > -1) {
+            homeAway = "Uit";
+            opponent = teamA;
+          } else {
+            homeAway = "Thuis";
+            opponent = teamB;
+          }
+        } else {
+          opponent = teamB;
+        }
+      }
+
+      if (/\(uit\)/i.test(sumClean)) homeAway = "Uit";
+      if (/\(thuis\)/i.test(sumClean)) homeAway = "Thuis";
+      opponent = opponent.replace(/\((thuis|uit)\)/gi, "").trim();
+
+      // Voorkom dubbele wedstrijden op dezelfde datum
+      var exists = list.some(function (existing) {
+        return existing.date === isoDate && existing.opponent.toLowerCase() === opponent.toLowerCase();
+      });
+
+      if (!exists) {
+        list.push({
+          id: "ics_" + Date.now() + Math.random(),
+          date: isoDate,
+          time: timeStr,
+          homeAway: homeAway,
+          opponent: opponent
+        });
+        if (state.opponents && state.opponents.indexOf(opponent) === -1) {
+          state.opponents.push(opponent);
+        }
+        addedCount++;
+      }
+    });
+
+    if (state.opponents) state.opponents.sort();
+    list.sort(function (a, b) {
+      return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
+    });
+
+    save();
+    render();
+    alert("✓ Klaar! " + addedCount + " nieuwe wedstrijd(en) geïmporteerd in de kalender.");
+  }
+
+    // 1. Ophalen via ProSoccerData / Google Agenda URL (probeert 3 routes)
+  async function importMatchesFromIcalUrl() {
+    var urlInput = document.getElementById("icalFeedUrl");
+    var url = urlInput ? urlInput.value.trim() : "";
+    if (!url) {
+      alert("Plak eerst de agenda-link (.ics) uit ProSoccerData of Google Agenda.");
+      return;
+    }
+
+    // Vervang webcal:// automatisch door https://
+    url = url.replace(/^webcal:\/\//i, "https://");
+    state.settings.icalUrl = url;
+    save();
+
+    var p1 = ["https:/", "api.allorigins.win", "raw?url="].join("/") + encodeURIComponent(url);
+    var p2 = ["https:/", "://codetabs.com", "v1", "proxy?quest="].join("/") + encodeURIComponent(url);
+    var routes = [url, p1, p2];
+
+    var text = "";
+    for (var i = 0; i < routes.length; i++) {
+      try {
+        var resp = await fetch(routes[i]);
+        if (resp.ok) {
+          var t = await resp.text();
+          if (t && t.indexOf("BEGIN:VCALENDAR") > -1) {
+            text = t;
+            break;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (text) {
+      parseAndImportICS(text);
+    } else {
+      alert("ProSoccerData/Google blokkeert directe toegang vanuit de browser.\n\nOplossing in 10 seconden:\n1. Plak de link één keer in een nieuw browsertabblad (vervang webcal:// door https://) om het .ics-bestand te downloaden.\n2. Klik hieronder op '📂 .ics agendabestand kiezen'!");
+    }
+  }
+
+  // 2. Ophalen via gedownload .ics bestand
+  function importMatchesFromIcsFile(event) {
+    var file = event.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      parseAndImportICS(e.target.result);
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  }
+
+  // Bewaar de ingevulde link per ploeg
+  var origRenderIcal = render;
+  render = function () {
+    origRenderIcal();
+    var inp = document.getElementById("icalFeedUrl");
+    if (inp && state.settings && state.settings.icalUrl && !inp.value) {
+      inp.value = state.settings.icalUrl;
+    }
+  };
+</script>
 
 </body>
 </html>
-<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="a3deb74f-ee4f-4f46-b478-1552674aa8d0" data-app-host="app.netlify.com" data-account-tier="free"></script>

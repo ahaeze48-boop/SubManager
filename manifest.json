@@ -1,20 +1,22 @@
 {
-  "name": "SubManager",
-  "short_name": "SubManager",
+  "name": "Submanager",
+  "short_name": "Submanager",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#111827",
-  "theme_color": "#dc2626",
+  "background_color": "#142613",
+  "theme_color": "#142613",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
