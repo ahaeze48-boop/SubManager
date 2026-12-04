@@ -338,7 +338,7 @@
 </div>
 
 <!-- 1. VASTE PLOEGLIJST, TRAINERS & TEGENSTANDERS -->
-<details id="clubDetails" open>
+<details id="clubDetails">
   <summary>📋 Ploeglijst, Trainers & Tegenstanders (<span id="squadCount">0</span> spelers)</summary>
   <div class="details-body">
     <label style="margin-top:0">Speler toevoegen (rugnummer + naam):</label>
@@ -388,7 +388,7 @@
 </details>
 
 <!-- 2. WEDSTRIJDGEGEVENS & SPELVORM -->
-<details open>
+<details>
   <summary>⚙ Wedstrijdgegevens & Spelvorm (<span id="formatSummaryLabel">8v8 · 1-3-3-1</span>)</summary>
   <div class="details-body">
     <div style="background:var(--primary-soft); padding:10px; border-radius:8px; border:1px solid var(--primary); margin-bottom:10px;">
@@ -4064,6 +4064,245 @@
       inp.value = state.settings.icalUrl;
     }
   };
+</script>
+<!-- AUTOMATISCHE MEERTALIGE UPDATE POP-UP MET AUTO-VERSIENUMMER -->
+<div id="updateModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9998; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:var(--card, #fff); color:var(--text, #111827); max-width:380px; width:100%; border-radius:16px; padding:22px; text-align:center; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 25px rgba(0,0,0,0.3);">
+    <div style="font-size:38px; margin-bottom:6px;">🚀</div>
+    <h2 id="updateModalTitle" style="margin:0 0 4px; font-size:1.3rem;">De app is bijgewerkt!</h2>
+    <div id="updateVersionBadge" style="display:inline-block; background:var(--primary-soft, #fee2e2); color:var(--primary-ink, #991b1b); font-weight:800; font-size:0.85rem; padding:3px 10px; border-radius:20px; margin-bottom:10px;"></div>
+    <p id="updateMessageText" style="font-size:0.95rem; line-height:1.5; margin:0 0 18px; color:var(--muted, #4b5563);"></p>
+    <button type="button" id="updateModalBtn" onclick="closeUpdateModal()" class="btn-primary" style="width:100%; font-size:1rem;">Begrepen & Doorgaan</button>
+  </div>
+</div>
+
+<script>
+  var huidigeVersieTijd = "";
+  var nieuwVersieNr = "1.0";
+
+  function getUpdateTexts(versie) {
+    var lang = (typeof detectActiveLang === "function") ? detectActiveLang() : "nl";
+    var teksten = {
+      nl: {
+        titel: "De app is bijgewerkt!",
+        badge: "Versie " + versie,
+        bericht: "Er is een nieuwe versie van Submanager beschikbaar met de laatste verbeteringen.",
+        knop: "Begrepen & Doorgaan"
+      },
+      fr: {
+        titel: "L'application a été mise à jour !",
+        badge: "Version " + versie,
+        bericht: "Une nouvelle version de Submanager est disponible avec les dernières améliorations.",
+        knop: "Compris & Continuer"
+      },
+      en: {
+        titel: "App Updated!",
+        badge: "Version " + versie,
+        bericht: "A new version of Submanager is ready with the latest improvements.",
+        knop: "Got it & Continue"
+      },
+      de: {
+        titel: "App aktualisiert!",
+        badge: "Version " + versie,
+        bericht: "Eine neue Version von Submanager mit den neuesten Verbesserungen ist verfügbar.",
+        knop: "Verstanden & Weiter"
+      }
+    };
+    return teksten[lang] || teksten.nl;
+  }
+
+  function closeUpdateModal() {
+    if (huidigeVersieTijd) {
+      localStorage.setItem("submanager_last_modified", huidigeVersieTijd);
+      localStorage.setItem("submanager_auto_version", nieuwVersieNr);
+    }
+    document.getElementById("updateModal").style.display = "none";
+  }
+
+  window.addEventListener("load", function() {
+    fetch(window.location.href, { method: "HEAD", cache: "no-store" })
+      .then(function(response) {
+        var lastMod = response.headers.get("Last-Modified");
+        if (!lastMod) return;
+        huidigeVersieTijd = lastMod;
+
+        var vorigeTijd = localStorage.getItem("submanager_last_modified");
+        var opgeslagenVersie = parseFloat(localStorage.getItem("submanager_auto_version") || "1.0");
+
+        if (vorigeTijd && vorigeTijd !== lastMod) {
+          // Verhoog het versienummer automatisch met 0.1
+          nieuwVersieNr = (opgeslagenVersie + 0.1).toFixed(1);
+
+          setTimeout(function() {
+            var t = getUpdateTexts(nieuwVersieNr);
+            var modal = document.getElementById("updateModal");
+            if (modal) {
+              document.getElementById("updateModalTitle").textContent = t.titel;
+              document.getElementById("updateVersionBadge").textContent = t.badge;
+              document.getElementById("updateMessageText").textContent = t.bericht;
+              document.getElementById("updateModalBtn").textContent = t.knop;
+              modal.style.display = "flex";
+            }
+          }, 3200);
+        } else if (!vorigeTijd) {
+          localStorage.setItem("submanager_last_modified", lastMod);
+          localStorage.setItem("submanager_auto_version", "1.0");
+        }
+      })
+      .catch(function() {});
+  });
+</script>
+<script>
+  // Verberg de losse naam-tags achter een handige knop zodat het scherm ultra-rustig blijft
+  window.addEventListener("load", function() {
+    var box = document.getElementById("squadListContainer");
+    if (!box || document.getElementById("toggleSquadTagsBtn")) return;
+    box.style.display = "none";
+
+    var btn = document.createElement("button");
+    btn.id = "toggleSquadTagsBtn";
+    btn.type = "button";
+    btn.className = "btn-outline btn-sm mt-2";
+    btn.textContent = "👁️ Opgeslagen spelerslijst tonen / bewerken";
+    btn.onclick = function() {
+      var isHidden = box.style.display === "none";
+      box.style.display = isHidden ? "block" : "none";
+      btn.textContent = isHidden ? "🙈 Spelerslijst verbergen" : "👁️ Opgeslagen spelerslijst tonen / bewerken";
+    };
+    box.parentNode.insertBefore(btn, box);
+  });
+</script>
+
+<!-- STARTMENU / DASHBOARD MET GROTE KEUZEKNOPPEN -->
+<div id="homeDashboard" style="display:none; background:var(--card); border:1px solid var(--border); border-top:5px solid var(--primary); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+  <div style="text-align:center; margin-bottom:14px;">
+    <div style="font-size:1.35rem; font-weight:800; color:var(--ink);">🏠 Startmenu</div>
+    <div id="dashActiveInfo" style="font-size:0.88rem; color:var(--muted); margin-top:2px;"></div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr; gap:10px;">
+    <button type="button" onclick="openDashboardRoute('club')" style="display:flex; align-items:center; gap:14px; text-align:left; background:var(--bg); color:var(--ink); border:2px solid var(--border); padding:14px 16px; border-radius:12px;">
+      <span style="font-size:1.8rem;">📋</span>
+      <div>
+        <div style="font-size:1.05rem; font-weight:800;">1. Ploeg & Staf beheren</div>
+        <div style="font-size:0.82rem; font-weight:500; color:var(--muted);">Spelerslijst, rugnummers, trainers & clubs</div>
+      </div>
+    </button>
+
+    <button type="button" onclick="openDashboardRoute('match')" style="display:flex; align-items:center; gap:14px; text-align:left; background:var(--bg); color:var(--ink); border:2px solid var(--border); padding:14px 16px; border-radius:12px;">
+      <span style="font-size:1.8rem;">⚙️</span>
+      <div>
+        <div style="font-size:1.05rem; font-weight:800;">2. Wedstrijd & Kalender</div>
+        <div style="font-size:0.82rem; font-weight:500; color:var(--muted);">Ploeg kiezen, formatie, spelvorm & kalender</div>
+      </div>
+    </button>
+
+    <button type="button" onclick="openDashboardRoute('lineup')" style="display:flex; align-items:center; gap:14px; text-align:left; background:var(--bg); color:var(--ink); border:2px solid var(--border); padding:14px 16px; border-radius:12px;">
+      <span style="font-size:1.8rem;">👥</span>
+      <div>
+        <div style="font-size:1.05rem; font-weight:800;">3. Opstelling & Wisselplan</div>
+        <div style="font-size:0.82rem; font-weight:500; color:var(--muted);">Spelers oproepen, posities & wissels plannen</div>
+      </div>
+    </button>
+
+    <button type="button" onclick="openDashboardRoute('live')" style="display:flex; align-items:center; gap:14px; text-align:left; background:var(--primary); color:#ffffff; border:none; padding:16px; border-radius:12px; box-shadow:0 4px 12px rgba(220,38,38,0.3);">
+      <span style="font-size:1.9rem;">⏱️</span>
+      <div>
+        <div style="font-size:1.1rem; font-weight:800;">4. Live Wedstrijd starten</div>
+        <div style="font-size:0.84rem; font-weight:500; opacity:0.92;">Klok, scorebord, veld, wissels & doelpunten</div>
+      </div>
+    </button>
+
+    <button type="button" onclick="openDashboardRoute('stats')" style="display:flex; align-items:center; gap:14px; text-align:left; background:var(--bg); color:var(--ink); border:2px solid var(--border); padding:14px 16px; border-radius:12px;">
+      <span style="font-size:1.8rem;">📊</span>
+      <div>
+        <div style="font-size:1.05rem; font-weight:800;">5. Speeltijd & Verslag (PDF)</div>
+        <div style="font-size:0.82rem; font-weight:500; color:var(--muted);">Speelminuten, doelpunten, kaarten & export</div>
+      </div>
+    </button>
+  </div>
+</div>
+
+<script>
+  var ALL_APP_SECTIONS = ["clubDetails", "matchDetails", "pitchDetails", "clockBox", "subCard", "goalCard", "cardCard", "analysisDetails"];
+
+  // Voeg de 🏠 Home-knop toe naast het hamburgermenu
+  window.addEventListener("load", function() {
+    var menuBtn = document.getElementById("hamburgerBtn");
+    if (menuBtn && !document.getElementById("homeNavBtn")) {
+      var homeBtn = document.createElement("button");
+      homeBtn.id = "homeNavBtn";
+      homeBtn.type = "button";
+      homeBtn.className = "btn-outline btn-sm";
+      homeBtn.style.cssText = "font-size:1.15rem; padding:4px 10px; line-height:1;";
+      homeBtn.title = "Terug naar Startmenu";
+      homeBtn.textContent = "🏠";
+      homeBtn.onclick = showHomeDashboard;
+      menuBtn.parentNode.insertBefore(homeBtn, menuBtn);
+    }
+
+    // Plaats het startmenu direct onder de rode headerbalk en toon het bij opstarten
+    var header = document.querySelector(".header-bar");
+    var dash = document.getElementById("homeDashboard");
+    if (header && dash) {
+      header.parentNode.insertBefore(dash, header.nextSibling);
+      showHomeDashboard();
+    }
+  });
+
+  function showHomeDashboard() {
+    var menu = document.getElementById("hamburgerDropdown");
+    if (menu) menu.style.display = "none";
+    var layoutM = document.getElementById("layoutModal");
+    if (layoutM) layoutM.style.display = "none";
+
+    // Verberg alle losse onderdelen zodat alleen het startmenu zichtbaar is
+    ALL_APP_SECTIONS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+
+    // Werk de samenvatting bovenaan het startmenu bij
+    var infoEl = document.getElementById("dashActiveInfo");
+    if (infoEl && typeof state !== "undefined") {
+      var team = (state.settings && state.settings.ourTeam && state.settings.ourTeam !== "Wij") ? state.settings.ourTeam : "Geen ploegnaam";
+      var opp = (state.settings && state.settings.oppTeam) ? state.settings.oppTeam : "Tegenstander";
+      var sqCount = state.squad ? state.squad.length : 0;
+      infoEl.innerHTML = "<b>" + team + "</b> vs <b>" + opp + "</b> · " + sqCount + " spelers in ploeglijst";
+    }
+
+    var dash = document.getElementById("homeDashboard");
+    if (dash) dash.style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openDashboardRoute(route) {
+    var dash = document.getElementById("homeDashboard");
+    if (dash) dash.style.display = "none";
+
+    var showMap = {
+      club: ["clubDetails"],
+      match: ["matchDetails"],
+      lineup: ["pitchDetails"],
+      live: ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard"],
+      stats: ["analysisDetails"]
+    };
+
+    var targets = showMap[route] || ALL_APP_SECTIONS;
+
+    ALL_APP_SECTIONS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (targets.indexOf(id) > -1) {
+        el.style.display = "";
+        if (el.tagName === "DETAILS") el.open = true;
+      } else {
+        el.style.display = "none";
+      }
+    });
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 </script>
 
 </body>
