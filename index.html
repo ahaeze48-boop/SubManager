@@ -4018,8 +4018,8 @@
     state.settings.icalUrl = url;
     save();
 
-    var p1 = ["https:/", "api.allorigins.win", "raw?url="].join("/") + encodeURIComponent(url);
-    var p2 = ["https:/", "://codetabs.com", "v1", "proxy?quest="].join("/") + encodeURIComponent(url);
+      var p1 = "https://allorigins.win" + encodeURIComponent(url);
+    var p2 = "https://codetabs.com" + encodeURIComponent(url);
     var routes = [url, p1, p2];
 
     var text = "";
@@ -4065,7 +4065,7 @@
     }
   };
 </script>
-<!-- AUTOMATISCHE MEERTALIGE UPDATE POP-UP MET AUTO-VERSIENUMMER -->
+<!-- AUTOMATISCHE UPDATE: VERVERS VANZELF + TOON MELDING -->
 <div id="updateModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9998; align-items:center; justify-content:center; padding:20px;">
   <div style="background:var(--card, #fff); color:var(--text, #111827); max-width:380px; width:100%; border-radius:16px; padding:22px; text-align:center; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 25px rgba(0,0,0,0.3);">
     <div style="font-size:38px; margin-bottom:6px;">🚀</div>
@@ -4078,7 +4078,7 @@
 
 <script>
   var huidigeVersieTijd = "";
-  var nieuwVersieNr = "1.0";
+  var nieuwVersieNr = localStorage.getItem("submanager_auto_version") || "1.0";
 
   function getUpdateTexts(versie) {
     var lang = (typeof detectActiveLang === "function") ? detectActiveLang() : "nl";
@@ -4111,16 +4111,37 @@
     return teksten[lang] || teksten.nl;
   }
 
+  function toonUpdatePopup(versie) {
+    setTimeout(function() {
+      var t = getUpdateTexts(versie);
+      var modal = document.getElementById("updateModal");
+      if (modal) {
+        document.getElementById("updateModalTitle").textContent = t.titel;
+        document.getElementById("updateVersionBadge").textContent = t.badge;
+        document.getElementById("updateMessageText").textContent = t.bericht;
+        document.getElementById("updateModalBtn").textContent = t.knop;
+        modal.style.display = "flex";
+      }
+    }, 3200);
+  }
+
   function closeUpdateModal() {
     if (huidigeVersieTijd) {
       localStorage.setItem("submanager_last_modified", huidigeVersieTijd);
-      localStorage.setItem("submanager_auto_version", nieuwVersieNr);
     }
+    localStorage.removeItem("submanager_just_updated");
     document.getElementById("updateModal").style.display = "none";
   }
 
   window.addEventListener("load", function() {
-    fetch(window.location.href, { method: "HEAD", cache: "no-store" })
+    // Als de pagina zojuist automatisch is herladen voor een update, toon dan direct de melding
+    if (localStorage.getItem("submanager_just_updated") === "true") {
+      huidigeVersieTijd = localStorage.getItem("submanager_pending_time") || "";
+      toonUpdatePopup(nieuwVersieNr);
+    }
+
+    // Controleer op de achtergrond op GitHub of er een nieuwere versie online staat
+    fetch(window.location.href.split("?")[0] + "?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
       .then(function(response) {
         var lastMod = response.headers.get("Last-Modified");
         if (!lastMod) return;
@@ -4130,20 +4151,14 @@
         var opgeslagenVersie = parseFloat(localStorage.getItem("submanager_auto_version") || "1.0");
 
         if (vorigeTijd && vorigeTijd !== lastMod) {
-          // Verhoog het versienummer automatisch met 0.1
+          // Nieuwe versie gevonden! Verhoog versienummer en herlaad de pagina 1x automatisch zonder cache
           nieuwVersieNr = (opgeslagenVersie + 0.1).toFixed(1);
+          localStorage.setItem("submanager_auto_version", nieuwVersieNr);
+          localStorage.setItem("submanager_last_modified", lastMod);
+          localStorage.setItem("submanager_pending_time", lastMod);
+          localStorage.setItem("submanager_just_updated", "true");
 
-          setTimeout(function() {
-            var t = getUpdateTexts(nieuwVersieNr);
-            var modal = document.getElementById("updateModal");
-            if (modal) {
-              document.getElementById("updateModalTitle").textContent = t.titel;
-              document.getElementById("updateVersionBadge").textContent = t.badge;
-              document.getElementById("updateMessageText").textContent = t.bericht;
-              document.getElementById("updateModalBtn").textContent = t.knop;
-              modal.style.display = "flex";
-            }
-          }, 3200);
+          window.location.reload(true);
         } else if (!vorigeTijd) {
           localStorage.setItem("submanager_last_modified", lastMod);
           localStorage.setItem("submanager_auto_version", "1.0");
@@ -4152,6 +4167,7 @@
       .catch(function() {});
   });
 </script>
+
 <script>
   // Verberg de losse naam-tags achter een handige knop zodat het scherm ultra-rustig blijft
   window.addEventListener("load", function() {
@@ -4305,5 +4321,1067 @@
   }
 </script>
 
+  <script>
+  // Status-indicator in bovenbalk: 👍 (groen) als alles oké is, 👎 (wit/rood) bij een fout
+  (function() {
+    var heeftFout = false;
+
+    window.addEventListener("error", function() {
+      heeftFout = true;
+      updateStatusDuim();
+    });
+
+    function updateStatusDuim() {
+      var pill = document.getElementById("appStatus");
+      if (!pill) return;
+
+      var opslagOk = true;
+      try {
+        localStorage.setItem("_test", "1");
+        localStorage.removeItem("_test");
+      } catch (e) {
+        opslagOk = false;
+      }
+
+      if (heeftFout || !opslagOk) {
+        pill.textContent = "👎";
+        pill.title = "Let op: er is een fout opgetreden of opslag is geblokkeerd";
+        pill.style.cssText =
+          "display:inline-flex; align-items:center; justify-content:center;" +
+          "width:30px; height:30px; padding:0; border-radius:50%; font-size:1rem;" +
+          "background:#ffffff; border:3px solid #dc2626;" +
+          "box-shadow:0 0 0 2px #ffffff, 0 0 12px rgba(0,0,0,0.45);";
+        return;
+      }
+
+      var isKlaar = pill.textContent.indexOf("✓") > -1 || pill.textContent.indexOf("👍") > -1 || pill.dataset.ready === "1";
+      pill.dataset.ready = isKlaar ? "1" : "0";
+      pill.textContent = isKlaar ? "👍" : "⏳";
+      pill.title = isKlaar ? "App is klaar voor gebruik" : "Bezig met laden...";
+      pill.style.cssText =
+        "display:inline-flex; align-items:center; justify-content:center;" +
+        "width:28px; height:28px; padding:0; border-radius:50%; font-size:0.95rem;" +
+        "background:" + (isKlaar ? "#22c55e" : "#facc15") + ";" +
+        "border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.2);";
+    }
+
+    window.addEventListener("load", updateStatusDuim);
+    setTimeout(updateStatusDuim, 600);
+  })();
+</script>
+
+<style>
+  /* === 1. LICHT THEMA (FRISSE GROENE STADIONACHTERGROND + ZACHTE GLAS-TEGELS) === */
+  body {
+    background: linear-gradient(180deg, rgba(215, 238, 222, 0.78) 0%, rgba(190, 224, 201, 0.85) 100%),
+                url('startscherm.jpg') center center / cover no-repeat fixed !important;
+    min-height: 100vh;
+  }
+
+  #homeDashboard {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 8px 2px !important;
+  }
+
+  #homeDashboard > div:first-child {
+    background: transparent !important;
+    border: none !important;
+    padding: 4px 0 12px !important;
+    margin-bottom: 4px !important;
+  }
+
+  #homeDashboard > div:first-child > div:first-child {
+    color: #064e3b !important;
+    font-size: 1.55rem !important;
+    font-weight: 900 !important;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  }
+
+  #dashActiveInfo, #dashActiveInfo b {
+    color: #1f2937 !important;
+    font-size: 0.92rem !important;
+    font-weight: 700 !important;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+  }
+
+  /* Zacht getinte halfdoorzichtige tegels (niet meer spierwit) */
+  #homeDashboard button {
+    background: rgba(236, 246, 240, 0.68) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #064e3b !important;
+    border: 1px solid rgba(255, 255, 255, 0.75) !important;
+    border-left: 7px solid #16a34a !important;
+    border-radius: 14px !important;
+    padding: 15px 16px !important;
+    box-shadow: 0 4px 14px rgba(6, 78, 59, 0.12) !important;
+  }
+
+  #homeDashboard button div div:last-child {
+    color: #374151 !important;
+  }
+
+  /* === 2. DONKER THEMA (AVONDSTADION + DONKERE GLAS-TEGELS) === */
+  body[data-theme="dark"] {
+    background: linear-gradient(180deg, rgba(11, 17, 32, 0.80) 0%, rgba(17, 24, 39, 0.88) 100%),
+                url('startscherm.jpg') center center / cover no-repeat fixed !important;
+  }
+
+  body[data-theme="dark"] #homeDashboard > div:first-child > div:first-child {
+    color: #ffffff !important;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85) !important;
+  }
+
+  body[data-theme="dark"] #dashActiveInfo,
+  body[data-theme="dark"] #dashActiveInfo b {
+    color: #d1fae5 !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85) !important;
+  }
+
+  body[data-theme="dark"] #homeDashboard button {
+    background: rgba(30, 41, 59, 0.72) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #f9fafb !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  body[data-theme="dark"] #homeDashboard button div div:last-child {
+    color: #cbd5e1 !important;
+  }
+
+  /* === 3. GLOBALE DARK MODE FIX VOOR DE HELE APP === */
+  body[data-theme="dark"] label,
+  body[data-theme="dark"] .muted,
+  body[data-theme="dark"] .section-label,
+  body[data-theme="dark"] small,
+  body[data-theme="dark"] p,
+  body[data-theme="dark"] th,
+  body[data-theme="dark"] td,
+  body[data-theme="dark"] summary,
+  body[data-theme="dark"] details div,
+  body[data-theme="dark"] .card div,
+  body[data-theme="dark"] .modal-box div,
+  body[data-theme="dark"] .modal-box label {
+    color: #f8fafc !important;
+  }
+
+  body[data-theme="dark"] input,
+  body[data-theme="dark"] select,
+  body[data-theme="dark"] textarea {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+    border-color: #475569 !important;
+  }
+
+  body[data-theme="dark"] input::placeholder,
+  body[data-theme="dark"] textarea::placeholder {
+    color: #94a3b8 !important;
+  }
+
+  body[data-theme="dark"] .tag,
+  body[data-theme="dark"] .pill,
+  body[data-theme="dark"] .badge,
+  body[data-theme="dark"] span[style*="background:#fff"],
+  body[data-theme="dark"] span[style*="background: #fff"],
+  body[data-theme="dark"] span[style*="background:#f3f4f6"],
+  body[data-theme="dark"] span[style*="background: #f3f4f6"] {
+    background: #334155 !important;
+    color: #ffffff !important;
+    border-color: #64748b !important;
+  }
+
+  body[data-theme="dark"] .tag *,
+  body[data-theme="dark"] .pill *,
+  body[data-theme="dark"] button[style*="color:#dc2626"],
+  body[data-theme="dark"] button[style*="color: #dc2626"],
+  body[data-theme="dark"] span[style*="color:#dc2626"],
+  body[data-theme="dark"] span[style*="color: #dc2626"] {
+    color: #fca5a5 !important;
+    font-weight: 900 !important;
+  }
+
+  /* === 4. KLEURACCENTEN & HOOFDKNOP === */
+ #homeDashboard button[onclick*="club"]   { border-left-color: #0284c7 !important; }
+#homeDashboard button[onclick*="match"]  { border-left-color: #eab308 !important; }
+#homeDashboard button[onclick*="agenda"] { border-left-color: #f97316 !important; }
+#homeDashboard button[onclick*="lineup"] { border-left-color: #16a34a !important; }
+#homeDashboard button[onclick*="stats"]  { border-left-color: #9333ea !important; }
+
+
+  #homeDashboard button[onclick*="live"],
+  body[data-theme="dark"] #homeDashboard button[onclick*="live"] {
+    background: var(--primary) !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+    border-left: 7px solid #ffffff !important;
+  }
+
+  #homeDashboard button[onclick*="live"] div div:last-child,
+  body[data-theme="dark"] #homeDashboard button[onclick*="live"] div div:last-child {
+    color: rgba(255, 255, 255, 0.95) !important;
+  }
+</style>
+
+
+<script>
+  // Koppel het gekozen thema (licht of donker) automatisch aan de achtergrond & startmenu-tegels
+  (function() {
+    function syncBodyThemeAttr() {
+      var prefs = (typeof getUserPrefs === "function") ? getUserPrefs() : { darkMode: "light" };
+      document.body.setAttribute("data-theme", prefs.darkMode || "light");
+    }
+
+    if (typeof applyUserTheme === "function") {
+      var origApply = applyUserTheme;
+      applyUserTheme = function() {
+        origApply();
+        syncBodyThemeAttr();
+      };
+    }
+
+    window.addEventListener("load", syncBodyThemeAttr);
+    syncBodyThemeAttr();
+  })();
+</script>
+
+<script>
+  // Zorg dat op het startmenu alle losse formulieren daaronder netjes dicht/verborgen blijven
+  window.addEventListener("load", function() {
+    setTimeout(function() {
+      var dash = document.getElementById("homeDashboard");
+      if (dash && dash.style.display !== "none" && typeof showHomeDashboard === "function") {
+        showHomeDashboard();
+      }
+    }, 350);
+  });
+</script>
+<script>
+  // === STRIKTE EÉN-SCHERM-TEGELIJK NAVIGATIE (HOME & HAMBURGERMENU) ===
+  (function() {
+    var SECTIES = ["clubDetails", "matchDetails", "pitchDetails", "clockBox", "subCard", "goalCard", "cardCard", "analysisDetails"];
+
+    function verbergAllesBehalve(toegestaneIds, toonDashboard) {
+      var dash = document.getElementById("homeDashboard");
+      if (dash) dash.style.display = toonDashboard ? "block" : "none";
+
+      var menu = document.getElementById("hamburgerDropdown");
+      if (menu) menu.style.display = "none";
+
+      var layoutM = document.getElementById("layoutModal");
+      if (layoutM && toegestaneIds.indexOf("layoutModal") === -1) {
+        layoutM.style.display = "none";
+      }
+
+      SECTIES.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (toegestaneIds.indexOf(id) > -1) {
+          el.style.display = "";
+          if (el.tagName === "DETAILS") el.open = true;
+        } else {
+          el.style.display = "none";
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // 1. Overschrijf Home-knop zodat ECHT ALLES sluit behalve het Startmenu
+    window.showHomeDashboard = function() {
+      verbergAllesBehalve([], true);
+
+      var infoEl = document.getElementById("dashActiveInfo");
+      if (infoEl && typeof state !== "undefined") {
+        var team = (state.settings && state.settings.ourTeam && state.settings.ourTeam !== "Wij") ? state.settings.ourTeam : "Geen ploegnaam";
+        var opp = (state.settings && state.settings.oppTeam) ? state.settings.oppTeam : "Tegenstander";
+        var sqCount = state.squad ? state.squad.length : 0;
+        infoEl.innerHTML = "<b>" + team + "</b> vs <b>" + opp + "</b> · " + sqCount + " spelers in ploeglijst";
+      }
+    };
+
+    // 2. Zorg dat knoppen op het Startmenu ook instellingen eerst sluiten
+    var origOpenRoute = window.openDashboardRoute;
+    window.openDashboardRoute = function(route) {
+      var layoutM = document.getElementById("layoutModal");
+      if (layoutM) layoutM.style.display = "none";
+      if (typeof origOpenRoute === "function") origOpenRoute(route);
+    };
+
+    // 3. Vang elke klik in het ☰ Hamburger-menu op zodat alleen het gekozen onderdeel opent
+    window.addEventListener("load", function() {
+      var dropdown = document.getElementById("hamburgerDropdown");
+      if (dropdown) {
+        dropdown.addEventListener("click", function(e) {
+          var item = e.target.closest("button, a, div[onclick]");
+          if (!item) return;
+
+          var actie = (item.getAttribute("onclick") || "") + " " + (item.dataset.target || "");
+
+          setTimeout(function() {
+            var layoutM = document.getElementById("layoutModal");
+            // Als 'Eigen Weergave & Indeling' is geopend, verberg dan de rest
+            if (layoutM && layoutM.style.display !== "none" && layoutM.style.display !== "") {
+              verbergAllesBehalve(["layoutModal"], false);
+              return;
+            }
+
+            // Kijk welk specifiek onderdeel in het menu is aangeklikt
+            var gekozen = SECTIES.filter(function(id) {
+              return actie.indexOf(id) > -1;
+            });
+
+            if (gekozen.length > 0) {
+              verbergAllesBehalve(gekozen, false);
+            }
+          }, 30);
+        });
+      }
+
+      // 4. Als 'Eigen Weergave & Indeling' wordt gesloten terwijl er niets anders openstaat, ga terug naar Home
+      var layoutM = document.getElementById("layoutModal");
+      if (layoutM) {
+        layoutM.addEventListener("click", function(e) {
+          if (e.target.closest("button") && (e.target.textContent.indexOf("Sluiten") > -1 || e.target.textContent.indexOf("×") > -1)) {
+            setTimeout(function() {
+              var ietsZichtbaar = SECTIES.some(function(id) {
+                var el = document.getElementById(id);
+                return el && el.style.display !== "none";
+              });
+              if (!ietsZichtbaar && typeof window.showHomeDashboard === "function") {
+                window.showHomeDashboard();
+              }
+            }, 30);
+          }
+        });
+      }
+    });
+  })();
+</script>
+<style>
+  /* Verberg alle dubbele onderdeel-knoppen in het hamburger-menu definitief */
+  #hamburgerDropdown [data-target],
+  #hamburgerDropdown [onclick*="filterSection"],
+  #hamburgerDropdown [onclick*="showAllSections"],
+  #hamburgerDropdown .menu-section-title:first-child {
+    display: none !important;
+  }
+</style>
+
+<script>
+  // === RUIM DUBBELE ONDERDELEN OP IN HET HAMBURGER-MENU ===
+  (function() {
+    function maakHamburgerMenuStrak() {
+      var dropdown = document.getElementById("hamburgerDropdown");
+      if (!dropdown) return;
+
+      // 1. Voeg bovenaan de snelknop '🏠 Startmenu' toe
+      if (!document.getElementById("menuHomeShortcut")) {
+        var homeShortcut = document.createElement("button");
+        homeShortcut.id = "menuHomeShortcut";
+        homeShortcut.type = "button";
+        homeShortcut.style.cssText = "width:100%; text-align:left; font-weight:800; margin-bottom:8px; background:var(--primary-soft, #fee2e2); color:var(--primary-ink, #991b1b); border:1px solid var(--primary, #dc2626); border-radius:8px; padding:10px 12px;";
+        homeShortcut.innerHTML = "🏠 Startmenu (5 onderdelen)";
+        homeShortcut.onclick = function() {
+          if (typeof showHomeDashboard === "function") showHomeDashboard();
+        };
+        dropdown.insertBefore(homeShortcut, dropdown.firstChild);
+      }
+
+      // 2. Loop door ALLE losse elementen in het menu en verberg alles vóór 'Instellingen'
+      var alleElementen = Array.from(dropdown.querySelectorAll("*"));
+      var bijInstellingen = false;
+
+      alleElementen.forEach(function(el) {
+        if (el.id === "menuHomeShortcut" || el.closest("#menuHomeShortcut")) return;
+        if (el.id === "settingsSubmenu" || el.closest("#settingsSubmenu")) return;
+
+        var tekst = (el.textContent || "").trim();
+        var isInstellingenKop =
+          (el.tagName === "BUTTON" || el.children.length === 0) &&
+          (tekst.indexOf("Instellingen") > -1 ||
+           tekst.indexOf("Settings") > -1 ||
+           tekst.indexOf("Paramètres") > -1 ||
+           tekst.indexOf("Einstellungen") > -1);
+
+        if (isInstellingenKop) {
+          bijInstellingen = true;
+          return;
+        }
+
+        // Verberg alleen losse knoppen, lijnen en kopjes die BOVEN 'Instellingen' staan
+        if (!bijInstellingen) {
+          var heeftInstellingenBinnenin =
+            tekst.indexOf("Instellingen") > -1 ||
+            tekst.indexOf("Settings") > -1 ||
+            tekst.indexOf("Paramètres") > -1 ||
+            tekst.indexOf("Einstellungen") > -1;
+
+          if (!heeftInstellingenBinnenin) {
+            el.style.setProperty("display", "none", "important");
+          }
+        }
+      });
+
+      // 3. Klap de Instellingen meteen open
+      var sub = document.getElementById("settingsSubmenu");
+      if (sub) sub.style.display = "block";
+    }
+
+    window.addEventListener("load", function() {
+      maakHamburgerMenuStrak();
+      var menuBtn = document.getElementById("hamburgerBtn");
+      if (menuBtn) {
+        menuBtn.addEventListener("click", function() {
+          setTimeout(maakHamburgerMenuStrak, 15);
+        });
+      }
+    });
+  })();
+</script>
+<script>
+  // === KOPPEL 'EIGEN WEERGAVE & INDELING' AAN '4. LIVE WEDSTRIJD STARTEN' ===
+  (function() {
+    var LIVE_BLOKKEN = ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard", "analysisDetails", "matchDetails", "clubDetails"];
+
+    // 1. Pas de koptekst in 'Eigen Weergave & Indeling' aan zodat het doel meteen duidelijk is
+    function updateLayoutUitleg() {
+      var modal = document.getElementById("layoutModal");
+      if (!modal) return;
+      var labels = modal.querySelectorAll("label, .section-label, div");
+      labels.forEach(function(el) {
+        if (el.children.length === 0 && el.textContent.indexOf("Volgorde van de onderdelen") > -1) {
+          el.textContent = "Kies wat je wilt zien bij '4. Live Wedstrijd' (Aan/Uit & Volgorde):";
+        }
+      });
+    }
+
+    // 2. Laat knop 4 ('4. Live Wedstrijd starten') exact de door de gebruiker gekozen blokken & volgorde tonen
+    var origOpenRoute = window.openDashboardRoute;
+    window.openDashboardRoute = function(route) {
+      if (route === "live") {
+        var dash = document.getElementById("homeDashboard");
+        if (dash) dash.style.display = "none";
+        var layoutM = document.getElementById("layoutModal");
+        if (layoutM) layoutM.style.display = "none";
+
+        var prefs = (typeof getUserPrefs === "function") ? getUserPrefs() : {
+          order: ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard"],
+          hidden: ["clubDetails", "matchDetails", "analysisDetails"]
+        };
+
+                var volgorde = prefs.order || LIVE_BLOKKEN;
+        var verborgen = prefs.hidden || [];
+        var container = document.body;
+
+        // Verberg eerst alles
+        LIVE_BLOKKEN.forEach(function(id) {
+          var el = document.getElementById(id);
+          if (el) el.style.display = "none";
+        });
+
+        // Toon alleen de onderdelen die op '👁 Aan' staan, in de exacte volgorde van de gebruiker
+        var aantalZichtbaar = 0;
+        volgorde.forEach(function(id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (verborgen.indexOf(id) === -1) {
+            el.style.display = "";
+            if (el.tagName === "DETAILS") el.open = true;
+            if (container) container.appendChild(el);
+            aantalZichtbaar++;
+          }
+        });
+
+        // Veiligheid: als de gebruiker per ongeluk alles op 'Uit' zette, toon dan toch klok & veld
+        if (aantalZichtbaar === 0) {
+          ["clockBox", "pitchDetails"].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.style.display = "";
+          });
+        }
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      if (typeof origOpenRoute === "function") {
+        origOpenRoute(route);
+      }
+    };
+
+    window.addEventListener("load", updateLayoutUitleg);
+  })();
+</script>
+<script>
+  // === VERBERG LANGE LIJSTEN (TEGENSTANDERS, STAF & KALENDER) STANDAARD ACHTER EEN KNOP ===
+  window.addEventListener("load", function() {
+    function maakLijstInklapbaar(containerId, knopId, tekstTonen, tekstVerbergen) {
+      var box = document.getElementById(containerId);
+      if (!box || document.getElementById(knopId)) return;
+
+      box.style.display = "none";
+
+      var btn = document.createElement("button");
+      btn.id = knopId;
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm mt-2";
+      btn.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin-top:8px;";
+      btn.textContent = tekstTonen;
+
+      btn.onclick = function() {
+        var isHidden = box.style.display === "none";
+        box.style.display = isHidden ? "block" : "none";
+        btn.textContent = isHidden ? tekstVerbergen : tekstTonen;
+      };
+
+      box.parentNode.insertBefore(btn, box);
+    }
+
+    // 1. Verberg de lijst met tegenstanders (clubs)
+    maakLijstInklapbaar(
+      "oppListContainer",
+      "toggleOppListBtn",
+      "👁️ Opgeslagen tegenstanders tonen / bewerken",
+      "🙈 Tegenstanders verbergen"
+    );
+
+    // 2. Verberg de lijst met vaste trainers / staf
+    maakLijstInklapbaar(
+      "trainerListContainer",
+      "toggleStaffListBtn",
+      "👁️ Opgeslagen staf tonen / bewerken",
+      "🙈 Staf verbergen"
+    );
+
+    // 3. Verberg de lange wedstrijdkalender (30+ wedstrijden)
+    maakLijstInklapbaar(
+      "calendarListContainer",
+      "toggleCalendarListBtn",
+      "👁️ Wedstrijdkalender tonen / bewerken",
+      "🙈 Wedstrijdkalender verbergen"
+    );
+  });
+</script>
+<script>
+  // === APARTE AGENDA-TEGEL + EERSTVOLGENDE WEDSTRIJD + KNOP NAAR OPSTELLING ===
+  (function() {
+    function vindAgendaSectie() {
+      var matchDetails = document.getElementById("matchDetails");
+      if (!matchDetails) return null;
+
+      // Zoek op het kopje 'Wedstrijdkalender' binnen Wedstrijdgegevens
+      var alleEls = Array.from(matchDetails.querySelectorAll("div, h3, h4, label, b, strong"));
+      var kop = alleEls.find(function(el) {
+        var t = (el.textContent || "").trim();
+        return (t.indexOf("Wedstrijdkalender") > -1 || t.indexOf("Match calendar") > -1 || t.indexOf("Calendrier") > -1) && el.children.length <= 2;
+      });
+
+      if (!kop) return null;
+      // Pak het omliggende blok (de sectie met datum, tegenstander en wedstrijden)
+      var sectie = kop.closest("div[style*='border-top'], div[style*='margin-top'], .sub-box") || kop.parentElement;
+      return sectie;
+    }
+
+    function vindWedstrijdRijen(container) {
+      if (!container) return [];
+      // Zoek alle knoppen met 'Starten' of '▶' en pak hun omliggende wedstrijd-rij
+      var startKnoppen = Array.from(container.querySelectorAll("button")).filter(function(b) {
+        if (b.classList.contains("btn-naar-opstelling") || b.closest("#nextMatchHighlight")) return false;
+        var t = (b.textContent || "").toLowerCase();
+        return t.indexOf("starten") > -1 || t.indexOf("start") > -1 || t.indexOf("▶") > -1;
+      });
+
+      return startKnoppen.map(function(btn) {
+        // Loop omhoog tot we de rij vinden die zowel de datum (bijv. 2026) als de knop bevat
+        var rij = btn.parentElement;
+        while (rij && rij !== container && !/\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2}/.test(rij.textContent || "")) {
+          rij = rij.parentElement;
+        }
+        return { rij: rij || btn.parentElement, startBtn: btn };
+      });
+    }
+
+    function bouwEnWerkAgendaBij() {
+      var matchDetails = document.getElementById("matchDetails");
+      if (!matchDetails) return;
+        // 1. Voeg de aparte tegel '2b. Wedstrijdkalender / Agenda' strak uitgelijnd toe op het Startmenu
+        var dashGrid = document.querySelector("#homeDashboard > div:last-child");
+        var matchBtn = document.querySelector("#homeDashboard button[onclick*='match']");
+        if (dashGrid && matchBtn && !document.getElementById("dashAgendaBtn")) {
+          // Herstel titel + ondertitel van tegel 2 netjes naast het tandwiel-icoon
+          var tekstVak = matchBtn.querySelector("div");
+          if (tekstVak) {
+            tekstVak.innerHTML =
+              '<div style="font-size:1.05rem; font-weight:800;">2. Wedstrijdgegevens & Spelvorm</div>' +
+              '<div style="font-size:0.82rem; font-weight:500;">Ploeg kiezen, formatie & speeltijd instellen</div>';
+          }
+
+          // Maak tegel 2b met exact dezelfde links-uitgelijnde structuur + oranje zijstreep
+          var agendaBtn = document.createElement("button");
+          agendaBtn.id = "dashAgendaBtn";
+          agendaBtn.type = "button";
+          agendaBtn.style.cssText =
+            "display:flex; align-items:center; gap:14px; text-align:left; border-left:7px solid #f97316 !important;";
+          agendaBtn.onclick = function() { openDashboardRoute("agenda"); };
+          agendaBtn.innerHTML =
+            '<span style="font-size:1.8rem;">📅</span>' +
+            '<div>' +
+              '<div style="font-size:1.05rem; font-weight:800;">2b. Wedstrijdkalender / Agenda</div>' +
+              '<div style="font-size:0.82rem; font-weight:500;">Eerstvolgende match, opstelling kiezen & seizoen</div>' +
+            '</div>';
+          dashGrid.insertBefore(agendaBtn, matchBtn.nextSibling);
+        }
+
+   
+      // 2. Verplaats de Wedstrijdkalender naar een eigen losse kaart 'agendaCard'
+      var agendaCard = document.getElementById("agendaCard");
+      if (!agendaCard) {
+        var calSectie = vindAgendaSectie();
+        if (!calSectie) return;
+
+        agendaCard = document.createElement("div");
+        agendaCard.id = "agendaCard";
+        agendaCard.className = "card";
+        agendaCard.style.display = "none";
+
+        var nextBox = document.createElement("div");
+        nextBox.id = "nextMatchHighlight";
+        nextBox.style.cssText =
+          "background:var(--primary-soft, #fee2e2); border:2px solid var(--primary, #dc2626);" +
+          "border-radius:12px; padding:12px 14px; margin-bottom:14px;";
+        agendaCard.appendChild(nextBox);
+
+        agendaCard.appendChild(calSectie);
+        matchDetails.parentNode.insertBefore(agendaCard, matchDetails.nextSibling);
+      }
+
+      // 3. Voeg naast elke wedstrijd een knop '👥 Opstelling' toe
+      var items = vindWedstrijdRijen(agendaCard);
+      items.forEach(function(item) {
+        if (item.rij.querySelector(".btn-naar-opstelling")) return;
+
+        var opstBtn = document.createElement("button");
+        opstBtn.type = "button";
+        opstBtn.className = "btn-outline btn-sm btn-naar-opstelling";
+        opstBtn.style.cssText =
+          "font-weight:800; border-color:var(--primary, #dc2626); color:var(--primary, #dc2626);" +
+          "background:#ffffff; margin-right:6px; white-space:nowrap;";
+        opstBtn.innerHTML = "👥 Opstelling";
+
+        opstBtn.onclick = function(e) {
+          e.stopPropagation();
+          item.startBtn.click();
+          setTimeout(function() {
+            if (typeof openDashboardRoute === "function") {
+              openDashboardRoute("lineup");
+            }
+          }, 80);
+        };
+
+        item.startBtn.parentNode.insertBefore(opstBtn, item.startBtn);
+      });
+
+      // 4. Toon bovenaan ALLEEN de eerstvolgende wedstrijd en verberg de lange lijst eronder
+      var nextBox = document.getElementById("nextMatchHighlight");
+      if (nextBox) {
+        if (items.length > 0) {
+          nextBox.innerHTML =
+            '<div style="font-weight:900; font-size:0.95rem; color:var(--primary-ink, #991b1b); margin-bottom:8px;">' +
+              '⚽ Eerstvolgende wedstrijd' +
+            '</div>';
+
+          var kloon = items[0].rij.cloneNode(true);
+          kloon.style.display = "";
+          var echteKnoppen = items[0].rij.querySelectorAll("button");
+          var kloonKnoppen = kloon.querySelectorAll("button");
+          kloonKnoppen.forEach(function(kb, idx) {
+            kb.onclick = function(e) {
+              e.stopPropagation();
+              if (echteKnoppen[idx]) echteKnoppen[idx].click();
+            };
+          });
+          nextBox.appendChild(kloon);
+
+          // Verberg de rest van de wedstrijden achter een knop
+          var lijstContainer = items[0].rij.parentElement;
+          if (lijstContainer && lijstContainer !== agendaCard) {
+            var toggleBtn = document.getElementById("toggleCalendarListBtn");
+            if (!toggleBtn) {
+              lijstContainer.style.display = "none";
+              toggleBtn = document.createElement("button");
+              toggleBtn.id = "toggleCalendarListBtn";
+              toggleBtn.type = "button";
+              toggleBtn.className = "btn-outline btn-sm mt-2";
+              toggleBtn.style.marginTop = "10px";
+              lijstContainer.parentNode.insertBefore(toggleBtn, lijstContainer);
+            }
+            toggleBtn.textContent = lijstContainer.style.display === "none"
+              ? "👁️ Alle wedstrijden tonen / bewerken (" + items.length + ")"
+              : "🙈 Wedstrijdenlijst verbergen";
+            toggleBtn.onclick = function() {
+              var verborgen = lijstContainer.style.display === "none";
+              lijstContainer.style.display = verborgen ? "block" : "none";
+              toggleBtn.textContent = verborgen
+                ? "🙈 Wedstrijdenlijst verbergen"
+                : "👁️ Alle wedstrijden tonen / bewerken (" + items.length + ")";
+            };
+          }
+        } else {
+          nextBox.innerHTML =
+            '<div style="font-weight:800; font-size:0.95rem; color:var(--primary-ink, #991b1b);">📅 Geen geplande wedstrijden</div>' +
+            '<div style="font-size:0.84rem; margin-top:2px;">Voeg hieronder een wedstrijd toe of importeer je agenda.</div>';
+        }
+      }
+    }
+
+    // 5. Koppel de navigatie zodat 'agendaCard' meedoet bij Home en route 'agenda'
+    var origShowHome = window.showHomeDashboard;
+    window.showHomeDashboard = function() {
+      var ac = document.getElementById("agendaCard");
+      if (ac) ac.style.display = "none";
+      if (typeof origShowHome === "function") origShowHome();
+    };
+
+    var origOpenRoute = window.openDashboardRoute;
+    window.openDashboardRoute = function(route) {
+      var ac = document.getElementById("agendaCard");
+      if (route === "agenda") {
+        if (typeof window.showHomeDashboard === "function") window.showHomeDashboard();
+        var dash = document.getElementById("homeDashboard");
+        if (dash) dash.style.display = "none";
+        if (ac) {
+          ac.style.display = "block";
+          bouwEnWerkAgendaBij();
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (ac) ac.style.display = "none";
+      if (typeof origOpenRoute === "function") origOpenRoute(route);
+    };
+
+    window.addEventListener("load", function() {
+      setTimeout(bouwEnWerkAgendaBij, 200);
+      setTimeout(bouwEnWerkAgendaBij, 800);
+    });
+  })();
+</script>
+  <script>
+  // === KLAAR OM TE STARTEN + SNELLE WEERGAVE-KNOPPEN OP WEDSTRIJDSCHERM ===
+  (function() {
+      var LIVE_OPTIES = [
+      { id: "clockBox", label: "⏱️ Klok" },
+      { id: "pitchDetails", label: "⚽ Veld" },
+      { id: "subCard", label: "🔄 Wissels" },
+      { id: "goalCard", label: "🥅 Doelpunten" },
+      { id: "cardCard", label: "🟨 Kaarten" },
+      { id: "analysisDetails", label: "📊 Speeltijd" },
+      { id: "matchDetails", label: "⚙️ Wedstrijd" },
+      { id: "clubDetails", label: "📋 Ploeg" }
+    ];
+
+    function gaNaarWedstrijdscherm() {
+      // Bevestig indien nodig de beginopstelling en open het wedstrijdscherm (klok wacht op Start)
+      if (typeof openDashboardRoute === "function") {
+        openDashboardRoute("live");
+      }
+      bouwLiveFilterBalk();
+    }
+
+     // 1. Bouw bovenaan het wedstrijdscherm snel-knoppen zodat de afgevaardigde elk vak met 1 tik kan wegklikken
+    function bouwLiveFilterBalk() {
+      var container = document.body;
+      if (!container) return;
+
+      var bar = document.getElementById("liveQuickToggleBar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "liveQuickToggleBar";
+        bar.style.cssText =
+          "display:none; flex-wrap:wrap; align-items:center; gap:6px;" +
+          "background:rgba(17, 24, 39, 0.88); backdrop-filter:blur(8px); color:#ffffff;" +
+          "padding:8px 10px; border-radius:12px; margin-bottom:10px; border:1px solid rgba(255,255,255,0.2);";
+
+        var header = document.querySelector(".header-bar");
+        if (header && header.nextSibling) {
+          header.parentNode.insertBefore(bar, header.nextSibling);
+        } else {
+          container.insertBefore(bar, container.firstChild);
+        }
+      }
+
+      bar.style.display = "flex";
+      bar.innerHTML = '<span style="font-size:0.78rem; font-weight:800; color:#d1fae5; margin-right:2px;">Toon:</span>';
+
+      LIVE_OPTIES.forEach(function(opt) {
+        var el = document.getElementById(opt.id);
+        if (!el) return;
+
+        var isZichtbaar = el.style.display !== "none";
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.style.cssText =
+          "padding:5px 9px; border-radius:20px; font-size:0.78rem; font-weight:800; cursor:pointer; transition:0.15s;" +
+          (isZichtbaar
+            ? "background:#22c55e; color:#ffffff; border:1px solid #ffffff;"
+            : "background:rgba(255,255,255,0.12); color:#cbd5e1; border:1px solid rgba(255,255,255,0.25); text-decoration:line-through;");
+
+        chip.textContent = (isZichtbaar ? "✓ " : "") + opt.label;
+        chip.onclick = function() {
+          var nuZichtbaar = el.style.display !== "none";
+          el.style.display = nuZichtbaar ? "none" : "";
+          if (!nuZichtbaar && el.tagName === "DETAILS") el.open = true;
+
+          // Sla de voorkeur op voor deze afgevaardigde
+          if (typeof getUserPrefs === "function" && typeof saveUserPrefs === "function") {
+            var prefs = getUserPrefs();
+            prefs.hidden = prefs.hidden || [];
+            if (nuZichtbaar) {
+              if (prefs.hidden.indexOf(opt.id) === -1) prefs.hidden.push(opt.id);
+            } else {
+              prefs.hidden = prefs.hidden.filter(function(x) { return x !== opt.id; });
+            }
+            saveUserPrefs(prefs);
+          }
+
+          bouwLiveFilterBalk();
+        };
+
+        bar.appendChild(chip);
+      });
+    }
+
+    // 2. Verberg de snel-balk zodra je teruggaat naar Home of een ander scherm opent
+    var origShowHome = window.showHomeDashboard;
+    window.showHomeDashboard = function() {
+      var bar = document.getElementById("liveQuickToggleBar");
+      if (bar) bar.style.display = "none";
+      if (typeof origShowHome === "function") origShowHome();
+    };
+
+        var origOpenRoute = window.openDashboardRoute;
+    window.openDashboardRoute = function(route) {
+      if (typeof origOpenRoute === "function") origOpenRoute(route);
+      var bar = document.getElementById("liveQuickToggleBar");
+      if (route === "live") {
+        bouwLiveFilterBalk();
+      } else if (bar) {
+        bar.style.display = "none";
+      }
+    };
+
+    window.addEventListener("load", function() {
+      var pitchDetails = document.getElementById("pitchDetails");
+      if (!pitchDetails) return;
+
+      // 3. Balk bovenaan de opstelling met duidelijke knop 'Klaar om te starten'
+      if (!document.getElementById("lineupTopStartBar")) {
+        var topBar = document.createElement("div");
+        topBar.id = "lineupTopStartBar";
+        topBar.style.cssText =
+          "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;" +
+          "background:var(--primary-soft, #fee2e2); border:2px solid var(--primary, #dc2626);" +
+          "border-radius:12px; padding:10px 14px; margin:10px 0 14px 0;";
+
+        topBar.innerHTML =
+          '<div style="font-size:0.9rem; font-weight:800; color:var(--primary-ink, #991b1b);">' +
+            '👥 Zet je spelers & wissels klaar voor deze match' +
+          '</div>' +
+          '<button type="button" id="topReadyToStartBtn" class="btn-primary" style="font-weight:800; white-space:nowrap;">' +
+            '⏱️ Klaar om te starten ➔' +
+          '</button>';
+
+        var summary = pitchDetails.querySelector("summary");
+        if (summary && summary.nextSibling) {
+          pitchDetails.insertBefore(topBar, summary.nextSibling);
+        } else {
+          pitchDetails.insertBefore(topBar, pitchDetails.firstChild);
+        }
+        document.getElementById("topReadyToStartBtn").onclick = gaNaarWedstrijdscherm;
+      }
+
+      // 4. Grote rode knop helemaal onderaan de opstelling & wissels
+      if (!document.getElementById("lineupBottomStartBtn")) {
+        var bottomWrap = document.createElement("div");
+        bottomWrap.style.cssText = "margin-top:16px; padding-top:12px; border-top:1px solid var(--border);";
+        bottomWrap.innerHTML =
+          '<button id="lineupBottomStartBtn" type="button" class="btn-primary" style="width:100%; padding:14px; font-size:1.05rem; font-weight:800;">' +
+            '⏱️ Klaar om te starten — Naar wedstrijdscherm ➔' +
+          '</button>';
+        pitchDetails.appendChild(bottomWrap);
+        document.getElementById("lineupBottomStartBtn").onclick = gaNaarWedstrijdscherm;
+      }
+
+      // 5. Als iemand in de Agenda op '▶ Starten' klikt, ga ook direct naar het wedstrijdscherm
+      var agendaCard = document.getElementById("agendaCard");
+      if (agendaCard) {
+        agendaCard.addEventListener("click", function(e) {
+          var btn = e.target.closest("button");
+          if (!btn || btn.classList.contains("btn-naar-opstelling")) return;
+          var t = (btn.textContent || "").toLowerCase();
+          if (t.indexOf("starten") > -1 || t.indexOf("▶") > -1) {
+            setTimeout(gaNaarWedstrijdscherm, 80);
+          }
+        });
+      }
+    });
+  })();
+</script>
+<script>
+  // === BLOKKEN VERSLEPEN OP SMARTPHONE VIA SLEEP-HANDVAT IN DE RECHTERBOVENHOEK ===
+  (function() {
+    var SLEEP_BLOKKEN = ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard"];
+
+    function voegSleepHandvattenToe() {
+      SLEEP_BLOKKEN.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el || el.querySelector(".drag-corner-handle")) return;
+
+        // Zorg dat het blok een ankerpunt heeft voor het handvat rechtsboven
+        if (getComputedStyle(el).position === "static") {
+          el.style.position = "relative";
+        }
+
+        var handle = document.createElement("div");
+        handle.className = "drag-corner-handle";
+        handle.title = "Houd ingedrukt en sleep om dit blok van plaats te wisselen";
+        handle.innerHTML = "⠿";
+        handle.style.cssText =
+          "position:absolute; top:8px; right:8px; z-index:25;" +
+          "width:32px; height:32px; border-radius:8px;" +
+          "display:flex; align-items:center; justify-content:center;" +
+          "background:rgba(15, 23, 42, 0.08); color:var(--muted, #4b5563);" +
+          "font-size:1.25rem; font-weight:900; cursor:grab; user-select:none;" +
+          "touch-action:none; border:1px solid rgba(0,0,0,0.08);";
+
+        // Voorkom dat klikken op het handvat een <details>-blok open/dicht klapt
+        handle.addEventListener("click", function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
+        // Touch-ondersteuning voor smartphones (Android & iPhone)
+        var actief = false;
+        handle.addEventListener("touchstart", function(e) {
+          e.stopPropagation();
+          actief = true;
+          handle.style.background = "var(--primary, #dc2626)";
+          handle.style.color = "#ffffff";
+          el.style.outline = "2px dashed var(--primary, #dc2626)";
+          el.style.opacity = "0.92";
+          if (navigator.vibrate) navigator.vibrate(25);
+        }, { passive: true });
+
+        handle.addEventListener("touchmove", function(e) {
+          if (!actief) return;
+          e.preventDefault(); // Voorkom dat de pagina meescrolt tijdens het slepen
+          var touchY = e.touches[0].clientY;
+          var parent = el.parentNode;
+          var zichtbareBroers = Array.from(parent.children).filter(function(child) {
+            return SLEEP_BLOKKEN.indexOf(child.id) > -1 && child.style.display !== "none";
+          });
+
+          zichtbareBroers.forEach(function(anderBlok) {
+            if (anderBlok === el) return;
+            var rect = anderBlok.getBoundingClientRect();
+            var middenY = rect.top + rect.height / 2;
+
+            if (touchY < middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_PRECEDING) {
+              parent.insertBefore(el, anderBlok);
+            } else if (touchY > middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_FOLLOWING) {
+              parent.insertBefore(el, anderBlok.nextSibling);
+            }
+          });
+        }, { passive: false });
+
+        function stopSlepen() {
+          if (!actief) return;
+          actief = false;
+          handle.style.background = "rgba(15, 23, 42, 0.08)";
+          handle.style.color = "var(--muted, #4b5563)";
+          el.style.outline = "";
+          el.style.opacity = "1";
+          slaNieuweVolgordeOp();
+        }
+
+        handle.addEventListener("touchend", stopSlepen);
+        handle.addEventListener("touchcancel", stopSlepen);
+
+        // Ook muis-ondersteuning (handig als je op laptop/pc test)
+        handle.addEventListener("mousedown", function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          actief = true;
+          handle.style.background = "var(--primary, #dc2626)";
+          handle.style.color = "#ffffff";
+          el.style.outline = "2px dashed var(--primary, #dc2626)";
+
+          function onMouseMove(ev) {
+            if (!actief) return;
+            var mouseY = ev.clientY;
+            var parent = el.parentNode;
+            var zichtbareBroers = Array.from(parent.children).filter(function(child) {
+              return SLEEP_BLOKKEN.indexOf(child.id) > -1 && child.style.display !== "none";
+            });
+
+            zichtbareBroers.forEach(function(anderBlok) {
+              if (anderBlok === el) return;
+              var rect = anderBlok.getBoundingClientRect();
+              var middenY = rect.top + rect.height / 2;
+              if (mouseY < middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_PRECEDING) {
+                parent.insertBefore(el, anderBlok);
+              } else if (mouseY > middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_FOLLOWING) {
+                parent.insertBefore(el, anderBlok.nextSibling);
+              }
+            });
+          }
+
+          function onMouseUp() {
+            window.removeEventListener("mousemove", onMouseMove);
+            window.removeEventListener("mouseup", onMouseUp);
+            stopSlepen();
+          }
+
+          window.addEventListener("mousemove", onMouseMove);
+          window.addEventListener("mouseup", onMouseUp);
+        });
+
+        el.appendChild(handle);
+      });
+    }
+
+       // Bewaar de nieuwe volgorde in de bestaande gebruikersvoorkeuren
+    function slaNieuweVolgordeOp() {
+      if (typeof getUserPrefs !== "function" || typeof saveUserPrefs !== "function") return;
+      var container = document.body;
+      if (!container) return;
+
+      var prefs = getUserPrefs();
+      var huidigeVolgorde = Array.from(container.children)
+        .map(function(c) { return c.id; })
+        .filter(function(id) { return id && SLEEP_BLOKKEN.indexOf(id) > -1; });
+
+      // Vul aan met eventuele niet-live blokken zodat niets verloren gaat
+      (prefs.order || []).forEach(function(id) {
+        if (huidigeVolgorde.indexOf(id) === -1) huidigeVolgorde.push(id);
+      });
+          prefs.order = huidigeVolgorde;
+      saveUserPrefs(prefs);
+      if (typeof renderOrderList === "function") renderOrderList();
+    }
+
+    window.addEventListener("load", function() {
+      voegSleepHandvattenToe();
+      setTimeout(voegSleepHandvattenToe, 500);
+    });
+  })();
+</script>
+
 </body>
 </html>
+
+
