@@ -5232,54 +5232,75 @@
   })();
 </script>
 <script>
-  // === BLOKKEN VERSLEPEN OP SMARTPHONE VIA SLEEP-HANDVAT IN DE RECHTERBOVENHOEK ===
+  // === BLOKKEN VERSLEPEN OP SMARTPHONE (VERBETERDE DUIM-BEDIENING) ===
   (function() {
-    var SLEEP_BLOKKEN = ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard"];
+    var SLEEP_BLOKKEN = ["clockBox", "pitchDetails", "subCard", "goalCard", "cardCard", "analysisDetails", "matchDetails", "clubDetails"];
 
     function voegSleepHandvattenToe() {
       SLEEP_BLOKKEN.forEach(function(id) {
         var el = document.getElementById(id);
         if (!el || el.querySelector(".drag-corner-handle")) return;
 
-        // Zorg dat het blok een ankerpunt heeft voor het handvat rechtsboven
         if (getComputedStyle(el).position === "static") {
           el.style.position = "relative";
         }
 
+        // Geef titels rechts wat ruimte zodat het handvat nooit over tekst of pijltjes valt
+        var headerEl = el.querySelector("summary, h2");
+        if (headerEl) headerEl.style.paddingRight = "52px";
+
         var handle = document.createElement("div");
         handle.className = "drag-corner-handle";
-        handle.title = "Houd ingedrukt en sleep om dit blok van plaats te wisselen";
-        handle.innerHTML = "⠿";
+        handle.title = "Vasthouden en slepen om van plaats te wisselen";
+        handle.innerHTML = "⇅";
         handle.style.cssText =
-          "position:absolute; top:8px; right:8px; z-index:25;" +
-          "width:32px; height:32px; border-radius:8px;" +
+          "position:absolute; top:8px; right:8px; z-index:30;" +
+          "width:42px; height:42px; border-radius:10px;" +
           "display:flex; align-items:center; justify-content:center;" +
-          "background:rgba(15, 23, 42, 0.08); color:var(--muted, #4b5563);" +
-          "font-size:1.25rem; font-weight:900; cursor:grab; user-select:none;" +
-          "touch-action:none; border:1px solid rgba(0,0,0,0.08);";
+          "background:rgba(15, 23, 42, 0.12); color:var(--text, #111827);" +
+          "font-size:1.3rem; font-weight:900; cursor:grab; user-select:none;" +
+          "touch-action:none; border:1px solid rgba(128,128,128,0.25);";
 
-        // Voorkom dat klikken op het handvat een <details>-blok open/dicht klapt
+        // Speciale stijl op de donkere klokbalk zodat hij daar ook goed zichtbaar is
+        if (id === "clockBox") {
+          handle.style.background = "rgba(255, 255, 255, 0.18)";
+          handle.style.color = "#ffffff";
+          handle.style.right = "10px";
+          handle.style.top = "6px";
+          handle.style.width = "36px";
+          handle.style.height = "36px";
+        }
+
         handle.addEventListener("click", function(e) {
           e.preventDefault();
           e.stopPropagation();
         });
 
-        // Touch-ondersteuning voor smartphones (Android & iPhone)
         var actief = false;
-        handle.addEventListener("touchstart", function(e) {
-          e.stopPropagation();
+        var scrollInterval = null;
+
+        function startSlepen() {
           actief = true;
           handle.style.background = "var(--primary, #dc2626)";
           handle.style.color = "#ffffff";
-          el.style.outline = "2px dashed var(--primary, #dc2626)";
-          el.style.opacity = "0.92";
-          if (navigator.vibrate) navigator.vibrate(25);
-        }, { passive: true });
+          el.style.outline = "3px solid var(--primary, #dc2626)";
+          el.style.boxShadow = "0 12px 28px rgba(0,0,0,0.35)";
+          el.style.transform = "scale(1.01)";
+          el.style.transition = "transform 0.1s";
+          if (navigator.vibrate) navigator.vibrate(30);
+        }
 
-        handle.addEventListener("touchmove", function(e) {
+        function verwerkBeweging(clientY) {
           if (!actief) return;
-          e.preventDefault(); // Voorkom dat de pagina meescrolt tijdens het slepen
-          var touchY = e.touches[0].clientY;
+
+          // Automatisch meescrollen als je dicht bij de boven- of onderkant van het scherm komt
+          clearInterval(scrollInterval);
+          if (clientY < 90) {
+            scrollInterval = setInterval(function() { window.scrollBy(0, -12); }, 20);
+          } else if (clientY > window.innerHeight - 90) {
+            scrollInterval = setInterval(function() { window.scrollBy(0, 12); }, 20);
+          }
+
           var parent = el.parentNode;
           var zichtbareBroers = Array.from(parent.children).filter(function(child) {
             return SLEEP_BLOKKEN.indexOf(child.id) > -1 && child.style.display !== "none";
@@ -5288,64 +5309,59 @@
           zichtbareBroers.forEach(function(anderBlok) {
             if (anderBlok === el) return;
             var rect = anderBlok.getBoundingClientRect();
-            var middenY = rect.top + rect.height / 2;
+            var isBovenOns = el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_PRECEDING;
+            var isOnderOns = el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_FOLLOWING;
 
-            if (touchY < middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_PRECEDING) {
+            // Wissel al zodra je vinger 35px het andere blok binnengaat (veel vlotter bij grote blokken)
+            if (isBovenOns && clientY < rect.bottom - 35) {
               parent.insertBefore(el, anderBlok);
-            } else if (touchY > middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_FOLLOWING) {
+              if (navigator.vibrate) navigator.vibrate(15);
+            } else if (isOnderOns && clientY > rect.top + 35) {
               parent.insertBefore(el, anderBlok.nextSibling);
+              if (navigator.vibrate) navigator.vibrate(15);
             }
           });
-        }, { passive: false });
+        }
 
         function stopSlepen() {
           if (!actief) return;
           actief = false;
-          handle.style.background = "rgba(15, 23, 42, 0.08)";
-          handle.style.color = "var(--muted, #4b5563)";
+          clearInterval(scrollInterval);
+          handle.style.background = (id === "clockBox") ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 23, 42, 0.12)";
+          handle.style.color = (id === "clockBox") ? "#ffffff" : "var(--text, #111827)";
           el.style.outline = "";
-          el.style.opacity = "1";
+          el.style.boxShadow = "";
+          el.style.transform = "";
           slaNieuweVolgordeOp();
         }
+
+        // Touch (Smartphone)
+        handle.addEventListener("touchstart", function(e) {
+          e.stopPropagation();
+          startSlepen();
+        }, { passive: true });
+
+        handle.addEventListener("touchmove", function(e) {
+          if (!actief) return;
+          e.preventDefault();
+          verwerkBeweging(e.touches[0].clientY);
+        }, { passive: false });
 
         handle.addEventListener("touchend", stopSlepen);
         handle.addEventListener("touchcancel", stopSlepen);
 
-        // Ook muis-ondersteuning (handig als je op laptop/pc test)
+        // Muis (Laptop / PC)
         handle.addEventListener("mousedown", function(e) {
           e.preventDefault();
           e.stopPropagation();
-          actief = true;
-          handle.style.background = "var(--primary, #dc2626)";
-          handle.style.color = "#ffffff";
-          el.style.outline = "2px dashed var(--primary, #dc2626)";
+          startSlepen();
 
-          function onMouseMove(ev) {
-            if (!actief) return;
-            var mouseY = ev.clientY;
-            var parent = el.parentNode;
-            var zichtbareBroers = Array.from(parent.children).filter(function(child) {
-              return SLEEP_BLOKKEN.indexOf(child.id) > -1 && child.style.display !== "none";
-            });
-
-            zichtbareBroers.forEach(function(anderBlok) {
-              if (anderBlok === el) return;
-              var rect = anderBlok.getBoundingClientRect();
-              var middenY = rect.top + rect.height / 2;
-              if (mouseY < middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_PRECEDING) {
-                parent.insertBefore(el, anderBlok);
-              } else if (mouseY > middenY && el.compareDocumentPosition(anderBlok) & Node.DOCUMENT_POSITION_FOLLOWING) {
-                parent.insertBefore(el, anderBlok.nextSibling);
-              }
-            });
-          }
-
+          function onMouseMove(ev) { verwerkBeweging(ev.clientY); }
           function onMouseUp() {
             window.removeEventListener("mousemove", onMouseMove);
             window.removeEventListener("mouseup", onMouseUp);
             stopSlepen();
           }
-
           window.addEventListener("mousemove", onMouseMove);
           window.addEventListener("mouseup", onMouseUp);
         });
@@ -5354,7 +5370,6 @@
       });
     }
 
-       // Bewaar de nieuwe volgorde in de bestaande gebruikersvoorkeuren
     function slaNieuweVolgordeOp() {
       if (typeof getUserPrefs !== "function" || typeof saveUserPrefs !== "function") return;
       var container = document.body;
@@ -5365,11 +5380,11 @@
         .map(function(c) { return c.id; })
         .filter(function(id) { return id && SLEEP_BLOKKEN.indexOf(id) > -1; });
 
-      // Vul aan met eventuele niet-live blokken zodat niets verloren gaat
       (prefs.order || []).forEach(function(id) {
         if (huidigeVolgorde.indexOf(id) === -1) huidigeVolgorde.push(id);
       });
-          prefs.order = huidigeVolgorde;
+
+      prefs.order = huidigeVolgorde;
       saveUserPrefs(prefs);
       if (typeof renderOrderList === "function") renderOrderList();
     }
