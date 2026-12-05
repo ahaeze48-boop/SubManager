@@ -5406,13 +5406,16 @@
   })();
 </script>
 <script>
-  // === COMPACTE OPSTELLING, EIGEN FORMATIE & WISSELPLAN DELEN VIA WHATSAPP ===
+  // === BEVEILIGDE OPSTELLING & WISSELPLAN DELEN (24U GELDIG + TEAMCODE) ===
   (function() {
     var proto = "https:" + "//";
     var VASTE_ONLINE_URL = proto + "ahaeze48-boop.github.io" + "/SubManager/";
+    var GELDIGHEID_MS = 24 * 60 * 60 * 1000; // 24 uur in milliseconden
 
     function maakCompacteCode() {
       var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
+      var aangemaaktOp = Date.now();
+
       var meta = [
         state.settings.ourTeam || "Wij",
         state.settings.oppTeam || "Tegenstander",
@@ -5421,7 +5424,8 @@
         state.settings.formation || "1-3-3-1",
         state.settings.fieldCount || 8,
         state.settings.periods || 4,
-        state.settings.minsPerPeriod || 15
+        state.settings.minsPerPeriod || 15,
+        aangemaaktOp
       ].map(encodeURIComponent).join("~");
 
       var slotStr = slots.map(function(s) {
@@ -5451,27 +5455,9 @@
       var code = maakCompacteCode();
       var link = baseUrl + "#opst=" + code;
 
-      var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
-      var basisLijst = state.matchPlayers.filter(function(p) { return p.onField; }).map(function(p) {
-        var pos = (p.slotIdx >= 0 && slots[p.slotIdx]) ? slots[p.slotIdx].pos : "";
-        return "• " + (pos ? pos + ": " : "") + (p.num ? "#" + p.num + " " : "") + p.name;
-      }).join("\n");
-
-      var bankLijst = state.matchPlayers.filter(function(p) { return !p.onField; }).map(function(p) {
-        return (p.num ? "#" + p.num + " " : "") + p.name;
-      }).join(", ");
-
-      var wisselLijst = (state.plannedSubs || []).map(function(s) {
-        return "• Min " + s.minute + "': " + s.out + " ➔ " + s.in;
-      }).join("\n");
-
       var tekst =
-        "⚽ *" + (state.settings.ourTeam || "Onze ploeg") + " vs " + (state.settings.oppTeam || "Tegenstander") + "* (" + state.settings.homeAway + ")\n" +
-        "📋 Formatie: *" + state.settings.formation + "*\n\n" +
-        "*Basisopstelling:*\n" + basisLijst +
-        (bankLijst ? "\n\n*Bank:* " + bankLijst : "") +
-        (wisselLijst ? "\n\n*Wisselplan:*\n" + wisselLijst : "") +
-        "\n\n📲 *Open direct in Submanager:*\n" + link;
+        "⚽ *Wedstrijdselectie " + (state.settings.ourTeam || "") + " vs " + (state.settings.oppTeam || "Tegenstander") + "*\n" +
+        "🔒 Beveiligde link (24 uur geldig · teamcode vereist):\n" + link;
 
       var waUrl = proto + "https://whatsapp.com" + "/send?text=" + encodeURIComponent(tekst);
       if (navigator.share) {
@@ -5483,16 +5469,18 @@
       }
     };
 
-    function controleerOntvangenOpstelling() {
-      var hash = window.location.hash || "";
-      if (hash.indexOf("#opst=") !== 0) return;
-
+    function verwerkOntvangenCode(raw) {
       try {
-        var raw = hash.replace("#opst=", "");
-        history.replaceState(null, "", window.location.pathname + window.location.search);
-
         var delen = raw.split("|");
         var meta = delen[0].split("~").map(decodeURIComponent);
+
+        // 1. Controleer of de link niet ouder is dan 24 uur
+        var aangemaaktOp = Number(meta[8] || 0);
+        if (aangemaaktOp > 0 && (Date.now() - aangemaaktOp) > GELDIGHEID_MS) {
+          alert("⛔ Deze opstellingslink is verlopen (ouder dan 24 uur).\n\nVraag de trainer om een nieuwe link.");
+          return;
+        }
+
         var slotsData = delen[1] ? delen[1].split("_").map(function(x) {
           var p = x.split(".");
           return { pos: decodeURIComponent(p[0]), x: Number(p[1]), y: Number(p[2]) };
@@ -5507,7 +5495,7 @@
         }) : [];
 
         var ok = confirm(
-          "📩 Opstelling ontvangen van de trainer!\n\n" +
+          "📩 Beveiligde opstelling ontvangen!\n\n" +
           "Wedstrijd: " + meta[0] + " vs " + meta[1] + " (" + meta[2] + ")\n" +
           "Formatie: " + meta[4] + " · " + plData.length + " spelers\n\n" +
           "Wil je deze opstelling nu direct inladen?"
@@ -5575,6 +5563,28 @@
       }
     }
 
+    function controleerOntvangenOpstelling() {
+      var hash = window.location.hash || "";
+      if (hash.indexOf("#opst=") !== 0) return;
+
+      var raw = hash.replace("#opst=", "");
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+
+      // 2. Controleer of de gebruiker al ontgrendeld is met de juiste teamcode
+      var isOntgrendeld = localStorage.getItem("ksvo_submanager_unlocked") === "true";
+      if (isOntgrendeld) {
+        verwerkOntvangenCode(raw);
+      } else {
+        // Wacht tot de afgevaardigde eerst de teamcode invoert op het vergrendelscherm
+        var wachtOpPin = setInterval(function() {
+          if (localStorage.getItem("ksvo_submanager_unlocked") === "true") {
+            clearInterval(wachtOpPin);
+            verwerkOntvangenCode(raw);
+          }
+        }, 400);
+      }
+    }
+
     window.addEventListener("load", function() {
       var confirmBtn = document.querySelector("button[onclick='confirmLineup()']");
       if (confirmBtn && !document.getElementById("shareLineupBtn")) {
@@ -5588,6 +5598,179 @@
         confirmBtn.parentNode.insertBefore(shareBtn, confirmBtn.nextSibling);
       }
       setTimeout(controleerOntvangenOpstelling, 400);
+    });
+  })();
+</script>
+
+<style>
+  /* Voorkom tekst selecteren en lang indrukken op afbeeldingen/veld */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, select {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Privacy-waas zodra het venster niet actief is */
+  body.privacy-blur > *:not(#privacyShield):not(#pinOverlay) {
+    filter: blur(18px) !important;
+    pointer-events: none !important;
+    transition: filter 0.15s ease;
+  }
+
+  #privacyShield {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99990;
+    background: rgba(17, 24, 39, 0.85);
+    color: #ffffff;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+  }
+  body.privacy-blur #privacyShield {
+    display: flex;
+  }
+</style>
+
+<div id="privacyShield">
+  <div style="font-size:48px; margin-bottom:10px;">🔒</div>
+  <div style="font-size:1.3rem; font-weight:800;">Scherm beveiligd</div>
+  <div style="font-size:0.9rem; opacity:0.85; margin-top:4px;">Tik op het scherm om verder te gaan</div>
+</div>
+
+<script>
+  (function() {
+    // 1. Scherm vervagen zodra iemand wegklikt of schermopname/snipping-tool opent
+    function zetPrivacySlot(aan) {
+      if (aan) document.body.classList.add("privacy-blur");
+      else document.body.classList.remove("privacy-blur");
+    }
+
+    window.addEventListener("blur", function() { zetPrivacySlot(true); });
+    window.addEventListener("focus", function() { zetPrivacySlot(false); });
+    document.addEventListener("visibilitychange", function() {
+      zetPrivacySlot(document.hidden);
+    });
+    document.getElementById("privacyShield").addEventListener("click", function() {
+      zetPrivacySlot(false);
+    });
+
+    // 2. Blokkeer PrintScreen-toets (op Windows/Chromebook) en rechtermuisknop
+    document.addEventListener("keyup", function(e) {
+      if (e.key === "PrintScreen") {
+        zetPrivacySlot(true);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText("Beveiligde inhoud - Submanager");
+        }
+        alert("⚠️ Screenshots maken is niet toegestaan in deze team-app.");
+      }
+    });
+    document.addEventListener("contextmenu", function(e) {
+      if (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+        e.preventDefault();
+      }
+    });
+
+    // 3. Subtiel watermerk op het voetbalveld met naam van staf + datum
+    function voegWatermerkToe() {
+      var pitch = document.getElementById("footballPitch");
+      if (!pitch || document.getElementById("pitchWatermark")) return;
+
+      var wm = document.createElement("div");
+      wm.id = "pitchWatermark";
+      wm.style.cssText =
+        "position:absolute; inset:0; pointer-events:none; z-index:5;" +
+        "display:flex; align-items:center; justify-content:center;" +
+        "transform:rotate(-28deg); font-size:1.05rem; font-weight:900;" +
+        "color:rgba(255,255,255,0.16); text-align:center; line-height:1.4;" +
+        "text-transform:uppercase; letter-spacing:0.08em;";
+      pitch.appendChild(wm);
+
+      setInterval(function() {
+        var staf = (state && state.settings && (state.settings.delegate || state.settings.coach)) || "Vertrouwelijk";
+        var ploeg = (state && state.settings && state.settings.ourTeam) || "Submanager";
+        var nu = new Date().toLocaleDateString("nl-BE");
+        wm.innerHTML = ploeg + "<br>" + staf + " · " + nu;
+      }, 2000);
+    }
+
+    window.addEventListener("load", voegWatermerkToe);
+  })();
+</script>
+<script>
+  // === CENTRALE TEAMCODE VIA GOOGLE FIREBASE ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var MASTER_CODE = "5956";
+
+    // 1. Haal bij opstarten de actuele teamcode uit Firebase op
+    async function haalCentralePinOp() {
+      try {
+        var resp = await fetch(FIREBASE_DB_URL + "/teamPin.json?t=" + Date.now());
+        if (!resp.ok) return;
+        var centralePin = await resp.json();
+
+        if (centralePin && /^\d{4}$/.test(String(centralePin))) {
+          var lokalePin = localStorage.getItem("ksvo_custom_team_pin");
+
+          // Als de centrale code op Firebase is gewijzigd sinds de laatste keer op deze telefoon:
+          if (lokalePin && lokalePin !== String(centralePin)) {
+            localStorage.removeItem("ksvo_submanager_unlocked");
+            if (typeof lockKsvoApp === "function") lockKsvoApp();
+          }
+
+          localStorage.setItem("ksvo_custom_team_pin", String(centralePin));
+        }
+      } catch (e) {
+        // Geen internet langs het veld? Dan werkt de laatst bewaarde code gewoon offline door!
+      }
+    }
+
+    // 2. Overschrijf 'Teamcode beheren' zodat hij de nieuwe code meteen naar Firebase stuurt
+    window.changeCustomPin = async function() {
+      var adminCheck = prompt("Beveiligde actie: voer de mastercode van de clubverantwoordelijke in:");
+      if (adminCheck === null) return;
+      if (adminCheck.trim() !== MASTER_CODE) {
+        alert("Toegang geweigerd: onjuiste mastercode.");
+        return;
+      }
+
+      var nieuw = prompt("Mastercode akkoord!\nTyp de nieuwe 4-cijferige teamcode voor ALLE telefoons:");
+      if (!nieuw) return;
+      nieuw = nieuw.trim();
+      if (!/^\d{4}$/.test(nieuw)) {
+        alert("Een teamcode moet uit exact 4 cijfers bestaan.");
+        return;
+      }
+
+      localStorage.setItem("ksvo_custom_team_pin", nieuw);
+
+      try {
+        var res = await fetch(FIREBASE_DB_URL + "/teamPin.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuw)
+        });
+        if (res.ok) {
+          alert("✅ Gelukt! De centrale teamcode staat nu op: " + nieuw + "\n\nElke afgevaardigde die de app opent moet voortaan deze nieuwe code ingeven.");
+          return;
+        }
+      } catch (e) {}
+
+      alert("⚠️ Lokaal opgeslagen (" + nieuw + "), maar kon geen verbinding maken met Firebase. Controleer je internet of Firebase-regels.");
+    };
+
+    window.addEventListener("load", haalCentralePinOp);
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible") haalCentralePinOp();
     });
   })();
 </script>
