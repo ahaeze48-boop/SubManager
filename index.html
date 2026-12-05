@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -1692,16 +1693,25 @@
       var player = state.matchPlayers.find(function (p) { return p.onField && p.slotIdx === idx; });
       if (player && player.photo && pitchSlots[idx]) {
         var circle = pitchSlots[idx].querySelector('.slot-circle');
+        var nameLabel = pitchSlots[idx].querySelector('.slot-name');
         if (circle) {
           circle.style.backgroundImage = 'url(' + player.photo + ')';
           circle.style.backgroundSize = 'cover';
           circle.style.backgroundPosition = 'center';
-          circle.style.color = '#fff';
-          circle.style.textShadow = '0 1px 3px #000, 0 0 4px #000';
+          // Haal tekst uit de foto zodat het gezicht vrij blijft
+          circle.innerHTML = '';
+        }
+        if (nameLabel) {
+          nameLabel.style.maxWidth = '115px';
+          nameLabel.innerHTML =
+            (player.num ? '<span style="background:var(--primary,#dc2626);color:#fff;padding:0 4px;border-radius:3px;margin-right:3px;font-weight:900;">' + player.num + '</span>' : '') +
+            player.name +
+            ' <span style="opacity:0.75;font-size:0.65rem;">(' + slot.pos + ')</span>';
         }
       }
     });
   };
+
 
   applyClubLogo();
   renderPitch();
@@ -5392,6 +5402,192 @@
     window.addEventListener("load", function() {
       voegSleepHandvattenToe();
       setTimeout(voegSleepHandvattenToe, 500);
+    });
+  })();
+</script>
+<script>
+  // === COMPACTE OPSTELLING, EIGEN FORMATIE & WISSELPLAN DELEN VIA WHATSAPP ===
+  (function() {
+    var proto = "https:" + "//";
+    var VASTE_ONLINE_URL = proto + "ahaeze48-boop.github.io" + "/SubManager/";
+
+    function maakCompacteCode() {
+      var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
+      var meta = [
+        state.settings.ourTeam || "Wij",
+        state.settings.oppTeam || "Tegenstander",
+        state.settings.homeAway || "Thuis",
+        state.settings.format || "8v8",
+        state.settings.formation || "1-3-3-1",
+        state.settings.fieldCount || 8,
+        state.settings.periods || 4,
+        state.settings.minsPerPeriod || 15
+      ].map(encodeURIComponent).join("~");
+
+      var slotStr = slots.map(function(s) {
+        return [encodeURIComponent(s.pos), s.x, s.y].join(".");
+      }).join("_");
+
+      var plStr = (state.matchPlayers || []).map(function(p) {
+        return [encodeURIComponent(p.num || ""), encodeURIComponent(p.name), p.onField ? 1 : 0, p.slotIdx].join(".");
+      }).join("_");
+
+      var subStr = (state.plannedSubs || []).map(function(s) {
+        return [s.minute, encodeURIComponent(s.out), encodeURIComponent(s.in)].join(".");
+      }).join("_");
+
+      return [meta, slotStr, plStr, subStr].join("|");
+    }
+
+    window.deelOpstellingMetAfgevaardigde = function() {
+      if (!state.matchPlayers || state.matchPlayers.length === 0) {
+        alert("Selecteer eerst je spelers en zet je opstelling klaar.");
+        return;
+      }
+
+      var huidigPad = window.location.href.split("#")[0].split("?")[0];
+      var baseUrl = (huidigPad.indexOf("file://") === 0) ? VASTE_ONLINE_URL : huidigPad;
+
+      var code = maakCompacteCode();
+      var link = baseUrl + "#opst=" + code;
+
+      var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
+      var basisLijst = state.matchPlayers.filter(function(p) { return p.onField; }).map(function(p) {
+        var pos = (p.slotIdx >= 0 && slots[p.slotIdx]) ? slots[p.slotIdx].pos : "";
+        return "• " + (pos ? pos + ": " : "") + (p.num ? "#" + p.num + " " : "") + p.name;
+      }).join("\n");
+
+      var bankLijst = state.matchPlayers.filter(function(p) { return !p.onField; }).map(function(p) {
+        return (p.num ? "#" + p.num + " " : "") + p.name;
+      }).join(", ");
+
+      var wisselLijst = (state.plannedSubs || []).map(function(s) {
+        return "• Min " + s.minute + "': " + s.out + " ➔ " + s.in;
+      }).join("\n");
+
+      var tekst =
+        "⚽ *" + (state.settings.ourTeam || "Onze ploeg") + " vs " + (state.settings.oppTeam || "Tegenstander") + "* (" + state.settings.homeAway + ")\n" +
+        "📋 Formatie: *" + state.settings.formation + "*\n\n" +
+        "*Basisopstelling:*\n" + basisLijst +
+        (bankLijst ? "\n\n*Bank:* " + bankLijst : "") +
+        (wisselLijst ? "\n\n*Wisselplan:*\n" + wisselLijst : "") +
+        "\n\n📲 *Open direct in Submanager:*\n" + link;
+
+      var waUrl = proto + "https://whatsapp.com" + "/send?text=" + encodeURIComponent(tekst);
+      if (navigator.share) {
+        navigator.share({ text: tekst }).catch(function() {
+          window.open(waUrl, "_blank");
+        });
+      } else {
+        window.open(waUrl, "_blank");
+      }
+    };
+
+    function controleerOntvangenOpstelling() {
+      var hash = window.location.hash || "";
+      if (hash.indexOf("#opst=") !== 0) return;
+
+      try {
+        var raw = hash.replace("#opst=", "");
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+
+        var delen = raw.split("|");
+        var meta = delen[0].split("~").map(decodeURIComponent);
+        var slotsData = delen[1] ? delen[1].split("_").map(function(x) {
+          var p = x.split(".");
+          return { pos: decodeURIComponent(p[0]), x: Number(p[1]), y: Number(p[2]) };
+        }) : [];
+        var plData = delen[2] ? delen[2].split("_").map(function(x) {
+          var p = x.split(".");
+          return { num: decodeURIComponent(p[0]), name: decodeURIComponent(p[1]), onField: p[2] === "1", slotIdx: Number(p[3]) };
+        }) : [];
+        var subData = delen[3] ? delen[3].split("_").map(function(x) {
+          var p = x.split(".");
+          return { minute: Number(p[0]), out: decodeURIComponent(p[1]), in: decodeURIComponent(p[2]) };
+        }) : [];
+
+        var ok = confirm(
+          "📩 Opstelling ontvangen van de trainer!\n\n" +
+          "Wedstrijd: " + meta[0] + " vs " + meta[1] + " (" + meta[2] + ")\n" +
+          "Formatie: " + meta[4] + " · " + plData.length + " spelers\n\n" +
+          "Wil je deze opstelling nu direct inladen?"
+        );
+        if (!ok) return;
+
+        if (state.clock && state.clock.running) toggleClock();
+
+        if (slotsData.length > 0) {
+          var baseFmt = (meta[3] === "8v8_u12" || meta[3] === "custom") ? "8v8" : (meta[3] === "11v11_4x20" ? "11v11" : meta[3]);
+          if (!FORMATIONS[baseFmt]) baseFmt = "8v8";
+          if (!FORMATIONS[baseFmt][meta[4]]) {
+            FORMATIONS[baseFmt][meta[4]] = slotsData;
+            if (!state.customFormations) state.customFormations = { "5v5": {}, "8v8": {}, "11v11": {} };
+            if (!state.customFormations[baseFmt]) state.customFormations[baseFmt] = {};
+            state.customFormations[baseFmt][meta[4]] = slotsData;
+          }
+        }
+
+        state.settings.ourTeam = meta[0];
+        state.settings.oppTeam = meta[1];
+        state.settings.homeAway = meta[2];
+        state.settings.format = meta[3];
+        state.settings.formation = meta[4];
+        state.settings.fieldCount = Number(meta[5]) || 8;
+        state.settings.periods = Number(meta[6]) || 4;
+        state.settings.minsPerPeriod = Number(meta[7]) || 15;
+
+        state.matchPlayers = plData.map(function(p, idx) {
+          var sq = (state.squad || []).find(function(s) { return s.name.toLowerCase() === p.name.toLowerCase(); });
+          if (!sq) state.squad.push({ num: p.num, name: p.name });
+          return {
+            num: p.num,
+            name: p.name,
+            photo: sq && sq.photo ? sq.photo : "",
+            onField: p.onField,
+            slotIdx: p.slotIdx,
+            playSeconds: 0,
+            benchCount: p.onField ? 0 : 1,
+            goals: 0,
+            assists: 0,
+            plusMinus: 0,
+            benchOrder: idx + 1
+          };
+        });
+
+        state.plannedSubs = subData.map(function(s, idx) {
+          return { id: "ps_" + Date.now() + "_" + idx, minute: s.minute, out: s.out, in: s.in, done: false };
+        });
+
+        state.score = { our: 0, opp: 0 };
+        state.clock = { running: false, period: 1, elapsedInPeriod: 0, lastTick: null };
+        state.queuedSubs = [];
+        state.goalLog = [];
+        state.cardLog = [];
+
+        if (typeof sortSquad === "function") sortSquad();
+        save();
+        render();
+
+        if (typeof openDashboardRoute === "function") openDashboardRoute("live");
+        alert("✓ Opstelling, aangepaste formatie en wisselplan zijn ingeladen!");
+      } catch (e) {
+        alert("De opstellingslink kon niet gelezen worden.");
+      }
+    }
+
+    window.addEventListener("load", function() {
+      var confirmBtn = document.querySelector("button[onclick='confirmLineup()']");
+      if (confirmBtn && !document.getElementById("shareLineupBtn")) {
+        var shareBtn = document.createElement("button");
+        shareBtn.id = "shareLineupBtn";
+        shareBtn.type = "button";
+        shareBtn.className = "btn-outline mt-2";
+        shareBtn.style.cssText = "width:100%; border:2px solid #16a34a; color:#15803d; font-weight:800;";
+        shareBtn.innerHTML = "📤 Opstelling & wisselplan doorsturen (WhatsApp)";
+        shareBtn.onclick = deelOpstellingMetAfgevaardigde;
+        confirmBtn.parentNode.insertBefore(shareBtn, confirmBtn.nextSibling);
+      }
+      setTimeout(controleerOntvangenOpstelling, 400);
     });
   })();
 </script>
