@@ -5601,7 +5601,6 @@
     });
   })();
 </script>
-
 <style>
   /* Voorkom tekst selecteren en lang indrukken op afbeeldingen/veld */
   body {
@@ -5662,7 +5661,21 @@
       zetPrivacySlot(false);
     });
 
-    // 2. Blokkeer PrintScreen-toets (op Windows/Chromebook) en rechtermuisknop
+    // 2. Blokkeer sneltoetsen voor broncode, inspecteren, opslaan en PrintScreen
+    document.addEventListener("keydown", function(e) {
+      var key = (e.key || "").toUpperCase();
+      // F12 blokkeren
+      if (e.key === "F12") {
+        e.preventDefault();
+        return false;
+      }
+      // Ctrl+U (broncode), Ctrl+S (opslaan), Ctrl+Shift+I / J / C (inspecteren)
+      if ((e.ctrlKey || e.metaKey) && (key === "U" || key === "S" || (e.shiftKey && (key === "I" || key === "J" || key === "C")))) {
+        e.preventDefault();
+        return false;
+      }
+    });
+
     document.addEventListener("keyup", function(e) {
       if (e.key === "PrintScreen") {
         zetPrivacySlot(true);
@@ -5672,13 +5685,15 @@
         alert("⚠️ Screenshots maken is niet toegestaan in deze team-app.");
       }
     });
+
+    // 3. Rechtermuisknop blokkeren (behalve in invoervelden)
     document.addEventListener("contextmenu", function(e) {
       if (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
         e.preventDefault();
       }
     });
 
-    // 3. Subtiel watermerk op het voetbalveld met naam van staf + datum
+    // 4. Watermerk op het voetbalveld (direct zichtbaar op Android & Chromebook)
     function voegWatermerkToe() {
       var pitch = document.getElementById("footballPitch");
       if (!pitch || document.getElementById("pitchWatermark")) return;
@@ -5686,24 +5701,28 @@
       var wm = document.createElement("div");
       wm.id = "pitchWatermark";
       wm.style.cssText =
-        "position:absolute; inset:0; pointer-events:none; z-index:5;" +
+        "position:absolute; inset:0; pointer-events:none; z-index:25;" +
         "display:flex; align-items:center; justify-content:center;" +
-        "transform:rotate(-28deg); font-size:1.05rem; font-weight:900;" +
-        "color:rgba(255,255,255,0.16); text-align:center; line-height:1.4;" +
-        "text-transform:uppercase; letter-spacing:0.08em;";
+        "transform:rotate(-28deg); font-size:1.1rem; font-weight:900;" +
+        "color:rgba(255,255,255,0.22); text-align:center; line-height:1.4;" +
+        "text-transform:uppercase; letter-spacing:0.08em; text-shadow:0 1px 2px rgba(0,0,0,0.3);";
       pitch.appendChild(wm);
 
-      setInterval(function() {
-        var staf = (state && state.settings && (state.settings.delegate || state.settings.coach)) || "Vertrouwelijk";
-        var ploeg = (state && state.settings && state.settings.ourTeam) || "Submanager";
+      function updateWmTekst() {
+        var staf = (typeof state !== "undefined" && state.settings && (state.settings.delegate || state.settings.coach)) || "Vertrouwelijk";
+        var ploeg = (typeof state !== "undefined" && state.settings && state.settings.ourTeam) || "Submanager";
         var nu = new Date().toLocaleDateString("nl-BE");
         wm.innerHTML = ploeg + "<br>" + staf + " · " + nu;
-      }, 2000);
+      }
+
+      updateWmTekst();
+      setInterval(updateWmTekst, 3000);
     }
 
     window.addEventListener("load", voegWatermerkToe);
   })();
 </script>
+
 <script>
   // === CENTRALE TEAMCODE VIA GOOGLE FIREBASE ===
   (function() {
@@ -5774,8 +5793,173 @@
     });
   })();
 </script>
+<script>
+  // === VORIGE OPSTELLING BEWAREN & MET 1 TIK OVERNEMEN ===
+  (function() {
+    function getOpslagSleutel() {
+      var teamId = (typeof state !== "undefined" && state.activeTeamId) ? state.activeTeamId : "default";
+      return "submanager_prev_lineup_" + teamId;
+    }
+
+    function bewaarHuidigeAlsVorige() {
+      if (typeof state === "undefined" || !state.matchPlayers || state.matchPlayers.length === 0) return;
+
+      var snapshot = {
+        opgeslagenOp: new Date().toLocaleDateString("nl-BE"),
+        tegenstander: (state.settings && state.settings.oppTeam) || "Vorige match",
+        format: state.settings.format,
+        formation: state.settings.formation,
+        fieldCount: state.settings.fieldCount,
+        periods: state.settings.periods,
+        minsPerPeriod: state.settings.minsPerPeriod,
+        players: state.matchPlayers.map(function(p, idx) {
+          return {
+            num: p.num || "",
+            name: p.name,
+            photo: p.photo || "",
+            onField: !!p.onField,
+            slotIdx: p.slotIdx,
+            benchOrder: p.benchOrder || (idx + 1)
+          };
+        }),
+        plannedSubs: JSON.parse(JSON.stringify(state.plannedSubs || []))
+      };
+
+      try {
+        localStorage.setItem(getOpslagSleutel(), JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    // Bewaar automatisch bij bevestigen van de beginopstelling
+    if (typeof confirmLineup === "function") {
+      var origConfirm = confirmLineup;
+      confirmLineup = function() {
+        origConfirm();
+        bewaarHuidigeAlsVorige();
+      };
+    }
+
+    // Bewaar ook automatisch vlak voordat 'Nieuwe wedstrijd starten' of 'Agenda ▶ Starten' de boel leegmaakt
+    if (typeof newMatch === "function") {
+      var origNewMatchPrev = newMatch;
+      newMatch = function() {
+        bewaarHuidigeAlsVorige();
+        origNewMatchPrev();
+      };
+    }
+
+    window.laadVorigeOpstelling = function() {
+      var raw = localStorage.getItem(getOpslagSleutel());
+      if (!raw) {
+        alert("Er is nog geen vorige opstelling bewaard voor deze ploeg.\n\nTip: tik bij een opstelling eerst op '✓ Beginopstelling bevestigen', dan wordt hij onthouden voor de volgende match!");
+        return;
+      }
+
+      var snap = JSON.parse(raw);
+      var bevestig = confirm(
+        "📋 Vorige opstelling overnemen?\n\n" +
+        "Van wedstrijd tegen: " + snap.tegenstander + " (" + snap.opgeslagenOp + ")\n" +
+        "Formatie: " + snap.formation + " · " + snap.players.length + " spelers\n\n" +
+        "De huidige selectie wordt vervangen door deze opstelling (speeltijd en score starten op 0)."
+      );
+      if (!bevestig) return;
+
+      if (state.clock && state.clock.running) toggleClock();
+
+      state.settings.format = snap.format || state.settings.format;
+      state.settings.formation = snap.formation || state.settings.formation;
+      state.settings.fieldCount = snap.fieldCount || state.settings.fieldCount;
+      state.settings.periods = snap.periods || state.settings.periods;
+      state.settings.minsPerPeriod = snap.minsPerPeriod || state.settings.minsPerPeriod;
+
+      state.matchPlayers = snap.players.map(function(p, idx) {
+        // Koppel nieuwste foto of rugnummer uit de vaste ploeglijst als die intussen is bijgewerkt
+        var sq = (state.squad || []).find(function(s) { return s.name.toLowerCase() === p.name.toLowerCase(); });
+        return {
+          num: sq && sq.num ? sq.num : p.num,
+          name: p.name,
+          photo: sq && sq.photo ? sq.photo : (p.photo || ""),
+          onField: p.onField,
+          slotIdx: p.slotIdx,
+          playSeconds: 0,
+          benchCount: p.onField ? 0 : 1,
+          goals: 0,
+          assists: 0,
+          plusMinus: 0,
+          benchOrder: p.benchOrder || (idx + 1)
+        };
+      });
+
+      state.plannedSubs = (snap.plannedSubs || []).map(function(s, idx) {
+        return { id: "ps_" + Date.now() + "_" + idx, minute: s.minute, out: s.out, in: s.in, done: false };
+      });
+
+      state.queuedSubs = [];
+      save();
+      render();
+      alert("✓ Vorige opstelling en wisselplan zijn overgenomen!");
+    };
+
+    // Voeg de knop toe onder de knoppen '+ Kiezen / Alles / Wis'
+    window.addEventListener("load", function() {
+      var allBtn = document.querySelector("button[onclick='addAllSquadPlayers()']");
+      if (allBtn && !document.getElementById("loadPrevLineupBtn")) {
+        var btn = document.createElement("button");
+        btn.id = "loadPrevLineupBtn";
+        btn.type = "button";
+        btn.className = "btn-outline btn-sm mt-2";
+        btn.style.cssText = "width:100%; border:1px solid var(--primary); color:var(--primary-ink); font-weight:800;";
+        btn.innerHTML = "📋 Vorige opstelling overnemen";
+        btn.onclick = laadVorigeOpstelling;
+
+        var rij = allBtn.parentNode;
+        rij.parentNode.insertBefore(btn, rij.nextSibling);
+      }
+    });
+  })();
+</script>
+<script>
+  // === SPELERFOTO'S IN VASTE PLOEGLIJST + RUSTIGE WEERGAVE IN OPSTELLING ===
+  (function() {
+    function verrijkPloeglijstMetFotos() {
+      // 1. Toon foto + 📷-knop in de vaste ploeglijst
+      var box = document.getElementById("squadListContainer");
+      if (box && typeof state !== "undefined" && state.squad && state.squad.length > 0) {
+        box.innerHTML = state.squad.map(function(p, i) {
+          var fotoHtml = p.photo
+            ? '<img src="' + p.photo + '" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid var(--primary);">'
+            : '';
+          var veiligeNaam = p.name.replace(/"/g, "&quot;");
+
+          return '<span class="tag" style="padding:4px 8px;">' +
+            fotoHtml +
+            (p.num ? '<b>' + p.num + '</b> ' : '') +
+            '<span>' + p.name + '</span>' +
+            '<button type="button" data-player="' + veiligeNaam + '" onclick="triggerPlayerPhoto(this.dataset.player)" ' +
+              'style="min-height:24px; padding:0 4px; font-size:0.9rem; color:var(--ink);" title="Spelerfoto kiezen/wijzigen">📷</button>' +
+            '<button type="button" onclick="removeSquadPlayer(' + i + ')" title="Speler verwijderen">×</button>' +
+          '</span>';
+        }).join("");
+      }
+
+      // 2. Verberg de losse 📷-knop in de wedstrijdopstelling (de foto zelf blijft wel naast de naam staan!)
+      var matchCamBtns = document.querySelectorAll("#matchPlayersList button[title='Foto uploaden']");
+      matchCamBtns.forEach(function(btn) {
+        btn.style.display = "none";
+      });
+    }
+
+    if (typeof render === "function") {
+      var origRenderSquadPhoto = render;
+      render = function() {
+        origRenderSquadPhoto();
+        verrijkPloeglijstMetFotos();
+      };
+    }
+
+    window.addEventListener("load", verrijkPloeglijstMetFotos);
+  })();
+</script>
 
 </body>
 </html>
-
-
