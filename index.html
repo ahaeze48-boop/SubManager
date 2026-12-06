@@ -9722,6 +9722,443 @@ function changeCustomPin() {
     window.addEventListener("appinstalled", registreerToestelActiviteit);
   })();
 </script>
+<script>
+  // === EIGEN FORMATIE MAKEN & OPSLAAN (VOOR ALLE TRAINERS) ===
+  (function() {
+    window.startNieuweEigenFormatie = function() {
+      var rawFmt = (state && state.settings && state.settings.format) ? state.settings.format : "8v8";
+      var baseFmt = (rawFmt === "8v8_u12" || rawFmt === "custom") ? "8v8" : (rawFmt === "11v11_4x20" ? "11v11" : rawFmt);
+      if (!FORMATIONS[baseFmt]) baseFmt = "8v8";
+
+      var naam = prompt(
+        "Geef een naam aan jouw nieuwe " + baseFmt + "-formatie\n(bijv. '1-2-4-1' of 'Aanvallende ruit'):"
+      );
+      if (!naam || !naam.trim()) {
+        if (typeof render === "function") render();
+        return;
+      }
+
+      var schoneNaam = "⭐ " + naam.trim().replace(/^⭐\s*/, "");
+
+      // Kopieer de huidige veldopstelling als startpunt zodat het juiste aantal spelers klaarstaat
+      var huidigeSlots = JSON.parse(JSON.stringify((typeof getActiveSlots === "function") ? getActiveSlots() : []));
+
+      if (!state.customFormations) state.customFormations = { "5v5": {}, "8v8": {}, "11v11": {} };
+      if (!state.customFormations[baseFmt]) state.customFormations[baseFmt] = {};
+
+      state.customFormations[baseFmt][schoneNaam] = huidigeSlots;
+      FORMATIONS[baseFmt][schoneNaam] = huidigeSlots;
+      state.settings.formation = schoneNaam;
+
+      save();
+      render();
+
+      // Zet direct de sleep-modus AAN zodat de trainer meteen de posities kan verschuiven
+      if (typeof customPositionMode !== "undefined" && !customPositionMode && typeof toggleCustomPositionMode === "function") {
+        toggleCustomPositionMode();
+      }
+
+      // Spring naar het veld als de trainer nog bij Wedstrijdgegevens zat
+      if (typeof openDashboardRoute === "function") {
+        openDashboardRoute("lineup");
+      }
+
+      alert(
+        "✅ Formatie '" + schoneNaam + "' is aangemaakt!\n\n" +
+        "• Sleep de rondjes op het veld naar de gewenste plek.\n" +
+        "• Tik op een naamlabel onder een rondje om de positie (bijv. CAM, LCV) te wijzigen.\n" +
+        "• Klik daarna op '💾 Opslaan als eigen formatie' (of zet verslepen weer uit)."
+      );
+    };
+
+    // Voeg '➕ Eigen formatie maken...' toe onderaan de formatie-dropdown
+    if (typeof populateFormationDropdown === "function") {
+      var origPopForm = populateFormationDropdown;
+      populateFormationDropdown = function() {
+        origPopForm();
+        var sel = document.getElementById("formationSelect");
+        if (sel && !sel.querySelector("option[value='__NEW_CUSTOM__']")) {
+          var opt = document.createElement("option");
+          opt.value = "__NEW_CUSTOM__";
+          opt.textContent = "➕ Eigen formatie maken...";
+          opt.style.fontWeight = "bold";
+          sel.appendChild(opt);
+        }
+      };
+    }
+
+    // Vang de keuze '➕ Eigen formatie maken...' op
+    if (typeof applyFormation === "function") {
+      var origApplyForm = applyFormation;
+      applyFormation = function(doSave) {
+        var sel = document.getElementById("formationSelect");
+        if (sel && sel.value === "__NEW_CUSTOM__") {
+          window.startNieuweEigenFormatie();
+          return;
+        }
+        origApplyForm(doSave);
+      };
+    }
+
+    // Voeg ook bij '3. Opstelling' naast 'Posities zelf verslepen' een duidelijke knop toe
+    function voegEigenFormatieKnopToe() {
+      var dragBtn = document.getElementById("toggleCustomPosBtn");
+      if (!dragBtn || document.getElementById("createCustomFormShortcutBtn")) return;
+
+      var btn = document.createElement("button");
+      btn.id = "createCustomFormShortcutBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm";
+      btn.style.cssText = "border-color:#0284c7; color:#0369a1; font-weight:800;";
+      btn.innerHTML = "➕ Eigen formatie";
+      btn.onclick = window.startNieuweEigenFormatie;
+
+      dragBtn.parentNode.insertBefore(btn, dragBtn);
+    }
+
+    voegEigenFormatieKnopToe();
+    window.addEventListener("load", voegEigenFormatieKnopToe);
+    if (typeof render === "function") {
+      var origRenderCustForm = render;
+      render = function() {
+        origRenderCustForm();
+        voegEigenFormatieKnopToe();
+      };
+    }
+  })();
+</script>
+<script>
+  // === EIGEN FORMATIE VOLLEDIG VERWIJDEREN (OP VELD & BIJ WEDSTRIJDGEGEVENS) ===
+  (function() {
+    function getBaseFormat() {
+      var rawFmt = (state && state.settings && state.settings.format) ? state.settings.format : "8v8";
+      var baseFmt = (rawFmt === "8v8_u12" || rawFmt === "custom") ? "8v8" : (rawFmt === "11v11_4x20" ? "11v11" : rawFmt);
+      return FORMATIONS[baseFmt] ? baseFmt : "8v8";
+    }
+
+    function isEigenFormatieActief() {
+      if (typeof state === "undefined" || !state.settings) return false;
+      var baseFmt = getBaseFormat();
+      var cur = state.settings.formation || "";
+      return !!(
+        (state.customFormations && state.customFormations[baseFmt] && state.customFormations[baseFmt][cur]) ||
+        cur.indexOf("⭐") === 0
+      );
+    }
+
+    // 1. Verbeterde verwijderfunctie die de formatie overal definitief wist
+    window.deleteCustomFormation = function() {
+      var baseFmt = getBaseFormat();
+      var cur = state.settings.formation;
+      if (!isEigenFormatieActief()) return;
+
+      if (!confirm("Eigen formatie '" + cur + "' definitief verwijderen?")) return;
+
+      if (state.customFormations && state.customFormations[baseFmt]) {
+        delete state.customFormations[baseFmt][cur];
+      }
+      if (FORMATIONS[baseFmt]) {
+        delete FORMATIONS[baseFmt][cur];
+      }
+
+      // Verwijder ook uit het actieve ploegprofiel zodat hij niet terugkeert na herladen
+      if (state.teamProfiles && state.activeTeamId && state.teamProfiles[state.activeTeamId]) {
+        var prof = state.teamProfiles[state.activeTeamId];
+        if (prof.customFormations && prof.customFormations[baseFmt]) {
+          delete prof.customFormations[baseFmt][cur];
+        }
+      }
+
+      // Zet terug naar de eerste standaardformatie
+      var keys = Object.keys(FORMATIONS[baseFmt]).filter(function(k) { return k !== "__NEW_CUSTOM__"; });
+      state.settings.formation = keys[0] || "1-3-3-1";
+
+      if (typeof customPositionMode !== "undefined" && customPositionMode && typeof toggleCustomPositionMode === "function") {
+        toggleCustomPositionMode();
+      }
+
+      save();
+      render();
+      alert("🗑️ Formatie '" + cur + "' is verwijderd.");
+    };
+
+    // 2. Zorg dat zowel bij Wedstrijdgegevens als boven het veld de verwijderknop netjes zichtbaar is
+    function updateVerwijderFormatieKnoppen() {
+      var actief = isEigenFormatieActief();
+
+      // A. Knop boven het voetbalveld
+      var pitchDelBtn = document.getElementById("delCustomFormBtn");
+      if (pitchDelBtn) {
+        pitchDelBtn.style.display = actief ? "inline-block" : "none";
+        pitchDelBtn.textContent = "🗑️ Eigen formatie wissen";
+        pitchDelBtn.onclick = window.deleteCustomFormation;
+      }
+
+      // B. Knop direct naast de dropdown 'Vaste Formatie' onder Wedstrijdgegevens
+      var formSel = document.getElementById("formationSelect");
+      if (formSel && formSel.parentNode) {
+        var wrapper = document.getElementById("formationSelectWrap");
+        if (!wrapper) {
+          wrapper = document.createElement("div");
+          wrapper.id = "formationSelectWrap";
+          wrapper.style.cssText = "display:flex; align-items:center; gap:4px;";
+          formSel.parentNode.insertBefore(wrapper, formSel);
+          wrapper.appendChild(formSel);
+        }
+
+        var matchDelBtn = document.getElementById("matchDelCustomFormBtn");
+        if (!matchDelBtn) {
+          matchDelBtn = document.createElement("button");
+          matchDelBtn.id = "matchDelCustomFormBtn";
+          matchDelBtn.type = "button";
+          matchDelBtn.className = "btn-outline btn-sm";
+          matchDelBtn.style.cssText = "color:#dc2626; border-color:#fca5a5; padding:0 10px; min-height:42px; font-weight:900;";
+          matchDelBtn.title = "Geselecteerde eigen formatie verwijderen";
+          matchDelBtn.textContent = "🗑️";
+          matchDelBtn.onclick = window.deleteCustomFormation;
+          wrapper.appendChild(matchDelBtn);
+        }
+        matchDelBtn.style.display = actief ? "inline-block" : "none";
+      }
+    }
+
+    if (typeof render === "function") {
+      var origRenderDelForm = render;
+      render = function() {
+        origRenderDelForm();
+        updateVerwijderFormatieKnoppen();
+      };
+    }
+
+    updateVerwijderFormatieKnoppen();
+  })();
+</script>
+<script>
+  // === AUTOMATISCHE FORMATIE-OPBOUW UIT CIJFERREEKS (BIJV. 1-2-4-1 OF 1-4-2-3-1) ===
+  (function() {
+    function genereerSlotsUitCijfers(formatieTekst, verwachtAantal) {
+      // Haal de cijfers uit bijv. "1-2-4-1" of "1 3 1 3"
+      var cijfers = (formatieTekst.match(/\d+/g) || []).map(Number);
+      if (cijfers.length < 2) return null;
+
+      var totaal = cijfers.reduce(function(a, b) { return a + b; }, 0);
+      // Als de trainer de keeper vergat (bijv. "2-4-1" i.p.v. "1-2-4-1" bij 8v8), zet dan automatisch 1 keeper vooraan
+      if (totaal === verwachtAantal - 1 && cijfers[0] !== 1) {
+        cijfers.unshift(1);
+        totaal += 1;
+      }
+
+      if (totaal !== verwachtAantal || cijfers[0] !== 1) {
+        return { fout: "De som van jouw cijfers (" + totaal + ") komt niet overeen met " + verwachtAantal + " spelers op het veld (begin met 1 voor de keeper, bijv. 1-2-4-1)." };
+      }
+
+      var slots = [{ pos: "K", x: 50, y: 90 }];
+      var veldLijnen = cijfers.slice(1); // Lijnen zonder de keeper
+      var aantalLijnen = veldLijnen.length;
+
+      // Verdeel de lijnen gelijkmatig van achterin (y=72) naar voorin (y=18)
+      var yStart = 72;
+      var yEind = 18;
+
+      veldLijnen.forEach(function(aantalOpLijn, lijnIdx) {
+        var y = (aantalLijnen === 1)
+          ? 45
+          : Math.round(yStart - (lijnIdx * ((yStart - yEind) / (aantalLijnen - 1))));
+
+        // Bepaal slimme positie-afkortingen per linie
+        var isVerdediging = (lijnIdx === 0);
+        var isAanval = (lijnIdx === aantalLijnen - 1);
+        var isDefMid = (!isVerdediging && !isAanval && lijnIdx === 1 && aantalLijnen >= 3);
+        var isAttMid = (!isVerdediging && !isAanval && lijnIdx === aantalLijnen - 2 && aantalLijnen >= 3);
+
+        for (var p = 0; p < aantalOpLijn; p++) {
+          var x = (aantalOpLijn === 1)
+            ? 50
+            : Math.round(16 + (p * (68 / (aantalOpLijn - 1))));
+
+          var posLabel = "CM";
+          if (isVerdediging) {
+            if (aantalOpLijn === 1) posLabel = "CV";
+            else if (aantalOpLijn === 2) posLabel = (p === 0 ? "LV" : "RV");
+            else if (aantalOpLijn === 3) posLabel = ["LV", "CV", "RV"][p];
+            else if (aantalOpLijn === 4) posLabel = ["LV", "LCV", "RCV", "RV"][p];
+            else posLabel = "V" + (p + 1);
+          } else if (isAanval) {
+            if (aantalOpLijn === 1) posLabel = "SP";
+            else if (aantalOpLijn === 2) posLabel = (p === 0 ? "LA" : "RA");
+            else if (aantalOpLijn === 3) posLabel = ["LA", "SP", "RA"][p];
+            else posLabel = "A" + (p + 1);
+          } else if (isDefMid) {
+            if (aantalOpLijn === 1) posLabel = "CVM";
+            else if (aantalOpLijn === 2) posLabel = (p === 0 ? "LCVM" : "RCVM");
+            else posLabel = ["LM", "CVM", "RM"][p] || ("CM" + (p + 1));
+          } else if (isAttMid) {
+            if (aantalOpLijn === 1) posLabel = "CAM";
+            else if (aantalOpLijn === 2) posLabel = (p === 0 ? "LCAM" : "RCAM");
+            else if (aantalOpLijn === 3) posLabel = ["LAM", "CAM", "RAM"][p];
+            else posLabel = "AM" + (p + 1);
+          } else {
+            if (aantalOpLijn === 1) posLabel = "CM";
+            else if (aantalOpLijn === 2) posLabel = (p === 0 ? "LCM" : "RCM");
+            else if (aantalOpLijn === 3) posLabel = ["LM", "CM", "RM"][p];
+            else if (aantalOpLijn === 4) posLabel = ["LM", "LCM", "RCM", "RM"][p];
+            else posLabel = "M" + (p + 1);
+          }
+
+          slots.push({ pos: posLabel, x: x, y: y });
+        }
+      });
+
+      return { slots: slots };
+    }
+
+    window.startNieuweEigenFormatie = function() {
+      var rawFmt = (state && state.settings && state.settings.format) ? state.settings.format : "8v8";
+      var baseFmt = (rawFmt === "8v8_u12" || rawFmt === "custom") ? "8v8" : (rawFmt === "11v11_4x20" ? "11v11" : rawFmt);
+      if (!FORMATIONS[baseFmt]) baseFmt = "8v8";
+
+      var veldAantal = (state && state.settings && state.settings.fieldCount) ? Number(state.settings.fieldCount) : (baseFmt === "5v5" ? 5 : (baseFmt === "11v11" ? 11 : 8));
+      var voorbeeld = (veldAantal === 5) ? "1-2-1-1" : (veldAantal === 11 ? "1-4-2-3-1" : "1-2-4-1");
+
+      var naam = prompt(
+        "Geef jouw nieuwe " + baseFmt + "-formatie op (" + veldAantal + " spelers):\n" +
+        "Typ de cijferreeks (bijv. '" + voorbeeld + "') — de posities worden dan direct automatisch op het veld gezet!"
+      );
+      if (!naam || !naam.trim()) {
+        if (typeof render === "function") render();
+        return;
+      }
+
+      var schoneNaam = "⭐ " + naam.trim().replace(/^⭐\s*/, "");
+      var autoResult = genereerSlotsUitCijfers(naam, veldAantal);
+
+      if (autoResult && autoResult.fout) {
+        alert("⚠️ " + autoResult.fout);
+        if (typeof render === "function") render();
+        return;
+      }
+
+      var nieuweSlots = (autoResult && autoResult.slots)
+        ? autoResult.slots
+        : JSON.parse(JSON.stringify((typeof getActiveSlots === "function") ? getActiveSlots() : []));
+
+      if (!state.customFormations) state.customFormations = { "5v5": {}, "8v8": {}, "11v11": {} };
+      if (!state.customFormations[baseFmt]) state.customFormations[baseFmt] = {};
+
+      state.customFormations[baseFmt][schoneNaam] = nieuweSlots;
+      FORMATIONS[baseFmt][schoneNaam] = nieuweSlots;
+      state.settings.formation = schoneNaam;
+
+      // Plaats opgeroepen veldspelers meteen op de nieuwe slot-indexen
+      if (typeof applyFormation === "function") {
+        applyFormation(false);
+      }
+
+      save();
+      render();
+
+      alert(
+        "✅ Formatie '" + schoneNaam + "' is aangemaakt en direct op het veld geplaatst!\n\n" +
+        "Tip: Wil je een speler nog iets naar links/rechts schuiven? Open '3. Opstelling' en tik op '✏️ Posities zelf verslepen'."
+      );
+    };
+  })();
+</script>
+<script>
+  // === KOPPEL '➕ EIGEN FORMATIE MAKEN...' AAN DE DROPDOWN EN OPSTELLING ===
+  (function() {
+    // 1. Voeg de optie '➕ Eigen formatie maken...' onderaan de dropdown Vaste Formatie toe
+    if (typeof populateFormationDropdown === "function") {
+      var origPopFormFix = populateFormationDropdown;
+      populateFormationDropdown = function() {
+        origPopFormFix();
+        var sel = document.getElementById("formationSelect");
+        if (sel && !sel.querySelector("option[value='__NEW_CUSTOM__']")) {
+          var opt = document.createElement("option");
+          opt.value = "__NEW_CUSTOM__";
+          opt.textContent = "➕ Eigen formatie maken...";
+          opt.style.fontWeight = "bold";
+          sel.appendChild(opt);
+        }
+      };
+    }
+
+    // 2. Open de automatische formatie-bouwer zodra die optie wordt gekozen
+    if (typeof applyFormation === "function") {
+      var origApplyFormFix = applyFormation;
+      applyFormation = function(doSave) {
+        var sel = document.getElementById("formationSelect");
+        if (sel && sel.value === "__NEW_CUSTOM__") {
+          if (typeof window.startNieuweEigenFormatie === "function") {
+            window.startNieuweEigenFormatie();
+          }
+          return;
+        }
+        origApplyFormFix(doSave);
+      };
+    }
+
+    // 3. Voeg ook bij '3. Opstelling' de knop '➕ Eigen formatie' toe
+    function plaatsEigenFormatieKnop() {
+      var dragBtn = document.getElementById("toggleCustomPosBtn");
+      if (!dragBtn || document.getElementById("createCustomFormShortcutBtn")) return;
+
+      var btn = document.createElement("button");
+      btn.id = "createCustomFormShortcutBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm";
+      btn.style.cssText = "border-color:#0284c7; color:#0369a1; font-weight:800;";
+      btn.innerHTML = "➕ Eigen formatie";
+      btn.onclick = function() {
+        if (typeof window.startNieuweEigenFormatie === "function") {
+          window.startNieuweEigenFormatie();
+        }
+      };
+      dragBtn.parentNode.insertBefore(btn, dragBtn);
+    }
+
+    plaatsEigenFormatieKnop();
+    if (typeof render === "function") {
+      var origRenderFormBtn = render;
+      render = function() {
+        origRenderFormBtn();
+        plaatsEigenFormatieKnop();
+      };
+      render();
+    }
+  })();
+</script>
+<script>
+  // === VOORKOM LUS BIJ AANMAKEN EIGEN FORMATIE ===
+  (function() {
+    var origStart = window.startNieuweEigenFormatie;
+    if (typeof origStart === "function") {
+      window.startNieuweEigenFormatie = function() {
+        var sel = document.getElementById("formationSelect");
+        // Haal eerst de triggerwaarde weg uit de dropdown zodat applyFormation niet opnieuw start
+        if (sel && sel.value === "__NEW_CUSTOM__") {
+          sel.value = (state && state.settings && state.settings.formation) || "1-3-3-1";
+        }
+        origStart();
+      };
+    }
+
+    var origApply = window.applyFormation;
+    if (typeof origApply === "function") {
+      window.applyFormation = function(doSave) {
+        var sel = document.getElementById("formationSelect");
+        if (sel && sel.value === "__NEW_CUSTOM__") {
+          sel.value = (state && state.settings && state.settings.formation) || "1-3-3-1";
+          if (typeof window.startNieuweEigenFormatie === "function") {
+            window.startNieuweEigenFormatie();
+          }
+          return;
+        }
+        origApply(doSave);
+      };
+    }
+  })();
+</script>
 
 </body>
 </html>
