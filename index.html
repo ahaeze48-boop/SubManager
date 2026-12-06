@@ -9631,7 +9631,7 @@ function changeCustomPin() {
       return { os: os, installed: isGeinstalleerd };
     }
 
-    async function registreerToestelActiviteit() {
+    window.registreerToestelActiviteit = async function() {
       if (localStorage.getItem("ksvo_submanager_unlocked") !== "true") return;
 
       var devId = getOfMaakToestelId();
@@ -9658,6 +9658,24 @@ function changeCustomPin() {
           body: JSON.stringify(payload)
         });
       } catch (e) {}
+    };
+
+    // 1. Registreer direct na het ontgrendelen (ook bij eerste keer inloggen!)
+    if (typeof window.checkKsvoPin === "function") {
+      var origCheckPinDev = window.checkKsvoPin;
+      window.checkKsvoPin = async function() {
+        await origCheckPinDev();
+        setTimeout(window.registreerToestelActiviteit, 300);
+      };
+    }
+
+    // 2. Werk ook bij zodra een ploeg wordt gekoppeld of gewisseld
+    if (typeof window.switchTeamProfile === "function") {
+      var origSwitchDev = window.switchTeamProfile;
+      window.switchTeamProfile = function(id) {
+        origSwitchDev(id);
+        setTimeout(window.registreerToestelActiviteit, 300);
+      };
     }
 
     // Admin-pop-up om alle actieve toestellen & installaties te bekijken
@@ -9701,7 +9719,6 @@ function changeCustomPin() {
       }
     };
 
-    // Voeg knop toe in Instellingen-menu
     function voegStatistiekKnopToe() {
       var settingsView = document.getElementById("menuSettingsView");
       if (!settingsView || document.getElementById("adminDeviceStatsBtn")) return;
@@ -9724,11 +9741,12 @@ function changeCustomPin() {
     voegStatistiekKnopToe();
     window.addEventListener("load", function() {
       voegStatistiekKnopToe();
-      setTimeout(registreerToestelActiviteit, 1500);
+      setTimeout(window.registreerToestelActiviteit, 1500);
     });
-    window.addEventListener("appinstalled", registreerToestelActiviteit);
+    window.addEventListener("appinstalled", window.registreerToestelActiviteit);
   })();
 </script>
+
 <script>
   // === EIGEN FORMATIE MAKEN & OPSLAAN (VOOR ALLE TRAINERS) ===
   (function() {
@@ -10162,6 +10180,69 @@ function changeCustomPin() {
           return;
         }
         origApply(doSave);
+      };
+    }
+  })();
+</script>
+<script>
+  // === REGISTREER TOESTEL DIRECT NA INLOGGEN & PLOEGWISSEL ===
+  (function() {
+    var p = "https:" + "//";
+    var DB_URL = p + "submanager-d7fd0-default-rtdb" + ".europe-west1.firebasedatabase.app";
+
+    async function stuurToestelNu() {
+      if (localStorage.getItem("ksvo_submanager_unlocked") !== "true") return;
+
+      var devId = localStorage.getItem("submanager_device_uuid");
+      if (!devId) {
+        devId = "dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7);
+        localStorage.setItem("submanager_device_uuid", devId);
+      }
+
+      var ua = navigator.userAgent || "";
+      var os = /Android/i.test(ua) ? "Android"
+        : (/iPhone|iPad|iPod/i.test(ua) ? "iPhone/iPad"
+        : (/CrOS/i.test(ua) ? "Chromebook" : "PC/Laptop"));
+
+      var installed =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var ploeg = (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId && state.teamProfiles[state.activeTeamId])
+        ? state.teamProfiles[state.activeTeamId].name
+        : ((typeof state !== "undefined" && state.settings && state.settings.ourTeam) || "Onbekend");
+
+      try {
+        await fetch(DB_URL + "/activeDevices/" + devId + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            os: os,
+            installed: installed,
+            team: ploeg,
+            role: isTrainer ? "Trainer/Admin" : "Afgevaardigde",
+            lastSeen: Date.now()
+          })
+        });
+      } catch (e) {}
+    }
+
+    // 1. Direct sturen zodra je op Ontgrendelen drukt
+    if (typeof window.checkKsvoPin === "function") {
+      var origPin = window.checkKsvoPin;
+      window.checkKsvoPin = async function() {
+        await origPin();
+        setTimeout(stuurToestelNu, 300);
+      };
+    }
+
+    // 2. Ook bijwerken als iemand van ploeg wisselt
+    if (typeof window.switchTeamProfile === "function") {
+      var origSwitch = window.switchTeamProfile;
+      window.switchTeamProfile = function(id) {
+        origSwitch(id);
+        setTimeout(stuurToestelNu, 300);
       };
     }
   })();
