@@ -8272,7 +8272,7 @@ function changeCustomPin() {
   // === UNIVERSELE SCANNER VOOR FOTO'S, PDF-DOCUMENTEN & CSV/TEKST ===
   (function() {
     // 1. Laad PDF.js op de achtergrond zodat PDF-bestanden zonder extra programma gelezen worden
-    var pdfScript = document.createElement("script");
+        var pdfScript = document.createElement("script");
     pdfScript.src = "https://cloudflare.com";
     pdfScript.onload = function() {
       if (window.pdfjsLib) {
@@ -8280,6 +8280,7 @@ function changeCustomPin() {
           "https://cloudflare.com";
       }
     };
+
     document.head.appendChild(pdfScript);
 
     // 2. Pas knoptekst en toegestane bestandstypes aan
@@ -9476,6 +9477,124 @@ function changeCustomPin() {
     var splash = document.getElementById("splashScreen");
     if (splash) splash.classList.add("hidden");
   }, 1200);
+</script>
+<script>
+  // === BIJGEWERKTE DYNAMISCHE HELP & HANDLEIDING (INCL. ALLE NIEUWSTE FUNCTIES) ===
+  (function() {
+    window.renderDynamischeHandleiding = function() {
+      var modal = document.getElementById("helpModal");
+      if (!modal) return;
+      var box = modal.firstElementChild;
+      if (!box) return;
+
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var actievePloeg = (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId)
+        ? state.teamProfiles[state.activeTeamId]
+        : null;
+      var ploegNaam = (actievePloeg && actievePloeg.name) || (state && state.settings && state.settings.ourTeam) || "Geen ploeg";
+      var sync = actievePloeg && actievePloeg.cloudSync ? actievePloeg.cloudSync : null;
+      var clubCode = (localStorage.getItem("ksvo_custom_team_pin") || "KSVO2026").toUpperCase();
+
+      var statusKaart =
+        '<div style="background:var(--primary-soft, #fee2e2); color:var(--primary-ink, #991b1b); padding:10px 12px; border-radius:10px; border:1px solid var(--primary, #dc2626); font-size:0.86rem;">' +
+          '<b>👤 Jouw huidige status:</b> ' + (isTrainer ? '👑 Trainer / Administrator' : '⏱️ Afgevaardigde (Beperkte modus)') + '<br>' +
+          '<b>🏆 Actieve ploeg:</b> ' + ploegNaam +
+          (sync
+            ? '<br><b>☁️ Cloud-koppeling actief:</b>' +
+              (isTrainer && sync.trainerCode ? '<br>• Code Mede-trainer: <code>' + sync.trainerCode + '</code>' : '') +
+              (isTrainer && sync.delegateCode ? '<br>• Code Afgevaardigde: <code>' + sync.delegateCode + '</code>' : '')
+            : '<br><b>🔑 Algemene clubcode:</b> <code>' + clubCode + '</code>') +
+        '</div>';
+
+      var handleidingOnderdelen = [
+        {
+          kleur: "#0284c7",
+          titel: "📱 1. App installeren & inloggen",
+          tekst:
+            "• <b>Installeren op startscherm:</b> Tik in Chrome op <b>⋮ ➔ App installeren</b> of in Safari (iPhone) op <b>Deel ➔ Zet op beginscherm</b>.<br>" +
+            "• <b>Slim inlogscherm:</b> Voer je eigen code in. De app herkent zelf of je <b>Afgevaardigde</b> (<code>AF-...</code>), <b>Mede-trainer</b> (<code>TR-...</code>) of <b>Admin</b> bent."
+        },
+        {
+          kleur: "#16a34a",
+          titel: "📋 2. Voor Trainers (Ploegen, Scanner & Agenda)",
+          tekst:
+            "• <b>1. Ploeg & Spelerspool delen:</b> Maak je ploegen aan en vink aan met welke andere ploegen (bijv. <i>U11A</i> & <i>U11B</i>) de spelerslijst en staf gedeeld mogen worden. Wissel snel van ploeg via de dropdown in de rode bovenbalk.<br>" +
+            "• <b>2. Spelers & Staf inlezen:</b> Voeg spelers/foto's (📷) toe of lees ze direct in vanuit <b>foto's, screenshots, PDF-bestanden of CSV</b> met <b>📸📄 Spelers & Staf inlezen</b>.<br>" +
+            "• <b>2b. Wedstrijdkalender / Agenda:</b> Tik op de <b>Eerstvolgende wedstrijd</b> (of een andere match in de lijst) om direct de opstelling klaar te zetten."
+        },
+        {
+          kleur: "#9333ea",
+          titel: "🔄 3. Opstelling & Wisselplan op voorhand",
+          tekst:
+            "• <b>Opstelling maken:</b> Sleep spelers op het veld, neem je <b>Vorige opstelling</b> over of scan het wedstrijdblad.<br>" +
+            "• <b>Wisselplan met halve minuten:</b> Vul rechts bij <i>Elke ... min</i> je wisselstap in (bijv. <b>7,5</b>) — de startminuut links springt direct mee en <b>+Stap</b> telt steeds 7,5 min bij.<br>" +
+            "• <b>Speeltijdcontrole:</b> Achter elke speler zie je meteen de totale geplande speeltijd (bijv. <code>🧤 Keeper · 60m</code> of <code>🔄 1× uit · 52,5m</code>)."
+        },
+        {
+          kleur: "#dc2626",
+          titel: "⏱️ 4. Voor de Afgevaardigde (Langs de lijn)",
+          tekst:
+            "• <b>Wisselalarm (30 sec vooraf):</b> Bij een wissel op <b>7,5 min</b> krijg je al om <b>07:00</b> een trilsignaal en melding zodat de invaller klaarstaat.<br>" +
+            "• <b>Wisselronde uitvoeren:</b> Tik in het groene vak op <b>✓ Wissel(s) van minuut ... nu uitvoeren</b> — de invaller neemt direct de veldpositie over. Via <b>📋 Volledig wisselschema</b> bekijk je alle geplande rondes en bij een blessure open je <b>➕ Extra / vrije wissel tussendoor</b>.<br>" +
+            "• <b>Na afloop:</b> Alles wordt automatisch gesynchroniseerd. Onder <b>5. Speeltijd & Verslag</b> bewaar je het rapport als <b>PDF</b> of <b>CSV</b>."
+        },
+        {
+          kleur: "#eab308",
+          titel: "💡 5. Scherm indelen & Beveiliging",
+          tekst:
+            "• <b>Inval-afgevaardigde:</b> Gebruik clubcode <code>" + clubCode + "</code> + de 24-uurs <b>WhatsApp-link</b>.<br>" +
+            "• <b>Live-scherm aanpassen:</b> Klik vakken aan/uit via de groene <b>Toon-balk</b> bovenaan of sleep vakken met het <b>⇅-icoontje</b>.<br>" +
+            "• <b>Admin-beheer:</b> Via <b>☰ ➔ ⚙️ Instellingen</b> wijzig je de clubcode of log je met <b>🚨 Alle toestellen nu uitloggen</b> iedereen direct uit."
+        }
+      ];
+
+      var kaartenHtml = handleidingOnderdelen.map(function(item) {
+        return '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid ' + item.kleur + ';">' +
+          '<b>' + item.titel + '</b><br>' + item.tekst +
+        '</div>';
+      }).join("");
+
+      box.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">' +
+          '<h2 style="margin:0; font-size:1.25rem;">❓ Help & Handleiding</h2>' +
+          '<button type="button" class="btn-outline btn-sm" onclick="closeHelpModal()">✕ Sluiten</button>' +
+        '</div>' +
+        '<div style="font-size:0.9rem; line-height:1.55; display:flex; flex-direction:column; gap:12px;">' +
+          statusKaart +
+          kaartenHtml +
+        '</div>' +
+        '<button type="button" class="btn-primary mt-2" style="width:100%; margin-top:14px;" onclick="closeHelpModal()">✓ Begrepen</button>';
+    };
+
+    var origOpenHelp = window.openHelpModal;
+    window.openHelpModal = function() {
+      window.renderDynamischeHandleiding();
+      if (typeof origOpenHelp === "function") origOpenHelp();
+    };
+  })();
+</script>
+<script>
+  // === CODES DELEN RECHTSTREEKS VIA WHATSAPP ===
+  (function() {
+    var p = "https:" + "//";
+    var APP_URL = p + "ahaeze48-boop" + ".github.io" + "/SubManager/";
+    var WA_BASE = p + "api.whatsapp" + ".com" + "/send?text=";
+
+    window.deelSyncCodesViaWhatsapp = function() {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+
+      var tekst =
+        "⚽ *Submanager — " + prof.name + "*\n\n" +
+        "1️⃣ Open de app:\n" + APP_URL + "\n\n" +
+        "2️⃣ Log op het startscherm direct in met jouw code:\n" +
+        "• *Mede-trainer (U11 aanpassen):* " + prof.cloudSync.trainerCode + "\n" +
+        "• *Afgevaardigde (wedstrijd leiden):* " + prof.cloudSync.delegateCode + "\n\n" +
+        "💡 *Tip:* Zet de app op je startscherm (Chrome: ⋮ ➔ App installeren / iPhone: Deel ➔ Zet op beginscherm).";
+
+      window.open(WA_BASE + encodeURIComponent(tekst), "_blank");
+    };
+  })();
 </script>
 
 </body>
