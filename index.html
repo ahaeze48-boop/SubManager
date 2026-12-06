@@ -220,7 +220,7 @@
 </script>
 
 
-<!-- KSVO PINCODE SCHERM (CODE: 5956) -->
+<!-- TOEGANGSSCHERM -->
 <div id="pinOverlay" style="position:fixed;inset:0;background:linear-gradient(135deg,#dc2626 0%,#991b1b 100%);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
   <div style="background:#fff;padding:30px 24px;border-radius:20px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 25px rgba(0,0,0,0.3);">
     <div style="font-size:46px;">⚽</div>
@@ -2839,9 +2839,10 @@
 </script>
 
   <script>
-    var DEFAULT_PIN = "5956";
+    var DEFAULT_PIN = "KSVO2026";
   var pinOverlay = document.getElementById('pinOverlay');
   var pinField = document.getElementById('pinField');
+
 
   function getActivePin() {
     return localStorage.getItem('ksvo_custom_team_pin') || DEFAULT_PIN;
@@ -3183,10 +3184,9 @@
   })();
 </script>
 <script>
-  // Zorg dat 'Teamcode beheren' onder Instellingen altijd direct werkt voor de clubverantwoordelijke
-  var CLUB_ADMIN_CODE = "5956";
-
-  function changeCustomPin() {
+ // Zorg dat 'Teamcode beheren' onder Instellingen altijd direct werkt voor de clubverantwoordelijke
+  var CLUB_ADMIN_CODE = "";
+function changeCustomPin() {
     var adminCheck = prompt("Beveiligde actie: voer de geheime mastercode van de clubverantwoordelijke in:");
     if (adminCheck === null) return;
     if (adminCheck.trim() !== CLUB_ADMIN_CODE) {
@@ -5730,7 +5730,7 @@
   (function() {
     var proto = "https:" + "//";
     var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
-    var MASTER_CODE = "5956";
+    var MASTER_CODE = "";
 
     // 1. Haal bij opstarten de actuele teamcode uit Firebase op
     async function haalCentralePinOp() {
@@ -6913,7 +6913,7 @@
 <script>
   // === ROL-BEVEILIGING: STANDAARD AFGEVAARDIGDE-MODUS TENZIJ TRAINERSCODE INGEVOERD ===
   (function() {
-    var MASTER_TRAINER_PIN = "5956";
+    var MASTER_TRAINER_PIN = "";
 
     function heeftTrainerRechten() {
       // 1. Heeft dit toestel de master-trainerscode ooit ingevoerd?
@@ -7038,14 +7038,14 @@
   (function() {
     var proto = "https:" + "//";
     var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
-    var MASTER_CODE = "5956";
+    var MASTER_CODE = "";
 
     // 1. Pincode controleren (hoofdletter-ongevoelig)
     window.checkKsvoPin = function() {
       var field = document.getElementById("pinField");
       var val = field ? field.value.trim().toUpperCase() : "";
-      var actieveCode = (typeof getActivePin === "function" ? getActivePin() : "5956").trim().toUpperCase();
-
+    var actieveCode = (typeof getActivePin === "function" ? getActivePin() : "KSVO2026").trim().toUpperCase();
+    
       if (val && val === actieveCode) {
         localStorage.setItem("ksvo_submanager_unlocked", "true");
         var overlay = document.getElementById("pinOverlay");
@@ -7315,7 +7315,7 @@
     var proto = "https:" + "//";
     var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
 
-    var GEHEIME_ADMIN_CODE = "5956";
+    var GEHEIME_ADMIN_CODE = "";
     var STANDAARD_CLUB_CODE = "KSVO";
 
     function getClubToegangsCode() {
@@ -7465,13 +7465,9 @@
   (function() {
     var proto = "https:" + "//";
     var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
-    var GEHEIME_ADMIN_CODE = "AhaezebrU11";
+    var GEHEIME_ADMIN_CODE = "";
     var STANDAARD_CLUB_CODE = "KSVO";
-
-    if (localStorage.getItem("ksvo_custom_team_pin") === "5956") {
-      localStorage.setItem("ksvo_custom_team_pin", STANDAARD_CLUB_CODE);
-    }
-
+    
     function getClubToegangsCode() {
       return (localStorage.getItem("ksvo_custom_team_pin") || STANDAARD_CLUB_CODE).trim().toUpperCase();
     }
@@ -7781,6 +7777,1705 @@
       if (typeof origOpenHelp === "function") origOpenHelp();
     };
   })();
+</script>
+<script>
+  // === BEVEILIGDE CLOUD-LOGIN & SYNC VIA FIREBASE RULES ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var STANDAARD_CLUB_CODE = "KSVO2026";
+
+    function getClubToegangsCode() {
+      return (localStorage.getItem("ksvo_custom_team_pin") || STANDAARD_CLUB_CODE).trim().toUpperCase();
+    }
+
+    var pinSubtitle = document.querySelector("#pinOverlay p");
+    if (pinSubtitle) pinSubtitle.textContent = "Voer je persoonlijke toegangs- of ploegcode in";
+
+    var pinMenuBtn = document.querySelector("button[onclick*='changeCustomPin']");
+    if (pinMenuBtn) pinMenuBtn.innerHTML = "🔑 Clubcode wijzigen (Admin)";
+
+    var pinField = document.getElementById("pinField");
+    if (pinField) {
+      var cleanField = pinField.cloneNode(true);
+      cleanField.setAttribute("autocapitalize", "off");
+      pinField.parentNode.replaceChild(cleanField, pinField);
+      cleanField.addEventListener("keyup", function(e) {
+        if (e.key === "Enter") window.checkKsvoPin();
+      });
+    }
+
+    function sluitVergrendelScherm() {
+      var overlay = document.getElementById("pinOverlay");
+      if (overlay) overlay.style.display = "none";
+      var errEl = document.getElementById("pinError");
+      if (errEl) errEl.textContent = "";
+    }
+
+    async function controleerAdminBijFirebase(code) {
+      try {
+        var r = await fetch(FIREBASE_DB_URL + "/adminCheck/" + encodeURIComponent(code) + ".json?t=" + Date.now());
+        return r.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function registreerCodeIndex(code, cloudId, role) {
+      if (!code || !cloudId) return;
+      try {
+        await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(code) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cloudId: cloudId, role: role })
+        });
+      } catch (e) {}
+    }
+
+    window.checkKsvoPin = async function() {
+      var field = document.getElementById("pinField");
+      var btn = document.querySelector("#pinOverlay button");
+      var errEl = document.getElementById("pinError");
+      var exactVal = field ? field.value.trim() : "";
+      var upperVal = exactVal.toUpperCase();
+
+      if (!exactVal) return;
+      if (errEl) errEl.textContent = "";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Controleren..."; }
+
+      try {
+        var isAdmin = await controleerAdminBijFirebase(exactVal);
+        if (isAdmin) {
+          localStorage.setItem("ksvo_submanager_unlocked", "true");
+          localStorage.setItem("submanager_is_trainer_device", "true");
+          localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+          sluitVergrendelScherm();
+          if (typeof render === "function") render();
+          return;
+        }
+
+        if (upperVal === getClubToegangsCode()) {
+          localStorage.setItem("ksvo_submanager_unlocked", "true");
+          localStorage.removeItem("submanager_is_trainer_device");
+          localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+          sluitVergrendelScherm();
+          if (typeof render === "function") render();
+          return;
+        }
+
+        var idxResp = await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(upperVal) + ".json?t=" + Date.now());
+        if (idxResp.ok) {
+          var idxInfo = await idxResp.json();
+          if (idxInfo && idxInfo.cloudId) {
+            var teamResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + idxInfo.cloudId + ".json?t=" + Date.now());
+            var gevondenData = teamResp.ok ? await teamResp.json() : null;
+
+            if (gevondenData && gevondenData.data) {
+              localStorage.setItem("ksvo_submanager_unlocked", "true");
+              localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+              if (idxInfo.role === "trainer") localStorage.setItem("submanager_is_trainer_device", "true");
+              else localStorage.removeItem("submanager_is_trainer_device");
+
+              var bestaandeId = Object.keys(state.teamProfiles || {}).find(function(k) {
+                return state.teamProfiles[k].cloudSync && state.teamProfiles[k].cloudSync.cloudId === idxInfo.cloudId;
+              });
+              var targetId = bestaandeId || ("team_" + Date.now());
+              var payload = JSON.parse(JSON.stringify(gevondenData.data));
+              payload.cloudSync = {
+                cloudId: idxInfo.cloudId,
+                role: idxInfo.role,
+                trainerCode: gevondenData.meta.trainerCode,
+                delegateCode: gevondenData.meta.delegateCode,
+                lastSync: Date.now()
+              };
+              state.teamProfiles[targetId] = payload;
+              loadProfileIntoState(targetId);
+              save();
+              sluitVergrendelScherm();
+              if (typeof render === "function") render();
+              return;
+            }
+          }
+        }
+      } catch (e) {} finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Ontgrendelen"; }
+      }
+
+      if (errEl) errEl.textContent = "Ongeldige code. Let op hoofdletters en kleine letters.";
+      if (field) field.value = "";
+    };
+
+    window.koppelBestaandePloegMetCode = async function() {
+      var code = prompt("Voer de ploegcode in (bijv. TR-A8K2 of AF-9M4P):");
+      if (!code) return;
+      code = code.trim().toUpperCase();
+
+      try {
+        var idxResp = await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(code) + ".json?t=" + Date.now());
+        var idxInfo = idxResp.ok ? await idxResp.json() : null;
+        if (!idxInfo || !idxInfo.cloudId) {
+          alert("❌ Ongeldige of nog niet geïndexeerde koppelcode. Laat de trainer de ploeg 1x doorsturen.");
+          return;
+        }
+
+        var teamResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + idxInfo.cloudId + ".json?t=" + Date.now());
+        var gevondenData = teamResp.ok ? await teamResp.json() : null;
+        if (!gevondenData || !gevondenData.data) return;
+
+        var newId = "team_" + Date.now();
+        var payload = JSON.parse(JSON.stringify(gevondenData.data));
+        payload.cloudSync = {
+          cloudId: idxInfo.cloudId,
+          role: idxInfo.role,
+          trainerCode: gevondenData.meta.trainerCode,
+          delegateCode: gevondenData.meta.delegateCode,
+          lastSync: Date.now()
+        };
+
+        if (idxInfo.role === "trainer") localStorage.setItem("submanager_is_trainer_device", "true");
+        state.teamProfiles[newId] = payload;
+        loadProfileIntoState(newId);
+        save();
+        render();
+        alert("✅ Gekoppeld aan '" + payload.name + "'!");
+      } catch (e) {
+        alert("⚠️ Verbindingsfout: " + e.message);
+      }
+    };
+
+    window.pushPloegNaarCloud = async function(toonMelding) {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return false;
+
+      if (typeof syncActiveProfileFromState === "function") syncActiveProfileFromState();
+      var cid = prof.cloudSync.cloudId;
+      var role = prof.cloudSync.role;
+      var authCode = (role === "delegate") ? prof.cloudSync.delegateCode : prof.cloudSync.trainerCode;
+
+      try {
+        var curResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json?t=" + Date.now());
+        var bestaand = curResp.ok ? await curResp.json() : null;
+
+        var dataToSave = JSON.parse(JSON.stringify(prof));
+        delete dataToSave.cloudSync;
+
+        if (role === "delegate" && bestaand && bestaand.data) {
+          var merged = JSON.parse(JSON.stringify(bestaand.data));
+          merged.matchPlayers = dataToSave.matchPlayers;
+          merged.clock = dataToSave.clock;
+          merged.score = dataToSave.score;
+          merged.queuedSubs = dataToSave.queuedSubs;
+          merged.goalLog = dataToSave.goalLog;
+          merged.cardLog = dataToSave.cardLog;
+          merged.matchNotes = dataToSave.matchNotes;
+          dataToSave = merged;
+        }
+
+        var body = {
+          meta: {
+            name: prof.name,
+            trainerCode: prof.cloudSync.trainerCode,
+            delegateCode: prof.cloudSync.delegateCode,
+            authCode: authCode,
+            updatedAt: Date.now(),
+            updatedBy: role
+          },
+          data: dataToSave
+        };
+
+        var res = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) throw new Error("Geweigerd door Firebase Rules");
+
+        await registreerCodeIndex(prof.cloudSync.trainerCode, cid, "trainer");
+        await registreerCodeIndex(prof.cloudSync.delegateCode, cid, "delegate");
+
+        prof.cloudSync.lastSync = Date.now();
+        save();
+        if (toonMelding) alert("⬆️ Veilig opgeslagen in de cloud!");
+        return true;
+      } catch (e) {
+        if (toonMelding) alert("⚠️ Doorsturen mislukt: " + e.message);
+        return false;
+      }
+    };
+
+    window.changeCustomPin = async function() {
+      var adminCheck = prompt("Voer jouw persoonlijke Admin-code in:");
+      if (adminCheck === null) return;
+      adminCheck = adminCheck.trim();
+
+      var isAdmin = await controleerAdminBijFirebase(adminCheck);
+      if (!isAdmin) {
+        alert("⛔ Toegang geweigerd: onjuiste Admin-code.");
+        return;
+      }
+
+      var nieuw = prompt("Nieuwe algemene clubcode (4 t/m 12 tekens):");
+      if (!nieuw) return;
+      nieuw = nieuw.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4,12}$/.test(nieuw)) {
+        alert("Kies 4 tot 12 letters/cijfers (geen spaties).");
+        return;
+      }
+
+      var nieuwEpoch = String(Date.now());
+      try {
+        var rPin = await fetch(FIREBASE_DB_URL + "/teamPin.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuw)
+        });
+        if (!rPin.ok) {
+          alert("⛔ Toegang geweigerd door Firebase Rules.");
+          return;
+        }
+        await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuwEpoch)
+        });
+
+        localStorage.setItem("ksvo_custom_team_pin", nieuw);
+        localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
+        localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+        alert("✅ Clubcode gewijzigd naar: " + nieuw + "\nAlle andere toestellen zijn nu uitgelogd.");
+      } catch (e) {
+        alert("⚠️ Verbindingsfout met Firebase.");
+      }
+    };
+
+    function handhaafRechten() {
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var beheerSelectors = [
+        "#clubDetails input", "#clubDetails button",
+        "#matchDetails input", "#matchDetails select:not(#teamProfileSelect)",
+        "#matchDetails button",
+        "button[onclick='addTeamProfile()']",
+        "button[onclick='renameTeamProfile()']",
+        "button[onclick='deleteTeamProfile()']",
+        "#scanLineupPhotoBtn", "#loadPrevLineupBtn"
+      ];
+
+      beheerSelectors.forEach(function(sel) {
+        document.querySelectorAll(sel).forEach(function(el) {
+          if (el.closest("#cloudSyncBox")) return;
+          el.disabled = !isTrainer;
+          el.style.opacity = isTrainer ? "" : "0.4";
+          el.style.pointerEvents = isTrainer ? "" : "none";
+        });
+      });
+
+      var banner = document.getElementById("roleStatusBanner");
+      if (banner) {
+        banner.innerHTML = '<span>' + (isTrainer ? '👑 <b>Trainersmodus actief</b>' : '⏱️ <b>Afgevaardigde-modus</b> (live match & uitslag)') + '</span>' +
+          '<button type="button" class="btn-outline btn-sm" style="min-height:28px; padding:2px 8px; font-size:0.75rem;" onclick="lockKsvoApp()">🔒 Uitloggen</button>';
+      }
+    }
+
+    if (typeof render === "function") {
+      var origRenderSec = render;
+      render = function() {
+        origRenderSec();
+        handhaafRechten();
+      };
+    }
+
+    async function controleerSessie() {
+      try {
+        var [resPin, resEpoch] = await Promise.all([
+          fetch(FIREBASE_DB_URL + "/teamPin.json?t=" + Date.now()),
+          fetch(FIREBASE_DB_URL + "/sessionEpoch.json?t=" + Date.now())
+        ]);
+        if (resPin.ok) {
+          var p = await resPin.json();
+          if (p) localStorage.setItem("ksvo_custom_team_pin", String(p).toUpperCase());
+        }
+        if (resEpoch.ok) {
+          var ep = await resEpoch.json();
+          if (ep) {
+            var sStr = String(ep);
+            localStorage.setItem("ksvo_server_epoch", sStr);
+            var lStr = localStorage.getItem("ksvo_local_epoch");
+            if (lStr && lStr !== sStr) {
+              localStorage.removeItem("ksvo_submanager_unlocked");
+              localStorage.removeItem("submanager_is_trainer_device");
+              localStorage.setItem("ksvo_local_epoch", sStr);
+              if (typeof lockKsvoApp === "function") lockKsvoApp();
+            } else if (!lStr) {
+              localStorage.setItem("ksvo_local_epoch", sStr);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    controleerSessie();
+    handhaafRechten();
+  })();
+</script>
+<script>
+  // === GERICHTE KOPPELING VAN SPELERSLIJST & STAF PER GEKOZEN PLOEG ===
+  (function() {
+    function haalActiefProfiel() {
+      if (typeof initMultiTeamProfiles === "function") initMultiTeamProfiles();
+      return (state.teamProfiles && state.teamProfiles[state.activeTeamId]) || null;
+    }
+
+    function haalGekoppeldeIds(prof) {
+      if (!prof) return [];
+      if (!Array.isArray(prof.linkedTeams)) prof.linkedTeams = [];
+      return prof.linkedTeams;
+    }
+
+    // 1. Toon per andere ploeg een eigen vinkje onder 'Actieve ploeg'
+    function bouwDeelVinkjeUI() {
+      var profSel = document.getElementById("teamProfileSelect");
+      if (!profSel || !profSel.parentNode) return;
+
+      var wrap = document.getElementById("shareRosterBox");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "shareRosterBox";
+        wrap.style.cssText =
+          "margin-top:8px; padding-top:8px; border-top:1px dashed var(--primary);" +
+          "display:flex; flex-direction:column; gap:6px;";
+        profSel.parentNode.parentNode.appendChild(wrap);
+      }
+
+      var actief = haalActiefProfiel();
+      var gekoppeld = haalGekoppeldeIds(actief);
+      var andereIds = Object.keys(state.teamProfiles || {}).filter(function(id) {
+        return id !== state.activeTeamId;
+      });
+
+      if (andereIds.length === 0) {
+        wrap.innerHTML =
+          '<span style="font-size:0.8rem; color:var(--primary-ink); opacity:0.85;">' +
+          '💡 Maak een tweede ploeg aan (+ Ploeg) om spelerslijsten gericht te koppelen.</span>';
+        return;
+      }
+
+      var checkboxesHtml = andereIds.map(function(id) {
+        var p = state.teamProfiles[id];
+        var checked = gekoppeld.indexOf(id) > -1;
+        return '<label style="display:inline-flex; align-items:center; gap:6px; margin:0; padding:4px 9px; border-radius:8px; cursor:pointer; font-size:0.83rem; font-weight:800; background:' +
+          (checked ? '#dcfce7' : 'rgba(255,255,255,0.7)') + '; color:' +
+          (checked ? '#166534' : 'var(--ink)') + '; border:1px solid ' +
+          (checked ? '#16a34a' : 'var(--border)') + ';">' +
+            '<input type="checkbox" style="width:17px; height:17px; accent-color:#16a34a; cursor:pointer;" ' +
+              (checked ? 'checked ' : '') + 'onchange="toggleGerichtePloegKoppeling(\'' + id + '\', this.checked)">' +
+            '<span>' + p.name + '</span>' +
+          '</label>';
+      }).join("");
+
+      wrap.innerHTML =
+        '<div style="font-size:0.82rem; font-weight:800; color:var(--primary-ink);">🔗 Spelerslijst & staf ook delen met:</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + checkboxesHtml + '</div>';
+    }
+
+    // 2. Koppel of ontkoppel twee specifieke ploegen wederzijds en voeg hun spelers samen
+    window.toggleGerichtePloegKoppeling = function(targetId, aan) {
+      var actief = haalActiefProfiel();
+      var doel = state.teamProfiles && state.teamProfiles[targetId];
+      if (!actief || !doel) return;
+
+      var lijstA = haalGekoppeldeIds(actief);
+      var lijstB = haalGekoppeldeIds(doel);
+
+      if (aan) {
+        if (lijstA.indexOf(targetId) === -1) lijstA.push(targetId);
+        if (lijstB.indexOf(state.activeTeamId) === -1) lijstB.push(state.activeTeamId);
+
+        // Voeg spelers, staf en tegenstanders van beide gekoppelde ploegen samen
+        (doel.squad || []).forEach(function(sp) {
+          var bestaat = state.squad.find(function(s) { return s.name.toLowerCase() === sp.name.toLowerCase(); });
+          if (!bestaat) state.squad.push(JSON.parse(JSON.stringify(sp)));
+          else {
+            if (!bestaat.num && sp.num) bestaat.num = sp.num;
+            if (!bestaat.photo && sp.photo) bestaat.photo = sp.photo;
+          }
+        });
+        (doel.trainers || []).forEach(function(tr) {
+          if (state.trainers.indexOf(tr) === -1) state.trainers.push(tr);
+        });
+        (doel.opponents || []).forEach(function(op) {
+          if (state.opponents.indexOf(op) === -1) state.opponents.push(op);
+        });
+
+        if (typeof sortSquad === "function") sortSquad();
+        state.trainers.sort();
+        state.opponents.sort();
+      } else {
+        actief.linkedTeams = lijstA.filter(function(id) { return id !== targetId; });
+        doel.linkedTeams = lijstB.filter(function(id) { return id !== state.activeTeamId; });
+      }
+
+      save();
+      render();
+    };
+
+    // 3. Synchroniseer wijzigingen in spelerslijst/staf uitsluitend naar de aangevinkte ploegen
+    var origSyncShare = window.syncActiveProfileFromState;
+    window.syncActiveProfileFromState = function() {
+      if (typeof origSyncShare === "function") origSyncShare();
+      var actief = haalActiefProfiel();
+      var gekoppeld = haalGekoppeldeIds(actief);
+      if (gekoppeld.length === 0) return;
+
+      gekoppeld.forEach(function(targetId) {
+        var targetProf = state.teamProfiles && state.teamProfiles[targetId];
+        if (!targetProf) return;
+        targetProf.squad = JSON.parse(JSON.stringify(state.squad || []));
+        targetProf.trainers = JSON.parse(JSON.stringify(state.trainers || []));
+        targetProf.opponents = JSON.parse(JSON.stringify(state.opponents || []));
+      });
+    };
+
+    // 4. Toon boven de spelerslijst met welke specifieke ploegen deze lijst gedeeld wordt
+    var origRenderShare = window.render;
+    window.render = function() {
+      if (typeof origRenderShare === "function") origRenderShare();
+      bouwDeelVinkjeUI();
+
+      var clubBody = document.querySelector("#clubDetails .details-body");
+      if (!clubBody) return;
+      var infoTag = document.getElementById("sharedRosterInfoBanner");
+      var actief = haalActiefProfiel();
+      var gekoppeldNamen = haalGekoppeldeIds(actief)
+        .map(function(id) { return state.teamProfiles[id] && state.teamProfiles[id].name; })
+        .filter(Boolean);
+
+      if (gekoppeldNamen.length > 0) {
+        if (!infoTag) {
+          infoTag = document.createElement("div");
+          infoTag.id = "sharedRosterInfoBanner";
+          infoTag.style.cssText =
+            "background:#dcfce7; color:#166534; border:1px solid #86efac;" +
+            "padding:7px 10px; border-radius:8px; font-size:0.82rem; font-weight:700; margin-bottom:8px;";
+          clubBody.insertBefore(infoTag, clubBody.firstChild);
+        }
+        infoTag.innerHTML = "🔗 Spelerslijst & staf gekoppeld met: <b>" + gekoppeldNamen.join(" · ") + "</b>";
+      } else if (infoTag) {
+        infoTag.remove();
+      }
+    };
+
+    bouwDeelVinkjeUI();
+  })();
+</script>
+   <script>
+  // === UNIVERSELE SCANNER VOOR FOTO'S, PDF-DOCUMENTEN & CSV/TEKST ===
+  (function() {
+    // 1. Laad PDF.js op de achtergrond zodat PDF-bestanden zonder extra programma gelezen worden
+    var pdfScript = document.createElement("script");
+    pdfScript.src = "https://cloudflare.com";
+    pdfScript.onload = function() {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cloudflare.com";
+      }
+    };
+    document.head.appendChild(pdfScript);
+
+    // 2. Pas knoptekst en toegestane bestandstypes aan
+    function upgradeScannerKnop() {
+      var btn = document.getElementById("scanSquadPhotoBtn");
+      if (btn) btn.innerHTML = "📸📄 Spelers & Staf inlezen (Foto / PDF / CSV)";
+
+      var inp = document.getElementById("squadPhotoScanInput");
+      if (inp) inp.setAttribute("accept", "image/*,.pdf,.csv,.txt");
+    }
+
+    // Hulpfunctie om tekst uit een PDF-bestand te halen
+    async function leesTekstUitPdf(file) {
+      if (!window.pdfjsLib) {
+        throw new Error("De PDF-lezer is nog aan het laden. Probeer het over 3 seconden opnieuw.");
+      }
+      var arrayBuffer = await file.arrayBuffer();
+      var pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      var volledigeTekst = "";
+
+      for (var pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        var page = await pdf.getPage(pageNum);
+        var content = await page.getTextContent();
+        // Groepeer woorden op dezelfde Y-hoogte zodat elke regel netjes bij elkaar blijft
+        var regelsMap = {};
+        content.items.forEach(function(item) {
+          var y = Math.round(item.transform[5] / 5) * 5;
+          if (!regelsMap[y]) regelsMap[y] = [];
+          regelsMap[y].push({ x: item.transform[4], str: item.str });
+        });
+
+        Object.keys(regelsMap)
+          .map(Number)
+          .sort(function(a, b) { return b - a; })
+          .forEach(function(y) {
+            var regelTekst = regelsMap[y]
+              .sort(function(a, b) { return a.x - b.x; })
+              .map(function(w) { return w.str; })
+              .join(" ");
+            volledigeTekst += regelTekst + "\n";
+          });
+      }
+      return volledigeTekst;
+    }
+
+    // 3. Verwerk zowel foto's, PDF's als CSV/TXT-bestanden in één vloeiende actie
+    window.scanPloegEnStafUitFotos = async function(event) {
+      var files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (files.length === 0) return;
+
+      var scanBtn = document.getElementById("scanSquadPhotoBtn");
+      var oudeTekst = scanBtn ? scanBtn.innerHTML : "";
+      if (scanBtn) {
+        scanBtn.disabled = true;
+        scanBtn.innerHTML = "⏳ " + files.length + " bestand(en) uitlezen...";
+      }
+
+      try {
+        var items = [];
+        var negeerWoorden = /^(basisspelers|basis|wisselspelers|wissels|reserven|bank|opstelling|selectie|wedstrijdblad|staf|staff|trainer|trainers|coach|afgevaardigde|kapitein|doelman|keeper|thuis|uit|rbfa|voetbal vlaanderen|naam|voornaam|achternaam|rugnummer|nr|speler|spelerslijst|ploeglijst)$/i;
+
+        function opschonenNaam(raw) {
+          var n = raw
+            .replace(/[^A-Za-zÀ-ÿ\s\-'.]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          n = n.replace(/\s+(?:Asl|Sl|Ee|[A-Za-z]{1,2})$/i, "").trim();
+          n = n.split(" ").map(function(w) {
+            return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+          }).join(" ");
+
+          if (/^[A-ZÀ-Ÿ][a-zà-ÿ]{4,}$/.test(n) && n.indexOf(" ") === -1) {
+            n = n.charAt(0) + " " + n.charAt(1).toUpperCase() + n.slice(2);
+          }
+          return n;
+        }
+
+        function verwerkRegelsUitTekst(ruweTekst) {
+          var regels = (ruweTekst || "").split(/\r?\n/);
+          regels.forEach(function(regel) {
+            // Vervang puntkomma's of tabs (uit CSV/Excel) door spaties
+            var clean = regel.replace(/[;\t,]+/g, " ").replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ").replace(/\s+/g, " ").trim();
+            if (clean.length < 3 || negeerWoorden.test(clean)) return;
+
+            var isStafIcoon = /^(?:[0-9O8]?T[1-3]|8\s+[A-Z]\s+[A-Za-z]{4,})/i.test(clean);
+            var spelerMatch = !isStafIcoon ? clean.match(/^(\d{1,2})\s+(.+)$/) : null;
+
+            if (spelerMatch) {
+              var num = spelerMatch[1];
+              var naam = opschonenNaam(spelerMatch[2]);
+              if (naam.length < 3 || negeerWoorden.test(naam)) return;
+
+              var alInScan = items.some(function(it) {
+                return (it.type === "player" && it.num === num) || it.name.toLowerCase() === naam.toLowerCase();
+              });
+              if (!alInScan) items.push({ type: "player", num: num, name: naam });
+            } else {
+              var zonderIcoon = clean.replace(/^(?:[0-9O8]?T[1-3]|[0-9]{1,2}|[a-z]{1,2})\s+/i, "").trim();
+              var stafNaam = opschonenNaam(zonderIcoon);
+              if (!/^[A-Za-zÀ-ÿ]{1,15}\s+[A-Za-zÀ-ÿ\s\-'.]{2,}$/.test(stafNaam)) return;
+              if (negeerWoorden.test(stafNaam)) return;
+
+              var alInScanStaf = items.some(function(it) { return it.name.toLowerCase() === stafNaam.toLowerCase(); });
+              if (!alInScanStaf) {
+                // In gewone lijsten zonder T1/T2 is een naam met voor- en achternaam meestal een speler zonder nummer
+                var heeftStafTag = /\b(t1|t2|t3|trainer|coach|afgevaardigde|staf)\b/i.test(regel);
+                items.push({ type: heeftStafTag ? "staff" : "player", num: "", name: stafNaam });
+              }
+            }
+          });
+        }
+
+        for (var f = 0; f < files.length; f++) {
+          var bestand = files[f];
+          var naamLower = bestand.name.toLowerCase();
+
+          if (scanBtn && files.length > 1) {
+            scanBtn.innerHTML = "⏳ Bestand " + (f + 1) + " van " + files.length + " lezen...";
+          }
+
+          if (naamLower.endsWith(".pdf") || bestand.type === "application/pdf") {
+            var pdfTekst = await leesTekstUitPdf(bestand);
+            verwerkRegelsUitTekst(pdfTekst);
+          } else if (naamLower.endsWith(".csv") || naamLower.endsWith(".txt") || bestand.type.indexOf("text/") === 0) {
+            var txt = await bestand.text();
+            verwerkRegelsUitTekst(txt);
+          } else {
+            // Afbeelding / screenshot via OCR
+            if (typeof Tesseract === "undefined") {
+              throw new Error("De beeldscanner is nog aan het laden. Probeer het over enkele seconden opnieuw.");
+            }
+            var result = await Tesseract.recognize(bestand, "nld");
+            var ocrTekst = (result && result.data && result.data.text) ? result.data.text : "";
+            verwerkRegelsUitTekst(ocrTekst);
+          }
+        }
+
+        if (items.length === 0) {
+          alert("❌ Geen namen herkend in de gekozen bestanden.\n\nTip: Als je PDF een ingescande afbeelding is, maak er dan even een screenshot van en kies die foto.");
+          return;
+        }
+
+        if (typeof toonScanControleVenster === "function") {
+          toonScanControleVenster(items);
+        }
+      } catch (err) {
+        alert("Fout bij het uitlezen: " + err.message);
+      } finally {
+        if (scanBtn) {
+          scanBtn.disabled = false;
+          scanBtn.innerHTML = "📸📄 Spelers & Staf inlezen (Foto / PDF / CSV)";
+        }
+      }
+    };
+
+    upgradeScannerKnop();
+    window.addEventListener("load", upgradeScannerKnop);
+    setTimeout(upgradeScannerKnop, 600);
+  })();
+</script>
+ <script>
+  // === HALVE MINUTEN / KOMMAGETALLEN (BIJV. 7,5 MIN) BIJ WISSELPLAN ===
+  (function() {
+    function parseKommaMinuut(val) {
+      if (val === null || val === undefined) return NaN;
+      var num = parseFloat(String(val).trim().replace(",", "."));
+      return isNaN(num) ? NaN : Math.round(num * 100) / 100;
+    }
+
+    function formatKommaMinuut(num) {
+      var val = Math.round(Number(num) * 100) / 100;
+      return String(val).replace(".", ",");
+    }
+
+    // 1. Sta komma's en halve minuten toe in de invoervelden
+    function maakKommaVeldenKlaar() {
+      var minEl = document.getElementById("planSubMinute");
+      var stepEl = document.getElementById("planSubInterval");
+      if (minEl) {
+        minEl.setAttribute("step", "any");
+        minEl.setAttribute("inputmode", "decimal");
+      }
+      if (stepEl) {
+        stepEl.setAttribute("step", "any");
+        stepEl.setAttribute("inputmode", "decimal");
+        if (stepEl.value === "10") stepEl.value = "7.5";
+      }
+    }
+
+    // 2. +Stap knop rekent voortaan exact met kommagetallen (bijv. 7,5 -> 15 -> 22,5 -> 30)
+    window.stepPlanMinute = function() {
+      var minEl = document.getElementById("planSubMinute");
+      var stepEl = document.getElementById("planSubInterval");
+      if (!minEl || !stepEl) return;
+      var cur = parseKommaMinuut(minEl.value);
+      var step = parseKommaMinuut(stepEl.value);
+      if (isNaN(cur)) cur = 0;
+      if (isNaN(step) || step <= 0) step = 7.5;
+      var totalMatchMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+      minEl.value = Math.min(totalMatchMins, Math.round((cur + step) * 100) / 100);
+      if (typeof renderPlannedSubsUI === "function") renderPlannedSubsUI();
+    };
+
+    // 3. Wissel toevoegen met halve minuut (bijv. 7,5)
+    window.addPlannedSub = function() {
+      var min = parseKommaMinuut(document.getElementById("planSubMinute").value);
+      var outName = document.getElementById("planSubOut").value;
+      var inName = document.getElementById("planSubIn").value;
+      if (isNaN(min) || min <= 0 || !outName || !inName) {
+        alert("Kies een minuut (bijv. 7,5), een speler die eruit gaat en een invaller.");
+        return;
+      }
+      if (outName === inName) {
+        alert("Een speler kan niet voor zichzelf gewisseld worden.");
+        return;
+      }
+      var list = (typeof getPlannedSubs === "function") ? getPlannedSubs() : (state.plannedSubs = state.plannedSubs || []);
+      list.push({ id: "ps_" + Date.now() + Math.random(), minute: min, out: outName, in: inName, done: false });
+      list.sort(function(a, b) { return a.minute - b.minute; });
+      save();
+      render();
+    };
+
+    // 4. Pas de simulatie, lijstweergave en dropdowns aan voor halve minuten
+    var origRenderPlanUI = window.renderPlannedSubsUI;
+    window.renderPlannedSubsUI = function() {
+      if (typeof origRenderPlanUI === "function") origRenderPlanUI();
+
+      var plan = (typeof getPlannedSubs === "function") ? getPlannedSubs() : [];
+      var simEnd = (typeof simulateMatchPlan === "function") ? simulateMatchPlan() : {};
+
+      // Toon speeltijd netjes met komma (bijv. 22,5m)
+      var rows = document.querySelectorAll("#matchPlayersList .player-row");
+      state.matchPlayers.forEach(function(p, idx) {
+        if (!rows[idx] || plan.length === 0) return;
+        var info = simEnd[p.name] || { subOutCount: 0, plannedSeconds: 0 };
+        var badge = rows[idx].querySelector(".plan-sub-badge");
+        if (badge) {
+          badge.textContent = "🔄 " + info.subOutCount + "× uit · " + formatKommaMinuut(info.plannedSeconds) + "m";
+        }
+      });
+
+      // Toon geplande wissels netjes met komma (bijv. Minuut 7,5')
+      var listEl = document.getElementById("plannedSubsList");
+      if (listEl && plan.length > 0) {
+        listEl.innerHTML = plan.map(function(s, idx) {
+          var doneStyle = s.done ? "opacity:0.55; text-decoration:line-through;" : "";
+          return '<div class="player-row" style="' + doneStyle + '">' +
+            '<span><b>Minuut ' + formatKommaMinuut(s.minute) + '\'</b> · <span style="color:#dc2626">' + s.out + '</span> ➔ <span style="color:#16a34a">' + s.in + '</span></span>' +
+            '<div class="flex-row" style="gap:4px;">' +
+              (!s.done ? '<button type="button" class="btn-outline btn-sm" onclick="loadPlannedSubIntoLive(' + idx + ')" title="Nu klaarzetten om te wisselen">▶ Wissel</button>' : '') +
+              '<button type="button" class="btn-outline btn-sm" style="color:var(--danger)" onclick="removePlannedSub(' + idx + ')">✕</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }
+    };
+
+    // 5. Laat het wisselalarm tijdens de wedstrijd op de exacte seconde (07:30 bij 7,5 min) afgaan
+    var laatsteAlarmSleutel = "";
+    window.checkPlannedSubsAlarm = function() {
+      if (!state.clock || !state.clock.running) return;
+      var period = Number(state.clock.period) || 1;
+      var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+      var elapsed = Number(state.clock.elapsedInPeriod) || 0;
+      var huidigeSeconden = ((period - 1) * minsPerP * 60) + elapsed;
+
+      var due = ((typeof getPlannedSubs === "function") ? getPlannedSubs() : []).filter(function(s) {
+        if (s.done) return false;
+        var doelSeconden = Math.round(Number(s.minute) * 60);
+        return huidigeSeconden >= doelSeconden;
+      });
+
+      if (due.length > 0) {
+        var sleutel = due.map(function(d) { return d.id; }).join(",");
+        if (sleutel === laatsteAlarmSleutel) return;
+        laatsteAlarmSleutel = sleutel;
+
+        due.forEach(function(item) {
+          if (!state.queuedSubs.some(function(q) { return q.out === item.out || q.in === item.in; })) {
+            state.queuedSubs.push({ out: item.out, in: item.in });
+          }
+          item.done = true;
+        });
+        save();
+        render();
+
+        if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+        try {
+          var ctx = new (window.AudioContext || window.webkitAudioContext)();
+          var osc = ctx.createOscillator();
+          osc.frequency.value = 880;
+          osc.connect(ctx.destination);
+          osc.start();
+          setTimeout(function() { osc.stop(); }, 250);
+        } catch (e) {}
+
+        var tekst = due.map(function(d) { return d.out + " ➔ " + d.in; }).join("\n");
+        var minuutLabel = formatKommaMinuut(due[0].minute);
+        alert("⏱️ WISSELTIJD (Minuut " + minuutLabel + "'):\n\n" + tekst + "\n\nDe wissel staat al klaar onder 'Wisselen'!");
+      }
+    };
+
+    maakKommaVeldenKlaar();
+    window.addEventListener("load", maakKommaVeldenKlaar);
+  })();
+</script>
+<script>
+  // === AGENDA FIX: EERSTVOLGENDE WEDSTRIJD LIVE BIJWERKEN, KRUISJE FIXEN & KLIKKEN = OPSTELLING ===
+  (function() {
+    function verversEerstvolgendeWedstrijd() {
+      var agendaCard = document.getElementById("agendaCard");
+      var nextBox = document.getElementById("nextMatchHighlight");
+      var listBox = document.getElementById("scheduledMatchesList");
+      if (!agendaCard || !nextBox || !listBox) return;
+
+      // 1. Maak elke wedstrijd in de onderste lijst klikbaar -> opent direct de Opstelling
+      var rijen = Array.from(listBox.querySelectorAll(".player-row"));
+      rijen.forEach(function(rij, idx) {
+        rij.style.cursor = "pointer";
+        rij.title = "Tik om de opstelling voor deze wedstrijd klaar te zetten";
+
+        // Voeg '👥 Opstelling' knop toe als hij er nog niet staat
+        var startBtn = rij.querySelector("button[onclick*='loadScheduledMatch']");
+        if (startBtn && !rij.querySelector(".btn-naar-opstelling")) {
+          var opstBtn = document.createElement("button");
+          opstBtn.type = "button";
+          opstBtn.className = "btn-outline btn-sm btn-naar-opstelling";
+          opstBtn.style.cssText =
+            "font-weight:800; border-color:var(--primary, #dc2626); color:var(--primary, #dc2626);" +
+            "background:#ffffff; white-space:nowrap;";
+          opstBtn.innerHTML = "👥 Opstelling";
+          opstBtn.onclick = function(e) {
+            e.stopPropagation();
+            if (typeof loadScheduledMatch === "function") loadScheduledMatch(idx);
+            if (typeof openDashboardRoute === "function") openDashboardRoute("lineup");
+          };
+          startBtn.parentNode.insertBefore(opstBtn, startBtn);
+        }
+
+        // Tikken op de wedstrijdrij zelf (buiten de knoppen) -> ga direct naar Opstelling
+        rij.onclick = function(e) {
+          if (e.target.closest("button")) return;
+          if (typeof loadScheduledMatch === "function") loadScheduledMatch(idx);
+          if (typeof openDashboardRoute === "function") openDashboardRoute("lineup");
+        };
+      });
+
+      // 2. Werk het rode vak 'Eerstvolgende wedstrijd' bovenaan direct bij
+      var schedule = (typeof getScheduleList === "function") ? getScheduleList() : [];
+      var todayIso = new Date().toISOString().slice(0, 10);
+
+      // Zoek de eerstvolgende wedstrijd (vandaag of in de toekomst), anders de eerste uit de lijst
+      var eerstvolgendeIdx = schedule.findIndex(function(m) { return m.date >= todayIso; });
+      if (eerstvolgendeIdx === -1 && schedule.length > 0) eerstvolgendeIdx = 0;
+
+      if (eerstvolgendeIdx > -1 && schedule[eerstvolgendeIdx]) {
+        var m = schedule[eerstvolgendeIdx];
+        var datumTxt = (typeof formatBelgianDate === "function") ? formatBelgianDate(m.date) : m.date;
+        var icon = m.homeAway === "Uit" ? "🚌 Uit" : "🏠 Thuis";
+
+        nextBox.innerHTML =
+          '<div style="font-weight:900; font-size:0.95rem; color:var(--primary-ink, #991b1b); margin-bottom:8px;">' +
+            '⚽ Eerstvolgende wedstrijd' +
+          '</div>' +
+          '<div id="nextMatchInteractiveRow" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; cursor:pointer; padding:4px 2px;" title="Tik om naar de opstelling te gaan">' +
+            '<div style="font-size:0.92rem;">' +
+              '<b>' + datumTxt + (m.time ? ' · ' + m.time : '') + '</b><br>' +
+              '<span class="badge ' + (m.homeAway === "Thuis" ? "badge-field" : "badge-bench") + '">' + icon + '</span> ' +
+              '<b>vs ' + m.opponent + '</b>' +
+            '</div>' +
+            '<div class="flex-row" style="gap:6px;">' +
+              '<button type="button" id="nextMatchLineupBtn" class="btn-outline btn-sm" style="font-weight:800; border-color:var(--primary); color:var(--primary); background:#fff;">👥 Opstelling</button>' +
+              '<button type="button" id="nextMatchStartBtn" class="btn-primary btn-sm">▶ Starten</button>' +
+              '<button type="button" id="nextMatchDeleteBtn" class="btn-outline btn-sm" style="color:var(--danger);" title="Verwijderen">✕</button>' +
+            '</div>' +
+          '</div>';
+
+        // Koppel de klik-acties direct op de actuele index
+        document.getElementById("nextMatchInteractiveRow").onclick = function(e) {
+          if (e.target.closest("button")) return;
+          if (typeof loadScheduledMatch === "function") loadScheduledMatch(eerstvolgendeIdx);
+          if (typeof openDashboardRoute === "function") openDashboardRoute("lineup");
+        };
+        document.getElementById("nextMatchLineupBtn").onclick = function(e) {
+          e.stopPropagation();
+          if (typeof loadScheduledMatch === "function") loadScheduledMatch(eerstvolgendeIdx);
+          if (typeof openDashboardRoute === "function") openDashboardRoute("lineup");
+        };
+        document.getElementById("nextMatchStartBtn").onclick = function(e) {
+          e.stopPropagation();
+          if (typeof loadScheduledMatch === "function") loadScheduledMatch(eerstvolgendeIdx);
+          if (typeof openDashboardRoute === "function") openDashboardRoute("live");
+        };
+        document.getElementById("nextMatchDeleteBtn").onclick = function(e) {
+          e.stopPropagation();
+          if (typeof removeScheduledMatch === "function") removeScheduledMatch(eerstvolgendeIdx);
+        };
+      } else {
+        nextBox.innerHTML =
+          '<div style="font-weight:800; font-size:0.95rem; color:var(--primary-ink, #991b1b);">📅 Geen geplande wedstrijden</div>' +
+          '<div style="font-size:0.84rem; margin-top:2px;">Voeg hieronder een wedstrijd toe of importeer je agenda.</div>';
+      }
+    }
+
+    // Koppel aan renderScheduleUI en render zodat elke toevoeging/verwijdering direct zichtbaar is
+    if (typeof renderScheduleUI === "function") {
+      var origRenderSchedFix = renderScheduleUI;
+      renderScheduleUI = function() {
+        origRenderSchedFix();
+        verversEerstvolgendeWedstrijd();
+      };
+    }
+    if (typeof render === "function") {
+      var origRenderAgendaFix = render;
+      render = function() {
+        origRenderAgendaFix();
+        verversEerstvolgendeWedstrijd();
+      };
+    }
+
+    window.addEventListener("load", function() {
+      setTimeout(verversEerstvolgendeWedstrijd, 300);
+      setTimeout(verversEerstvolgendeWedstrijd, 900);
+    });
+  })();
+</script>
+<script>
+  // === KOPPEL 'ELKE ... MIN' RECHTS DIRECT AAN STARTMINUUT LINKS EN +STAP ===
+  (function() {
+    function naarGetal(val) {
+      var n = parseFloat(String(val || "").trim().replace(",", "."));
+      return isNaN(n) ? NaN : Math.round(n * 100) / 100;
+    }
+
+    function koppelWisselIntervalVelden() {
+      var minEl = document.getElementById("planSubMinute");
+      var stepEl = document.getElementById("planSubInterval");
+      if (!minEl || !stepEl || stepEl.dataset.gekoppeld === "1") return;
+
+      stepEl.dataset.gekoppeld = "1";
+
+      // 1. Zodra je rechts bij 'Elke ... min' een waarde intypt, springt 'Wissel op minuut' links direct mee
+      stepEl.addEventListener("input", function() {
+        var stap = naarGetal(stepEl.value);
+        if (!isNaN(stap) && stap > 0) {
+          minEl.value = stap;
+          if (typeof renderPlannedSubsUI === "function") renderPlannedSubsUI();
+        }
+      });
+
+      // 2. Zorg dat +Stap altijd exact de waarde uit 'Elke ... min' optelt
+      window.stepPlanMinute = function() {
+        var cur = naarGetal(minEl.value);
+        var stap = naarGetal(stepEl.value);
+        if (isNaN(cur)) cur = 0;
+        if (isNaN(stap) || stap <= 0) stap = 7.5;
+
+        var maxMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+        var nieuw = Math.min(maxMins, Math.round((cur + stap) * 100) / 100);
+        minEl.value = nieuw;
+        if (typeof renderPlannedSubsUI === "function") renderPlannedSubsUI();
+      };
+    }
+
+    koppelWisselIntervalVelden();
+    window.addEventListener("load", koppelWisselIntervalVelden);
+  })();
+</script>
+<script>
+  // === WISSELALARM 30 SECONDEN OP VOORHAND (BIJV. SEINTJE OP 7:00 VOOR WISSEL OP 7,5 MIN) ===
+  (function() {
+    var VOORWAARSCHUWING_SEC = 30; // Geeft 30 seconden vooraf seintje om wissel klaar te zetten
+    var laatsteAlarmSleutel = "";
+
+    function formatMin(num) {
+      var val = Math.round(Number(num) * 100) / 100;
+      return String(val).replace(".", ",");
+    }
+
+    window.checkPlannedSubsAlarm = function() {
+      if (!state.clock || !state.clock.running) return;
+      var period = Number(state.clock.period) || 1;
+      var minsPerP = Number(state.settings.minsPerPeriod) || 15;
+      var elapsed = Number(state.clock.elapsedInPeriod) || 0;
+      var huidigeSeconden = ((period - 1) * minsPerP * 60) + elapsed;
+
+      var lijst = (typeof getPlannedSubs === "function") ? getPlannedSubs() : (state.plannedSubs || []);
+      var due = lijst.filter(function(s) {
+        if (s.done) return false;
+        var wisselSeconden = Math.round(Number(s.minute) * 60);
+        var alarmSeconden = Math.max(0, wisselSeconden - VOORWAARSCHUWING_SEC);
+        return huidigeSeconden >= alarmSeconden;
+      });
+
+      if (due.length > 0) {
+        var sleutel = due.map(function(d) { return d.id; }).join(",");
+        if (sleutel === laatsteAlarmSleutel) return;
+        laatsteAlarmSleutel = sleutel;
+
+        due.forEach(function(item) {
+          if (!state.queuedSubs.some(function(q) { return q.out === item.out || q.in === item.in; })) {
+            state.queuedSubs.push({ out: item.out, in: item.in });
+          }
+          item.done = true;
+        });
+        save();
+        render();
+
+        // Trillen & dubbele pieptoon zodat je meteen gewaarschuwd bent
+        if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+        try {
+          var ctx = new (window.AudioContext || window.webkitAudioContext)();
+          var osc = ctx.createOscillator();
+          osc.frequency.value = 880;
+          osc.connect(ctx.destination);
+          osc.start();
+          setTimeout(function() { osc.stop(); }, 250);
+        } catch (e) {}
+
+        var tekst = due.map(function(d) { return d.out + " ➔ " + d.in; }).join("\n");
+        var minuutLabel = formatMin(due[0].minute);
+        alert(
+          "⏱️ WISSEL KLAARZETTEN (over 30 sec · op " + minuutLabel + "'):\n\n" +
+          tekst +
+          "\n\nDe wissel staat nu al klaar onder 'Wisselen'!"
+        );
+      }
+    };
+  })();
+</script>
+<script>
+  // === EXACTE SPEELTIJD-BEREKENING BIJ DUBBELE / GELIJKTIJDIGE WISSELS ===
+  (function() {
+    window.simulateMatchPlan = function(untilMinute) {
+      var totalMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+      var endMin = (typeof untilMinute === "number") ? untilMinute : totalMins;
+      var plan = ((typeof getPlannedSubs === "function") ? getPlannedSubs() : (state.plannedSubs || []))
+        .slice()
+        .sort(function(a, b) { return Number(a.minute) - Number(b.minute); });
+
+      var status = {};
+      (state.matchPlayers || []).forEach(function(p) {
+        status[p.name] = {
+          onField: !!p.onField,
+          plannedSeconds: 0,
+          subOutCount: 0,
+          subInCount: 0
+        };
+      });
+
+      var huidigeMin = 0;
+      var i = 0;
+
+      while (i < plan.length) {
+        var wisselMin = Number(plan[i].minute);
+        if (wisselMin > endMin) break;
+
+        // 1. Tel eerst voor iedereen op het veld de minuten bij tot aan dit wisselmoment
+        var verstreken = Math.max(0, wisselMin - huidigeMin);
+        if (verstreken > 0) {
+          Object.keys(status).forEach(function(name) {
+            if (status[name].onField) {
+              status[name].plannedSeconds = Math.round((status[name].plannedSeconds + verstreken) * 100) / 100;
+            }
+          });
+          huidigeMin = wisselMin;
+        }
+
+        // 2. Voer alle wissels die op ditzelfde tijdstip (bijv. 7,5') gepland staan tegelijk uit
+        while (i < plan.length && Number(plan[i].minute) === wisselMin) {
+          var s = plan[i];
+          if (status[s.out]) {
+            status[s.out].onField = false;
+            status[s.out].subOutCount++;
+          }
+          if (status[s.in]) {
+            status[s.in].onField = true;
+            status[s.in].subInCount++;
+          }
+          i++;
+        }
+      }
+
+      // 3. Tel de resterende minuten tot aan het einde van de wedstrijd erbij
+      var restMin = Math.max(0, endMin - huidigeMin);
+      if (restMin > 0) {
+        Object.keys(status).forEach(function(name) {
+          if (status[name].onField) {
+            status[name].plannedSeconds = Math.round((status[name].plannedSeconds + restMin) * 100) / 100;
+          }
+        });
+      }
+
+      return status;
+    };
+
+    if (typeof renderPlannedSubsUI === "function") {
+      renderPlannedSubsUI();
+    }
+  })();
+</script>
+<script>
+  // === DEFINITIEVE SPEELTIJD-BEREKENING & KEEPER-BESCHERMING IN WISSELPLAN ===
+  (function() {
+    function fmtMin(num) {
+      var val = Math.round(Number(num) * 100) / 100;
+      return String(val).replace(".", ",");
+    }
+
+    // 1. Exacte simulatie per tijdstip (werkt foutloos bij 1, 2 of 3 wissels tegelijk)
+    function berekenExacteSpeeltijden(totMinuut) {
+      var totalMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+      var endMin = (typeof totMinuut === "number") ? totMinuut : totalMins;
+      var plan = (state.plannedSubs || []).slice().sort(function(a, b) {
+        return Number(a.minute) - Number(b.minute);
+      });
+
+      var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
+      var status = {};
+
+      (state.matchPlayers || []).forEach(function(p) {
+        var posNaam = (p.onField && p.slotIdx >= 0 && slots[p.slotIdx]) ? slots[p.slotIdx].pos : "";
+        status[p.name] = {
+          startsOnField: !!p.onField,
+          onField: !!p.onField,
+          isKeeper: (posNaam === "K"),
+          mins: 0,
+          subOut: 0,
+          subIn: 0
+        };
+      });
+
+      var huidigeMin = 0;
+      var i = 0;
+
+      while (i < plan.length) {
+        var wisselMin = Number(plan[i].minute);
+        if (wisselMin > endMin) break;
+
+        var verstreken = Math.max(0, wisselMin - huidigeMin);
+        if (verstreken > 0) {
+          Object.keys(status).forEach(function(naam) {
+            if (status[naam].onField) {
+              status[naam].mins = Math.round((status[naam].mins + verstreken) * 100) / 100;
+            }
+          });
+          huidigeMin = wisselMin;
+        }
+
+        // Voer alle wissels op exact ditzelfde tijdstip tegelijk uit
+        while (i < plan.length && Number(plan[i].minute) === wisselMin) {
+          var s = plan[i];
+          if (status[s.out]) {
+            status[s.out].onField = false;
+            status[s.out].subOut++;
+          }
+          if (status[s.in]) {
+            status[s.in].onField = true;
+            status[s.in].subIn++;
+          }
+          i++;
+        }
+      }
+
+      var rest = Math.max(0, endMin - huidigeMin);
+      if (rest > 0) {
+        Object.keys(status).forEach(function(naam) {
+          if (status[naam].onField) {
+            status[naam].mins = Math.round((status[naam].mins + rest) * 100) / 100;
+          }
+        });
+      }
+
+      return status;
+    }
+
+    // 2. Overschrijf de weergave van het wisselplan en de spelerslijst
+    window.renderPlannedSubsUI = function() {
+      var plan = state.plannedSubs || [];
+      var simEinde = berekenExacteSpeeltijden();
+      var totalMins = (state.settings.periods || 4) * (state.settings.minsPerPeriod || 15);
+
+      // A. Badges achter elke speler in de selectielijst bijwerken
+      var rows = document.querySelectorAll("#matchPlayersList .player-row");
+      (state.matchPlayers || []).forEach(function(p, idx) {
+        if (!rows[idx]) return;
+        var info = simEinde[p.name] || { startsOnField: p.onField, isKeeper: false, mins: 0, subOut: 0, subIn: 0 };
+        var leftBox = rows[idx].firstElementChild;
+        if (!leftBox) return;
+
+        var badge = leftBox.querySelector(".plan-sub-badge");
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "plan-sub-badge";
+          badge.style.cssText = "font-size:0.74rem; padding:2px 7px; border-radius:10px; font-weight:700; white-space:nowrap;";
+          leftBox.appendChild(badge);
+        }
+
+        if (plan.length === 0) {
+          if (info.isKeeper) {
+            badge.textContent = "🧤 Keeper · " + fmtMin(totalMins) + "m";
+            badge.style.background = "#e0f2fe";
+            badge.style.color = "#0369a1";
+          } else {
+            badge.textContent = p.onField ? "Basis" : "Bank";
+            badge.style.background = p.onField ? "#dcfce7" : "#f3f4f6";
+            badge.style.color = p.onField ? "#166534" : "#4b5563";
+          }
+        } else if (info.isKeeper && info.subOut === 0) {
+          badge.textContent = "🧤 Keeper · " + fmtMin(info.mins) + "m";
+          badge.style.background = "#e0f2fe";
+          badge.style.color = "#0369a1";
+        } else if (info.startsOnField) {
+          badge.textContent = "🔄 " + info.subOut + "× uit · " + fmtMin(info.mins) + "m";
+          badge.style.background = info.subOut === 0 ? "#dbeafe" : "#fef3c7";
+          badge.style.color = info.subOut === 0 ? "#1e40af" : "#92400e";
+        } else {
+          badge.textContent = "🪑 " + info.subIn + "× in · " + fmtMin(info.mins) + "m";
+          badge.style.background = "#f3e8ff";
+          badge.style.color = "#6b21a8";
+        }
+      });
+
+      // B. Dropdowns 'Uit (veld)' en 'In (bank)' vullen (veldspeelers eerst, keeper apart onderaan)
+      var minRaw = (document.getElementById("planSubMinute") || {}).value || "1";
+      var minVal = parseFloat(String(minRaw).replace(",", ".")) || 1;
+      var simOpMinuut = berekenExacteSpeeltijden(minVal - 0.01);
+
+      var outSel = document.getElementById("planSubOut");
+      var inSel = document.getElementById("planSubIn");
+
+      if (outSel && inSel) {
+        var prevOut = outSel.value;
+        var prevIn = inSel.value;
+        var outVeldHtml = "";
+        var outKeeperHtml = "";
+        var inHtml = '<option value="">-- Kies invaller --</option>';
+
+        (state.matchPlayers || []).forEach(function(p) {
+          var stNu = simOpMinuut[p.name];
+          var stTot = simEinde[p.name] || { mins: 0, subOut: 0, subIn: 0, isKeeper: false };
+          var lbl = (p.num ? "#" + p.num + " " : "") + p.name + " (" + fmtMin(stTot.mins) + "m)";
+
+          if (stNu && stNu.onField) {
+            if (stTot.isKeeper) {
+              outKeeperHtml += '<option value="' + p.name + '">🧤 ' + lbl + ' [Keeper]</option>';
+            } else {
+              outVeldHtml += '<option value="' + p.name + '">' + lbl + '</option>';
+            }
+          } else {
+            inHtml += '<option value="' + p.name + '">' + lbl + '</option>';
+          }
+        });
+
+        outSel.innerHTML = '<option value="">-- Kies veldspeler --</option>' + outVeldHtml + outKeeperHtml;
+        inSel.innerHTML = inHtml;
+        if (prevOut) outSel.value = prevOut;
+        if (prevIn) inSel.value = prevIn;
+      }
+
+      // C. Lijst met geplande wissels onderaan tekenen
+      var listEl = document.getElementById("plannedSubsList");
+      if (listEl) {
+        if (plan.length === 0) {
+          listEl.innerHTML = '<div style="font-size:0.8rem; color:var(--muted);">Nog geen wissels op voorhand ingepland.</div>';
+        } else {
+          listEl.innerHTML = plan.map(function(s, idx) {
+            var doneStyle = s.done ? "opacity:0.55; text-decoration:line-through;" : "";
+            return '<div class="player-row" style="' + doneStyle + '">' +
+              '<span><b>Minuut ' + fmtMin(s.minute) + '\'</b> · <span style="color:#dc2626">' + s.out + '</span> ➔ <span style="color:#16a34a">' + s.in + '</span></span>' +
+              '<div class="flex-row" style="gap:4px;">' +
+                (!s.done ? '<button type="button" class="btn-outline btn-sm" onclick="loadPlannedSubIntoLive(' + idx + ')" title="Nu klaarzetten">▶ Wissel</button>' : '') +
+                '<button type="button" class="btn-outline btn-sm" style="color:var(--danger)" onclick="removePlannedSub(' + idx + ')">✕</button>' +
+              '</div>' +
+            '</div>';
+          }).join("");
+        }
+      }
+    };
+
+    // 3. Koppel aan render zodat deze exacte berekening altijd wint
+    if (typeof render === "function") {
+      var origRenderExactPlan = render;
+      render = function() {
+        origRenderExactPlan();
+        window.renderPlannedSubsUI();
+      };
+    }
+
+    window.renderPlannedSubsUI();
+  })();
+</script>
+<script>
+  // === OVERZICHTELIJKE LIVE WISSEL-WEERGAVE TIJDENS DE WEDSTRIJD ===
+  (function() {
+    function fmtMin(num) {
+      var val = Math.round(Number(num) * 100) / 100;
+      return String(val).replace(".", ",");
+    }
+
+    // Voer in één tik alle geplande wissels van een specifieke minuut uit
+    window.voerGeplandeWisselRondeUit = function(targetMinute) {
+      var plan = (state.plannedSubs || []).filter(function(s) {
+        return !s.done && Number(s.minute) === Number(targetMinute);
+      });
+      if (plan.length === 0) return;
+
+      var maxOrder = Date.now();
+      plan.forEach(function(sub) {
+        var pOut = (state.matchPlayers || []).find(function(p) { return p.name === sub.out; });
+        var pIn = (state.matchPlayers || []).find(function(p) { return p.name === sub.in; });
+        if (pOut && pIn && pOut.onField && !pIn.onField) {
+          pIn.onField = true;
+          pIn.slotIdx = pOut.slotIdx; // Invaller neemt vaste veldpositie over
+          pOut.onField = false;
+          pOut.slotIdx = -1;
+          pOut.benchCount++;
+          pOut.benchOrder = ++maxOrder;
+        }
+        sub.done = true;
+      });
+
+      // Haal eventuele dubbele regels uit de oude queuedSubs wachtrij weg
+      state.queuedSubs = (state.queuedSubs || []).filter(function(q) {
+        return !plan.some(function(p) { return p.out === q.out && p.in === q.in; });
+      });
+
+      save();
+      render();
+    };
+
+    function bouwLiveWisselOverzicht() {
+      var subCard = document.getElementById("subCard");
+      if (!subCard || typeof state === "undefined") return;
+
+      var box = document.getElementById("livePlannedSubsOverview");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "livePlannedSubsOverview";
+        box.style.marginBottom = "12px";
+        var h2 = subCard.querySelector("h2");
+        if (h2 && h2.nextSibling) {
+          subCard.insertBefore(box, h2.nextSibling);
+        } else {
+          subCard.insertBefore(box, subCard.firstChild);
+        }
+      }
+
+      var plan = (state.plannedSubs || []).slice().sort(function(a, b) {
+        return Number(a.minute) - Number(b.minute);
+      });
+
+      if (plan.length === 0) {
+        box.innerHTML = "";
+        return;
+      }
+
+      // Zoek de eerstvolgende wisselminuut die nog niet uitgevoerd is
+      var openWissels = plan.filter(function(s) { return !s.done; });
+      var volgendeMin = openWissels.length > 0 ? Number(openWissels[0].minute) : null;
+
+      var html = "";
+
+      // 1. Groot, duidelijk actieblok voor de EERSTVOLGENDE wisselronde
+      if (volgendeMin !== null) {
+        var rondeItems = openWissels.filter(function(s) { return Number(s.minute) === volgendeMin; });
+        var wisselRegels = rondeItems.map(function(s) {
+          return '<div style="display:flex; align-items:center; justify-content:space-between; padding:6px 10px; background:#ffffff; color:#111827; border-radius:8px; margin-top:6px; font-weight:800; border:1px solid #bbf7d0;">' +
+            '<span><span style="color:#dc2626;">⬇️ ' + s.out + '</span> &nbsp;➔&nbsp; <span style="color:#16a34a;">⬆️ ' + s.in + '</span></span>' +
+          '</div>';
+        }).join("");
+
+        html +=
+          '<div style="background:#f0fdf4; border:2px solid #16a34a; border-radius:12px; padding:12px; margin-bottom:10px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.88rem; font-weight:900; color:#166534;">' +
+              '<span>⏱️ Volgende wisselronde</span>' +
+              '<span style="background:#16a34a; color:#ffffff; padding:2px 10px; border-radius:20px;">Minuut ' + fmtMin(volgendeMin) + '\'</span>' +
+            '</div>' +
+            wisselRegels +
+            '<button type="button" class="btn-primary" style="width:100%; margin-top:10px; background:#16a34a !important; color:#ffffff !important; font-size:1rem; min-height:48px;" onclick="voerGeplandeWisselRondeUit(' + volgendeMin + ')">' +
+              '✓ Wissel(s) van minuut ' + fmtMin(volgendeMin) + '\' nu uitvoeren' +
+            '</button>' +
+          '</div>';
+      } else {
+        html +=
+          '<div style="background:#f3f4f6; color:#374151; padding:8px 12px; border-radius:8px; font-size:0.85rem; font-weight:700; margin-bottom:10px;">' +
+            '✅ Alle geplande wissels zijn uitgevoerd!' +
+          '</div>';
+      }
+
+      // 2. Volledig overzicht van alle geplande wissels op volgorde van minuut
+      var overzichtRijen = plan.map(function(s) {
+        var isVolgende = (!s.done && Number(s.minute) === volgendeMin);
+        var statusBadge = s.done
+          ? '<span style="color:#16a34a; font-weight:800;">✅ Gedaan</span>'
+          : (isVolgende
+              ? '<span style="color:#d97706; font-weight:800;">👉 Nu aan de beurt</span>'
+              : '<span style="color:#6b7280;">⏳ Gepland</span>');
+
+        return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); font-size:0.83rem;' + (s.done ? 'opacity:0.55;' : '') + '">' +
+          '<span><b>' + fmtMin(s.minute) + '\'</b> · ' + s.out + ' ➔ ' + s.in + '</span>' +
+          statusBadge +
+        '</div>';
+      }).join("");
+
+      html +=
+        '<details style="margin:0 0 10px 0; padding:8px 10px; border-top:2px solid #9ca3af;">' +
+          '<summary style="font-size:0.88rem; min-height:24px;">📋 Volledig wisselschema (' + plan.length + ' wissels)</summary>' +
+          '<div style="margin-top:8px;">' + overzichtRijen + '</div>' +
+        '</details>' +
+        '<div style="font-size:0.8rem; font-weight:800; color:var(--muted); margin-top:6px;">➕ Extra / vrije wissel tussendoor:</div>';
+
+      box.innerHTML = html;
+    }
+
+    // Voorkom dat het 30-sec alarm nog 5 losse regels in queuedSubs dumpt (het nieuwe groene blok toont ze nu veel duidelijker!)
+    var origAlarm = window.checkPlannedSubsAlarm;
+    if (typeof origAlarm === "function") {
+      window.checkPlannedSubsAlarm = function() {
+        var voorAlarm = (state.queuedSubs || []).slice();
+        origAlarm();
+        // Houd queuedSubs schoon zodat alleen extra handmatige wissels daarin verschijnen
+        state.queuedSubs = voorAlarm;
+        bouwLiveWisselOverzicht();
+      };
+    }
+
+    if (typeof render === "function") {
+      var origRenderLiveSubs = render;
+      render = function() {
+        origRenderLiveSubs();
+        bouwLiveWisselOverzicht();
+      };
+    }
+
+    bouwLiveWisselOverzicht();
+  })();
+</script>
+<script>
+  // === STABIEL WISSELSCHEMA & NETTE INKLAPBARE VRIJE WISSEL ===
+  (function() {
+    var schemaOpen = false;
+    var vrijeWisselOpen = false;
+
+    function fmtMin(n) {
+      return String(Math.round(Number(n) * 100) / 100).replace(".", ",");
+    }
+
+    function zetVrijeWisselZichtbaar(toon) {
+      var card = document.getElementById("subCard");
+      if (!card) return;
+      Array.from(card.children).forEach(function(el) {
+        if (el.tagName === "H2" || el.id === "livePlannedSubsOverview" || el.classList.contains("drag-corner-handle")) return;
+        if (el.id === "confirmSubsBtn" || el.id === "queuedSubsList") {
+          el.style.display = (state.queuedSubs && state.queuedSubs.length > 0) ? "block" : "none";
+          return;
+        }
+        el.style.display = toon ? "" : "none";
+      });
+    }
+
+    function tekenLiveWisselBlok() {
+      var card = document.getElementById("subCard");
+      if (!card || typeof state === "undefined") return;
+
+      var box = document.getElementById("livePlannedSubsOverview");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "livePlannedSubsOverview";
+        box.style.marginBottom = "8px";
+        var h2 = card.querySelector("h2");
+        card.insertBefore(box, h2 ? h2.nextSibling : card.firstChild);
+      }
+
+      var plan = (state.plannedSubs || []).slice().sort(function(a, b) {
+        return Number(a.minute) - Number(b.minute);
+      });
+
+      var openWissels = plan.filter(function(s) { return !s.done; });
+      var volgendeMin = openWissels.length > 0 ? Number(openWissels[0].minute) : null;
+      var html = "";
+
+      if (plan.length > 0) {
+        if (volgendeMin !== null) {
+          var items = openWissels.filter(function(s) { return Number(s.minute) === volgendeMin; });
+          var regels = items.map(function(s) {
+            return '<div style="padding:6px 10px;background:#fff;color:#111827;border-radius:8px;margin-top:6px;font-weight:800;border:1px solid #bbf7d0;">' +
+              '<span style="color:#dc2626;">⬇️ ' + s.out + '</span> &nbsp;➔&nbsp; <span style="color:#16a34a;">⬆️ ' + s.in + '</span></div>';
+          }).join("");
+
+          html += '<div style="background:#f0fdf4;border:2px solid #16a34a;border-radius:12px;padding:12px;margin-bottom:10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;font-weight:900;color:#166534;">' +
+              '<span>⏱️ Volgende wisselronde</span>' +
+              '<span style="background:#16a34a;color:#fff;padding:2px 10px;border-radius:20px;">Minuut ' + fmtMin(volgendeMin) + '\'</span>' +
+            '</div>' + regels +
+            '<button type="button" class="btn-primary" style="width:100%;margin-top:10px;background:#16a34a !important;color:#fff !important;font-size:1rem;min-height:48px;" onclick="voerGeplandeWisselRondeUit(' + volgendeMin + ')">' +
+              '✓ Wissel(s) van minuut ' + fmtMin(volgendeMin) + '\' nu uitvoeren</button></div>';
+        } else {
+          html += '<div style="background:#f3f4f6;color:#374151;padding:8px 12px;border-radius:8px;font-size:0.85rem;font-weight:700;margin-bottom:10px;">✅ Alle geplande wissels zijn uitgevoerd!</div>';
+        }
+
+        var rijen = plan.map(function(s) {
+          var badge = s.done ? '<span style="color:#16a34a;font-weight:800;">✅ Gedaan</span>'
+            : (Number(s.minute) === volgendeMin ? '<span style="color:#d97706;font-weight:800;">👉 Nu</span>' : '<span style="color:#6b7280;">⏳ Gepland</span>');
+          return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.83rem;' + (s.done ? 'opacity:0.55;' : '') + '">' +
+            '<span><b>' + fmtMin(s.minute) + '\'</b> · ' + s.out + ' ➔ ' + s.in + '</span>' + badge + '</div>';
+        }).join("");
+
+        html += '<div style="margin:0 0 10px 0;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);">' +
+          '<button type="button" id="btnToggleSchema" style="width:100%;display:flex;justify-content:space-between;align-items:center;background:none;padding:0;min-height:28px;font-size:0.88rem;font-weight:800;color:var(--ink);">' +
+            '<span>📋 Volledig wisselschema (' + plan.length + ' wissels)</span><span>' + (schemaOpen ? '▲' : '▼') + '</span>' +
+          '</button>' +
+          '<div style="display:' + (schemaOpen ? 'block' : 'none') + ';margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">' + rijen + '</div>' +
+        '</div>';
+      }
+
+      var toonVrij = (plan.length === 0) || vrijeWisselOpen || (state.queuedSubs && state.queuedSubs.length > 0);
+      if (plan.length > 0) {
+        html += '<button type="button" id="btnToggleVrij" class="btn-outline btn-sm" style="width:100%;font-weight:700;margin-bottom:' + (toonVrij ? '8px' : '0') + ';">' +
+          (toonVrij ? '🔼 Extra / vrije wissel verbergen' : '➕ Extra / vrije wissel tussendoor (blessure)') + '</button>';
+      }
+
+      box.innerHTML = html;
+
+      var bSchema = document.getElementById("btnToggleSchema");
+      if (bSchema) bSchema.onclick = function() { schemaOpen = !schemaOpen; tekenLiveWisselBlok(); };
+
+      var bVrij = document.getElementById("btnToggleVrij");
+      if (bVrij) bVrij.onclick = function() { vrijeWisselOpen = !vrijeWisselOpen; tekenLiveWisselBlok(); };
+
+      zetVrijeWisselZichtbaar(toonVrij);
+    }
+
+    if (typeof render === "function") {
+      var origRender = render;
+      render = function() { origRender(); tekenLiveWisselBlok(); };
+    }
+    tekenLiveWisselBlok();
+  })();
+</script>
+<script>
+  // === DEFINITIEVE FIX: WISSELSCHEMA BLIJFT OPEN & OUDE WACHTRIJ OPGESCHOOND ===
+  (function() {
+    window._subSchemaOpen = !!window._subSchemaOpen;
+    window._freeSubOpen = !!window._freeSubOpen;
+
+    function fmtMin(n) {
+      return String(Math.round(Number(n) * 100) / 100).replace(".", ",");
+    }
+
+    // 1. Ruim geplande wissels op uit de oude handmatige wachtrij (queuedSubs)
+    function schoonOudeWachtrijOp() {
+      if (!state || !Array.isArray(state.queuedSubs) || !Array.isArray(state.plannedSubs)) return;
+      var voorLengte = state.queuedSubs.length;
+      state.queuedSubs = state.queuedSubs.filter(function(q) {
+        return !state.plannedSubs.some(function(p) { return p.out === q.out && p.in === q.in; });
+      });
+      if (state.queuedSubs.length !== voorLengte && typeof save === "function") {
+        save();
+      }
+    }
+
+    function zetVrijeWisselZichtbaar(toon) {
+      var card = document.getElementById("subCard");
+      if (!card) return;
+      Array.from(card.children).forEach(function(el) {
+        if (el.tagName === "H2" || el.id === "livePlannedSubsOverview" || el.classList.contains("drag-corner-handle")) return;
+        if (el.id === "confirmSubsBtn" || el.id === "queuedSubsList") {
+          el.style.display = (toon && state.queuedSubs && state.queuedSubs.length > 0) ? "block" : "none";
+          return;
+        }
+        el.style.display = toon ? "" : "none";
+      });
+    }
+
+    window.tekenLiveWisselBlokDefinitief = function() {
+      var card = document.getElementById("subCard");
+      if (!card || typeof state === "undefined") return;
+
+      schoonOudeWachtrijOp();
+
+      var box = document.getElementById("livePlannedSubsOverview");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "livePlannedSubsOverview";
+        box.style.marginBottom = "8px";
+        var h2 = card.querySelector("h2");
+        card.insertBefore(box, h2 ? h2.nextSibling : card.firstChild);
+      }
+
+      var plan = (state.plannedSubs || []).slice().sort(function(a, b) {
+        return Number(a.minute) - Number(b.minute);
+      });
+
+      var openWissels = plan.filter(function(s) { return !s.done; });
+      var volgendeMin = openWissels.length > 0 ? Number(openWissels[0].minute) : null;
+      var html = "";
+
+      if (plan.length > 0) {
+        if (volgendeMin !== null) {
+          var items = openWissels.filter(function(s) { return Number(s.minute) === volgendeMin; });
+          var regels = items.map(function(s) {
+            return '<div style="padding:6px 10px;background:#fff;color:#111827;border-radius:8px;margin-top:6px;font-weight:800;border:1px solid #bbf7d0;">' +
+              '<span style="color:#dc2626;">⬇️ ' + s.out + '</span> &nbsp;➔&nbsp; <span style="color:#16a34a;">⬆️ ' + s.in + '</span></div>';
+          }).join("");
+
+          html += '<div style="background:#f0fdf4;border:2px solid #16a34a;border-radius:12px;padding:12px;margin-bottom:10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;font-weight:900;color:#166534;">' +
+              '<span>⏱️ Volgende wisselronde</span>' +
+              '<span style="background:#16a34a;color:#fff;padding:2px 10px;border-radius:20px;">Minuut ' + fmtMin(volgendeMin) + '\'</span>' +
+            '</div>' + regels +
+            '<button type="button" class="btn-primary" style="width:100%;margin-top:10px;background:#16a34a !important;color:#fff !important;font-size:1rem;min-height:48px;" onclick="voerGeplandeWisselRondeUit(' + volgendeMin + ')">' +
+              '✓ Wissel(s) van minuut ' + fmtMin(volgendeMin) + '\' nu uitvoeren</button></div>';
+        } else {
+          html += '<div style="background:#f3f4f6;color:#374151;padding:8px 12px;border-radius:8px;font-size:0.85rem;font-weight:700;margin-bottom:10px;">✅ Alle geplande wissels zijn uitgevoerd!</div>';
+        }
+
+        var rijen = plan.map(function(s) {
+          var badge = s.done ? '<span style="color:#16a34a;font-weight:800;">✅ Gedaan</span>'
+            : (Number(s.minute) === volgendeMin ? '<span style="color:#d97706;font-weight:800;">👉 Nu</span>' : '<span style="color:#6b7280;">⏳ Gepland</span>');
+          return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.83rem;' + (s.done ? 'opacity:0.55;' : '') + '">' +
+            '<span><b>' + fmtMin(s.minute) + '\'</b> · ' + s.out + ' ➔ ' + s.in + '</span>' + badge + '</div>';
+        }).join("");
+
+        html += '<div style="margin:0 0 10px 0;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);">' +
+          '<button type="button" id="btnToggleSchemaDef" style="width:100%;display:flex;justify-content:space-between;align-items:center;background:none;padding:0;min-height:28px;font-size:0.88rem;font-weight:800;color:var(--ink);">' +
+            '<span>📋 Volledig wisselschema (' + plan.length + ' wissels)</span><span>' + (window._subSchemaOpen ? '▲' : '▼') + '</span>' +
+          '</button>' +
+          '<div style="display:' + (window._subSchemaOpen ? 'block' : 'none') + ';margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">' + rijen + '</div>' +
+        '</div>';
+      }
+
+      var toonVrij = (plan.length === 0) || window._freeSubOpen;
+      if (plan.length > 0) {
+        html += '<button type="button" id="btnToggleVrijDef" class="btn-outline btn-sm" style="width:100%;font-weight:700;margin-bottom:' + (toonVrij ? '8px' : '0') + ';">' +
+          (toonVrij ? '🔼 Extra / vrije wissel verbergen' : '➕ Extra / vrije wissel tussendoor (blessure)') + '</button>';
+      }
+
+      box.innerHTML = html;
+
+      var bSchema = document.getElementById("btnToggleSchemaDef");
+      if (bSchema) bSchema.onclick = function() {
+        window._subSchemaOpen = !window._subSchemaOpen;
+        window.tekenLiveWisselBlokDefinitief();
+      };
+
+      var bVrij = document.getElementById("btnToggleVrijDef");
+      if (bVrij) bVrij.onclick = function() {
+        window._freeSubOpen = !window._freeSubOpen;
+        window.tekenLiveWisselBlokDefinitief();
+      };
+
+      zetVrijeWisselZichtbaar(toonVrij);
+    };
+
+    // Zorg dat het 30-sec wisselalarm nooit meer de oude queuedSubs-lijst vult
+    var prevAlarm = window.checkPlannedSubsAlarm;
+    if (typeof prevAlarm === "function") {
+      window.checkPlannedSubsAlarm = function() {
+        prevAlarm();
+        schoonOudeWachtrijOp();
+        window.tekenLiveWisselBlokDefinitief();
+      };
+    }
+
+    if (typeof render === "function") {
+      var origRenderDef = render;
+      render = function() {
+        origRenderDef();
+        window.tekenLiveWisselBlokDefinitief();
+      };
+    }
+
+    window.tekenLiveWisselBlokDefinitief();
+  })();
+</script>
+<style>
+  #splashScreen {
+    background-color: #142613 !important;
+    background-image: url('startscherm.jpg') !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+    background-size: contain !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+  }
+</style>
+<script>
+  // === STARTSCHERM SNELLER LATEN VERDWIJNEN (1,2 SEC) ===
+  setTimeout(function() {
+    var splash = document.getElementById("splashScreen");
+    if (splash) splash.classList.add("hidden");
+  }, 1200);
 </script>
 
 </body>
