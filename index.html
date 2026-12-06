@@ -7718,40 +7718,47 @@ function changeCustomPin() {
         '</div>';
 
       // 2. Actuele stappenplan-onderdelen (makkelijk uit te breiden bij nieuwe updates)
-      var handleidingOnderdelen = [
+           var handleidingOnderdelen = [
         {
           kleur: "#0284c7",
           titel: "📱 1. App installeren & inloggen",
           tekst:
             "• <b>Installeren op startscherm:</b> Tik in Chrome op <b>⋮ ➔ App installeren</b> of in Safari (iPhone) op <b>Deel ➔ Zet op beginscherm</b>.<br>" +
-            "• <b>Slim inlogscherm:</b> Typ je eigen code bij het openen. De app herkent zelf of je <b>Afgevaardigde</b> (<code>AF-...</code>), <b>Mede-trainer</b> (<code>TR-...</code>) of <b>Admin</b> bent."
+            "• <b>Slim inlogscherm:</b> Voer je eigen code in. De app herkent zelf of je <b>Afgevaardigde</b> (<code>AF-...</code>), <b>Mede-trainer</b> (<code>TR-...</code>) of <b>Admin</b> bent."
         },
         {
           kleur: "#16a34a",
-          titel: "📋 2. Voor Trainers (Ploeg, RBFA-scan & Opstelling)",
+          titel: "📋 2. Voor Trainers (Ploegen, Scanner & Agenda)",
           tekst:
-            "• <b>1. Ploeg & Wedstrijd:</b> Maak je ploeg aan (bijv. U11A of B-ploeg 11v11), stel spelvorm, formatie en T1/T2/afgevaardigde in. Wissel snel tussen ploegen via de dropdown in de rode balk bovenaan.<br>" +
-            "• <b>2. Spelers & RBFA-foto's:</b> Voeg spelers/staf toe of scan meerdere screenshots uit de <b>RBFA-app</b> tegelijk in.<br>" +
-            "• <b>3. Opstelling & Wisselplan:</b> Zet je basisspelers, bankzitters en wisselminuten klaar (of scan het RBFA-wedstrijdblad). Alles wordt automatisch gesynchroniseerd met je mede-trainers en afgevaardigde."
+            "• <b>1. Ploeg & Spelerspool delen:</b> Maak je ploegen aan en vink aan met welke andere ploegen (bijv. <i>U11A</i> & <i>U11B</i>) de spelerslijst en staf gedeeld mogen worden. Wissel snel van ploeg via de dropdown in de rode bovenbalk.<br>" +
+            "• <b>2. Spelers & Staf inlezen:</b> Voeg spelers/foto's (📷) toe of lees ze direct in vanuit <b>foto's, screenshots, PDF-bestanden of CSV</b> met <b>📸📄 Spelers & Staf inlezen</b>.<br>" +
+            "• <b>2b. Wedstrijdkalender / Agenda:</b> Importeer je kalender uit <b>ProSoccerData / Google Agenda (.ics)</b> of tik op de <b>Eerstvolgende wedstrijd</b> om direct de opstelling klaar te zetten."
+        },
+        {
+          kleur: "#9333ea",
+          titel: "🔄 3. Opstelling, Eigen Formaties & Wisselplan",
+          tekst:
+            "• <b>Opstelling & Eigen formatie:</b> Kies een vaste formatie of kies <b>➕ Eigen formatie maken...</b> (typ bijv. <code>1-2-4-1</code> om automatisch posities te plaatsen). Met <b>✏️ Posities zelf verslepen</b> schuif je spelers vrij over het veld en met <b>🗑️</b> wis je een eigen formatie.<br>" +
+            "• <b>Wisselplan met halve minuten:</b> Vul rechts bij <i>Elke ... min</i> je wisselstap in (bijv. <b>7,5</b>) — de startminuut links springt direct mee en <b>+Stap</b> telt steeds 7,5 min bij.<br>" +
+            "• <b>Speeltijdcontrole:</b> Achter elke speler zie je meteen de totale geplande speeltijd (bijv. <code>🧤 Keeper · 60m</code> of <code>🔄 1× uit · 52,5m</code>)."
         },
         {
           kleur: "#dc2626",
-          titel: "⏱️ 3. Voor de Afgevaardigde (Langs de lijn)",
+          titel: "⏱️ 4. Voor de Afgevaardigde (Langs de lijn)",
           tekst:
-            "• <b>Klaar voor de aftrap:</b> De opstelling en het wisselplan van de trainer staan al klaar onder <b>4. Live Wedstrijd starten</b>.<br>" +
-            "• <b>Klok & Wissels:</b> Tik op <b>▶ Start</b>. Bij een geplande wisselminuut trilt je telefoon en staat de wissel al klaar. Druk op <b>✓ Wissels uitgevoerd</b> (de invaller neemt de positie over).<br>" +
-            "• <b>Na afloop:</b> De eindstand en speeltijden worden automatisch teruggesynct. Onder <b>5. Speeltijd & Verslag</b> kun je een <b>PDF</b> of <b>CSV</b> bewaren."
+            "• <b>Wisselalarm (30 sec vooraf):</b> Bij een wissel op <b>7,5 min</b> krijg je al om <b>07:00</b> een trilsignaal en melding zodat de invaller klaarstaat.<br>" +
+            "• <b>Wisselronde uitvoeren:</b> Tik in het groene vak op <b>✓ Wissel(s) van minuut ... nu uitvoeren</b> — de invaller neemt direct de veldpositie over. Via <b>📋 Volledig wisselschema</b> bekijk je alle geplande rondes en bij een blessure open je <b>➕ Extra / vrije wissel tussendoor</b>.<br>" +
+            "• <b>Na afloop:</b> Alles wordt automatisch gesynchroniseerd. Onder <b>5. Speeltijd & Verslag</b> bewaar je het rapport als <b>PDF</b> of <b>CSV</b>."
         },
         {
           kleur: "#eab308",
-          titel: "💡 4. Sneltoetsen & Noodoplossingen",
+          titel: "💡 5. Scherm indelen & Admin-beheer",
           tekst:
-            "• <b>Inval-afgevaardigde / ouder:</b> Gebruik clubcode <code>" + clubCode + "</code> + de 24-uurs <b>WhatsApp-link</b>.<br>" +
-            "• <b>Scherm aanpassen:</b> Klik vakken weg met de groene <b>Toon-balk</b> bovenaan het livescherm, of versleep vakken met het <b>⇅-icoontje</b>.<br>" +
-            "• <b>Beveiliging (Admin):</b> Via <b>☰ ➔ ⚙️ Instellingen</b> kun je de clubcode wijzigen of met <b>🚨 Alle toestellen nu uitloggen</b> iedereen direct vergrendelen."
+            "• <b>Inval-afgevaardigde:</b> Gebruik clubcode <code>" + clubCode + "</code> + de 24-uurs <b>WhatsApp-link</b>.<br>" +
+            "• <b>Live-scherm aanpassen:</b> Klik vakken aan/uit via de groene <b>Toon-balk</b> bovenaan of sleep vakken met het <b>⇅-icoontje</b>.<br>" +
+            "• <b>Admin-beheer:</b> Via <b>☰ ➔ ⚙️ Instellingen</b> bekijk je <b>📊 Actieve toestellen</b>, wijzig je de clubcode of log je met <b>🚨 Alle toestellen nu uitloggen</b> iedereen direct uit."
         }
       ];
-
       var kaartenHtml = handleidingOnderdelen.map(function(item) {
         return '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid ' + item.kleur + ';">' +
           '<b>' + item.titel + '</b><br>' + item.tekst +
