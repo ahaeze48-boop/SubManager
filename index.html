@@ -9596,6 +9596,132 @@ function changeCustomPin() {
     };
   })();
 </script>
+<script>
+  // === ANONIEME TOESTEL-TELLER & ADMIN-OVERZICHT IN FIREBASE ===
+  (function() {
+    var p = "https:" + "//";
+    var DB_URL = p + "submanager-d7fd0-default-rtdb" + ".europe-west1.firebasedatabase.app";
+
+    function getOfMaakToestelId() {
+      var id = localStorage.getItem("submanager_device_uuid");
+      if (!id) {
+        id = "dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7);
+        localStorage.setItem("submanager_device_uuid", id);
+      }
+      return id;
+    }
+
+    function detecteerToestelInfo() {
+      var ua = navigator.userAgent || "";
+      var os = /Android/i.test(ua) ? "Android"
+        : (/iPhone|iPad|iPod/i.test(ua) ? "iPhone/iPad"
+        : (/CrOS/i.test(ua) ? "Chromebook" : "PC/Laptop"));
+
+      var isGeinstalleerd =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      return { os: os, installed: isGeinstalleerd };
+    }
+
+    async function registreerToestelActiviteit() {
+      if (localStorage.getItem("ksvo_submanager_unlocked") !== "true") return;
+
+      var devId = getOfMaakToestelId();
+      var info = detecteerToestelInfo();
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var ploeg = (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId && state.teamProfiles[state.activeTeamId])
+        ? state.teamProfiles[state.activeTeamId].name
+        : ((typeof state !== "undefined" && state.settings && state.settings.ourTeam) || "Onbekend");
+
+      var rol = isTrainer ? "Trainer/Admin" : "Afgevaardigde";
+
+      var payload = {
+        os: info.os,
+        installed: info.installed,
+        team: ploeg,
+        role: rol,
+        lastSeen: Date.now()
+      };
+
+      try {
+        await fetch(DB_URL + "/activeDevices/" + devId + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    // Admin-pop-up om alle actieve toestellen & installaties te bekijken
+    window.bekijkActieveToestellenAdmin = async function() {
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      if (!isTrainer) {
+        alert("⛔ Alleen zichtbaar in Trainers- / Admin-modus.");
+        return;
+      }
+
+      try {
+        var resp = await fetch(DB_URL + "/activeDevices.json?t=" + Date.now());
+        if (!resp.ok) throw new Error("Kon gegevens niet ophalen (controleer Firebase Rules)");
+        var data = (await resp.json()) || {};
+        var lijst = Object.keys(data).map(function(k) { return data[k]; });
+
+        lijst.sort(function(a, b) { return (b.lastSeen || 0) - (a.lastSeen || 0); });
+
+        var totaal = lijst.length;
+        var geinstalleerd = lijst.filter(function(d) { return d.installed; }).length;
+
+        var regels = lijst.map(function(d, idx) {
+          var tijd = d.lastSeen
+            ? new Date(d.lastSeen).toLocaleString("nl-BE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+            : "?";
+          var appIcon = d.installed ? "📲 App op startscherm" : "🌐 Via browser";
+          return (idx + 1) + ". " + d.os + " (" + appIcon + ")\n" +
+            "    Ploeg: " + (d.team || "-") + " · " + (d.role || "-") + "\n" +
+            "    Laatst actief: " + tijd;
+        }).join("\n\n");
+
+        alert(
+          "📊 GEBRUIKERSOVERZICHT SUBMANAGER\n\n" +
+          "👥 Totaal unieke toestellen: " + totaal + "\n" +
+          "📲 Geïnstalleerd op startscherm: " + geinstalleerd + " van de " + totaal + "\n" +
+          "----------------------------------------\n" +
+          (regels || "Nog geen geregistreerde toestellen.")
+        );
+      } catch (e) {
+        alert("⚠️ Fout: " + e.message);
+      }
+    };
+
+    // Voeg knop toe in Instellingen-menu
+    function voegStatistiekKnopToe() {
+      var settingsView = document.getElementById("menuSettingsView");
+      if (!settingsView || document.getElementById("adminDeviceStatsBtn")) return;
+      var lijst = settingsView.querySelector("div:last-child");
+      if (!lijst) return;
+
+      var btn = document.createElement("button");
+      btn.id = "adminDeviceStatsBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm";
+      btn.style.cssText = "width:100%; text-align:left; font-weight:700;";
+      btn.innerHTML = "📊 Actieve toestellen bekijken";
+      btn.onclick = function() {
+        if (typeof toggleHamburgerMenu === "function") toggleHamburgerMenu();
+        window.bekijkActieveToestellenAdmin();
+      };
+      lijst.insertBefore(btn, lijst.firstChild);
+    }
+
+    voegStatistiekKnopToe();
+    window.addEventListener("load", function() {
+      voegStatistiekKnopToe();
+      setTimeout(registreerToestelActiviteit, 1500);
+    });
+    window.addEventListener("appinstalled", registreerToestelActiviteit);
+  })();
+</script>
 
 </body>
 </html>
