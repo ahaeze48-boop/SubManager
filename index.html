@@ -3892,8 +3892,7 @@ function changeCustomPin() {
 </script>
 <script>
   // === IMPORTEREN UIT PROSOCCERDATA & GOOGLE AGENDA (.ICS LINK OF BESTAND) ===
-  function parseAndImportICS(icsText) {
-    // Voeg regels die over meerdere regels lopen weer samen (ICS standaard)
+    function parseAndImportICS(icsText) {
     var unfolded = icsText.replace(/\r?\n[ \t]/g, "");
     var lines = unfolded.split(/\r?\n/);
 
@@ -3910,22 +3909,42 @@ function changeCustomPin() {
         var colonIdx = line.indexOf(":");
         if (colonIdx === -1) return;
         var keyPart = line.slice(0, colonIdx).toUpperCase();
-        var valPart = line.slice(colonIdx + 1).trim();
+        var valPart = line.slice(colonIdx + 1).trim()
+          .replace(/\\,/g, ",")
+          .replace(/\\;/g, ";")
+          .replace(/\\n/gi, " ");
 
         if (keyPart.indexOf("DTSTART") === 0) cur.dtstart = valPart;
-        if (keyPart.indexOf("SUMMARY") === 0) cur.summary = valPart.replace(/\\,/g, ",").replace(/\\;/g, ";");
-        if (keyPart.indexOf("LOCATION") === 0) cur.location = valPart.replace(/\\,/g, ",");
+        if (keyPart.indexOf("SUMMARY") === 0) cur.summary = valPart;
+        if (keyPart.indexOf("UID") === 0) cur.uid = valPart;
       }
     });
 
     var ourTeam = (state.settings && state.settings.ourTeam) ? state.settings.ourTeam.trim().toLowerCase() : "";
     var list = getScheduleList();
     var addedCount = 0;
+    var now = new Date();
+    var todayIso = now.getFullYear() + "-" +
+      String(now.getMonth() + 1).padStart(2, "0") + "-" +
+      String(now.getDate()).padStart(2, "0");
+
+
+    // Hulpfunctie: herkent of een teamnaam onze eigen ploeg is (bijv. "U11", "U11 C", "KSVO", of ingevulde ploegnaam)
+    function isOnzePloeg(naam) {
+      var n = (naam || "").trim().toLowerCase();
+      if (!n) return false;
+      if (ourTeam && ourTeam !== "wij" && (n.indexOf(ourTeam) > -1 || ourTeam.indexOf(n) > -1)) return true;
+      // ProSoccerData kort eigen jeugdploegen vaak af als enkel "U11", "U11 A", "U11 B", "U11C", etc.
+      if (/^u\d{1,2}\s*[a-z0-9]?$/i.test(n)) return true;
+      return false;
+    }
 
     events.forEach(function (ev) {
       if (!ev.dtstart || !ev.summary) return;
 
-      // Datum & uur uitlezen (bijv. 20261205T100000 of 20261205T090000Z)
+      // Als ProSoccerData aangeeft dat het een training is (UID:training|...), sla direct over
+      if (ev.uid && ev.uid.toLowerCase().indexOf("training|") === 0) return;
+
       var mDate = ev.dtstart.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
       if (!mDate) return;
 
@@ -3935,32 +3954,30 @@ function changeCustomPin() {
       var hour = mDate[4] ? parseInt(mDate[4], 10) : 10;
       var min = mDate[5] ? parseInt(mDate[5], 10) : 0;
 
-      var dtObj;
-      if (ev.dtstart.endsWith("Z")) {
-        // UTC tijd omzetten naar lokale Belgische tijd
-        dtObj = new Date(Date.UTC(year, month, day, hour, min));
-      } else {
-        dtObj = new Date(year, month, day, hour, min);
-      }
+      var dtObj = ev.dtstart.endsWith("Z")
+        ? new Date(Date.UTC(year, month, day, hour, min))
+        : new Date(year, month, day, hour, min);
 
       var isoDate = dtObj.getFullYear() + "-" +
         String(dtObj.getMonth() + 1).padStart(2, "0") + "-" +
         String(dtObj.getDate()).padStart(2, "0");
+      // Sla wedstrijden die al voorbij zijn over (enkel vandaag en toekomst ophalen)
+      if (isoDate < todayIso) return;
+
       var timeStr = String(dtObj.getHours()).padStart(2, "0") + ":" +
         String(dtObj.getMinutes()).padStart(2, "0");
 
-            // Filter alle trainingen, activiteiten en niet-wedstrijden eruit (ook van ProSoccerData)
       var sumClean = ev.summary.replace(/^⚽\s*/, "").trim();
-      if (/\b(training|trainen|oefensessie|keeperstraining|conditie|fysiek|vergadering|ouderavond|afgelast|vrij)\b/i.test(sumClean)) {
+
+      // Extra filter voor trainingen/activiteiten als er geen UID was
+      if (/\b(training|groepstraining|trainen|oefensessie|keeperstraining|conditie|fysiek|vergadering|ouderavond|afgelast|vrij)\b/i.test(sumClean)) {
         return;
       }
-      // In ProSoccerData staat bij een wedstrijd bijna altijd een scheidingsteken tussen twee ploegen (-, vs, tegen)
+
       if (!/\s+(?:-|–|—|vs\.?|tegen)\s+/i.test(sumClean)) {
         return;
       }
 
-
-      // Bepaal Thuis/Uit en Tegenstander (bijv. "KSV Oostkamp U11A - Club Brugge" of "Club Brugge vs KSVO")
       var homeAway = "Thuis";
       var opponent = sumClean;
       var parts = sumClean.split(/\s+(?:-|–|—|vs\.?|tegen)\s+/i);
@@ -3968,15 +3985,14 @@ function changeCustomPin() {
       if (parts.length >= 2) {
         var teamA = parts[0].trim();
         var teamB = parts[1].trim();
-        if (ourTeam && ourTeam !== "wij") {
-          if (teamB.toLowerCase().indexOf(ourTeam) > -1 || ourTeam.indexOf(teamB.toLowerCase()) > -1) {
-            homeAway = "Uit";
-            opponent = teamA;
-          } else {
-            homeAway = "Thuis";
-            opponent = teamB;
-          }
+
+        if (isOnzePloeg(teamB) && !isOnzePloeg(teamA)) {
+          // Rechts staat onze ploeg (bv. "Cercle Brugge KSV U11 - U11") -> Uitwedstrijd!
+          homeAway = "Uit";
+          opponent = teamA;
         } else {
+          // Links staat onze ploeg (bv. "U11 C - Club Brugge") -> Thuiswedstrijd!
+          homeAway = "Thuis";
           opponent = teamB;
         }
       }
@@ -3985,7 +4001,6 @@ function changeCustomPin() {
       if (/\(thuis\)/i.test(sumClean)) homeAway = "Thuis";
       opponent = opponent.replace(/\((thuis|uit)\)/gi, "").trim();
 
-      // Voorkom dubbele wedstrijden op dezelfde datum
       var exists = list.some(function (existing) {
         return existing.date === isoDate && existing.opponent.toLowerCase() === opponent.toLowerCase();
       });
@@ -4015,7 +4030,7 @@ function changeCustomPin() {
     alert("✓ Klaar! " + addedCount + " nieuwe wedstrijd(en) geïmporteerd in de kalender.");
   }
 
-    // 1. Ophalen via ProSoccerData / Google Agenda URL (probeert 3 routes)
+  // 1. Ophalen via ProSoccerData / Google Agenda URL (probeert 3 routes)
   async function importMatchesFromIcalUrl() {
     var urlInput = document.getElementById("icalFeedUrl");
     var url = urlInput ? urlInput.value.trim() : "";
@@ -4024,13 +4039,13 @@ function changeCustomPin() {
       return;
     }
 
-    // Vervang webcal:// automatisch door https://
     url = url.replace(/^webcal:\/\//i, "https://");
     state.settings.icalUrl = url;
     save();
 
-      var p1 = "https://allorigins.win" + encodeURIComponent(url);
-    var p2 = "https://codetabs.com" + encodeURIComponent(url);
+    var pr = window.location.protocol + "//";
+    var p1 = pr + "api.allorigins.win/raw?url=" + encodeURIComponent(url);
+    var p2 = pr + "https://codetabs.com" + encodeURIComponent(url);
     var routes = [url, p1, p2];
 
     var text = "";
@@ -4076,6 +4091,7 @@ function changeCustomPin() {
     }
   };
 </script>
+
 <!-- AUTOMATISCHE UPDATE: VERVERS VANZELF + TOON MELDING -->
 <div id="updateModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9998; align-items:center; justify-content:center; padding:20px;">
   <div style="background:var(--card, #fff); color:var(--text, #111827); max-width:380px; width:100%; border-radius:16px; padding:22px; text-align:center; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 25px rgba(0,0,0,0.3);">
@@ -8278,13 +8294,14 @@ function changeCustomPin() {
    <script>
   // === UNIVERSELE SCANNER VOOR FOTO'S, PDF-DOCUMENTEN & CSV/TEKST ===
   (function() {
-    // 1. Laad PDF.js op de achtergrond zodat PDF-bestanden zonder extra programma gelezen worden
-        var pdfScript = document.createElement("script");
-    pdfScript.src = "https://cloudflare.com";
+       // 1. Laad PDF.js op de achtergrond zodat PDF-bestanden zonder extra programma gelezen worden
+    var pr = window.location.protocol + "//";
+    var cdn = pr + "https://cloudflare.com";
+    var pdfScript = document.createElement("script");
+    pdfScript.src = cdn + "pdf.min.js";
     pdfScript.onload = function() {
       if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          "https://cloudflare.com";
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdn + "pdf.worker.min.js";
       }
     };
 
