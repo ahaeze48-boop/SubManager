@@ -226,7 +226,8 @@
     <div style="font-size:46px;">⚽</div>
     <h1 id="pinTitle" style="margin:10px 0 4px;color:#dc2626;font-size:24px;font-weight:800;">Submanager</h1>
     <p style="color:#4b5563;font-size:14px;margin-bottom:20px;">Voer de teamcode in om door te gaan</p>
-    <input type="password" id="pinField" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••" style="width:100%;font-size:28px;letter-spacing:10px;text-align:center;padding:12px;border:2px solid #d1d5db;border-radius:12px;margin-bottom:12px;font-weight:bold;">
+ <input type="text" id="pinField" maxlength="12" autocapitalize="off"placeholder="Teamcode" style="width:100%;font-size:22px;letter-spacing:4px;text-align:center;padding:12px;border:2px solid #d1d5db;border-radius:12px;margin-bottom:12px;font-weight:bold;">
+
     <div id="pinError" style="color:#dc2626;font-size:13px;font-weight:700;min-height:20px;margin-bottom:10px;"></div>
     <button type="button" onclick="checkKsvoPin()" style="width:100%;background:#dc2626;color:#fff;padding:12px;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;">Ontgrendelen</button>
   </div>
@@ -5460,6 +5461,7 @@
         "🔒 Beveiligde link (24 uur geldig · teamcode vereist):\n" + link;
 
       var waUrl = proto + "https://whatsapp.com" + "/send?text=" + encodeURIComponent(tekst);
+
       if (navigator.share) {
         navigator.share({ text: tekst }).catch(function() {
           window.open(waUrl, "_blank");
@@ -5960,6 +5962,1830 @@
     window.addEventListener("load", verrijkPloeglijstMetFotos);
   })();
 </script>
+<!-- HELP & HANDLEIDING VENSTER -->
+<div id="helpModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:99985; align-items:center; justify-content:center; padding:14px;">
+  <div style="background:var(--card, #ffffff); color:var(--text, #111827); width:100%; max-width:520px; max-height:86vh; overflow-y:auto; border-radius:16px; padding:18px; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 30px rgba(0,0,0,0.35);">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:1.25rem;">❓ Help & Handleiding</h2>
+      <button type="button" class="btn-outline btn-sm" onclick="closeHelpModal()">✕ Sluiten</button>
+    </div>
+
+    <div style="font-size:0.92rem; line-height:1.55; display:flex; flex-direction:column; gap:14px;">
+      <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;">
+        <b>📱 1. App op je startscherm zetten</b><br>
+        • <b>Android (Chrome):</b> Tik rechtsboven op <b>⋮</b> ➔ <i>App installeren</i> of <i>Toevoegen aan startscherm</i>.<br>
+        • <b>iPhone (Safari):</b> Tik onderaan op het <b>Deel-icoon</b> (vierkantje met pijl) ➔ <i>Zet op beginscherm</i>.<br>
+        <small style="color:var(--muted);">Tip: Gebruik de app niet in Incognito/Privémodus, anders worden je gegevens niet bewaard.</small>
+      </div>
+
+      <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #16a34a;">
+        <b>📋 2. Voor de Trainer (Voorbereiding)</b><br>
+        • <b>Ploeglijst & foto's:</b> Voeg bij <i>1. Ploeg & Staf</i> je spelers, rugnummers en foto's (📷) éénmalig toe.<br>
+        • <b>Opstelling maken:</b> Kies bij <i>3. Opstelling</i> je spelers, neem je vorige opstelling over of scan een screenshot uit Voetbal Vlaanderen.<br>
+        • <b>Doorsturen naar afgevaardigde:</b> Tik op <b>📤 Opstelling & wisselplan doorsturen (WhatsApp)</b>. De link is 24 uur geldig en beveiligd met de teamcode.
+      </div>
+
+      <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid var(--primary);">
+        <b>⏱️ 3. Voor de Afgevaardigde (Langs de lijn)</b><br>
+        • <b>Opstelling laden:</b> Tik op de WhatsApp-link van de trainer, voer de teamcode in en bevestig. Alles staat direct klaar.<br>
+        • <b>Wedstrijd leiden:</b> Druk op <b>▶ Start</b> om de klok en speeltijden te starten. Bij een geplande wisselminuut krijg je automatisch een signaal.<br>
+        • <b>Wisselen:</b> Kies speler <i>Uit</i> en <i>In</i>, zet klaar en druk op <b>✓ Wissels uitgevoerd</b> (de invaller neemt automatisch de veldpositie over).<br>
+        • <b>Na de match:</b> Ga naar <i>5. Speeltijd & Verslag</i> om alles als <b>PDF</b> of <b>CSV</b> op te slaan.
+      </div>
+
+      <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #eab308;">
+        <b>💡 4. Handige sneltoetsen & tips</b><br>
+        • <b>Veldposities:</b> Sleep een speler op het veld (of tik op 2 spelers) om van plaats te wisselen.<br>
+        • <b>Scherm indelen:</b> Gebruik de <b>Toon-balk</b> bovenaan het live-scherm om vakken weg te klikken, of sleep vakken met het <b>⇅-icoontje</b> rechtsboven.<br>
+        • <b>Offline werken:</b> Geen internet langs het veld? Geen probleem, de klok en wissels werken gewoon door!
+      </div>
+    </div>
+
+    <button type="button" class="btn-primary mt-2" style="width:100%; margin-top:14px;" onclick="closeHelpModal()">✓ Begrepen</button>
+  </div>
+</div>
+
+<input type="file" id="lineupPhotoScanInput" accept="image/*" style="display:none" onchange="scanOpstellingUitFoto(event)">
+
+<script>
+  setTimeout(function() {
+    var splash = document.getElementById("splashScreen");
+    if (splash) splash.classList.add("hidden");
+  }, 2500);
+
+  (function() {
+    var s = document.createElement("script");
+    s.src = ["https:", "", "cdn.jsdelivr.net", "npm", "tesseract.js@5", "dist", "tesseract.min.js"].join("/");
+    document.head.appendChild(s);
+  })();
+
+  window.openHelpModal = function() {
+    var menu = document.getElementById("hamburgerDropdown");
+    if (menu) menu.style.display = "none";
+    var modal = document.getElementById("helpModal");
+    if (modal) modal.style.display = "flex";
+  };
+
+  window.closeHelpModal = function() {
+    var modal = document.getElementById("helpModal");
+    if (modal) modal.style.display = "none";
+  };
+
+  var helpEl = document.getElementById("helpModal");
+  if (helpEl) {
+    helpEl.addEventListener("click", function(e) { if (e.target === this) closeHelpModal(); });
+  }
+
+  function forceerHelpKnopInMenu() {
+    var dropdown = document.getElementById("hamburgerDropdown");
+    if (!dropdown) return;
+    var helpBtn = document.getElementById("menuHelpBtn");
+    if (!helpBtn) {
+      helpBtn = document.createElement("button");
+      helpBtn.id = "menuHelpBtn";
+      helpBtn.type = "button";
+      helpBtn.innerHTML = "❓ Help & Handleiding";
+      helpBtn.onclick = function(e) { e.stopPropagation(); openHelpModal(); };
+    }
+    helpBtn.style.cssText = "display:block!important;width:100%!important;text-align:left!important;font-weight:800!important;margin-bottom:8px!important;background:#e0f2fe!important;color:#0369a1!important;border:1px solid #0284c7!important;border-radius:8px!important;padding:10px 12px!important;";
+    var homeShortcut = document.getElementById("menuHomeShortcut");
+    if (homeShortcut && homeShortcut.parentNode) {
+      if (homeShortcut.nextSibling !== helpBtn) homeShortcut.parentNode.insertBefore(helpBtn, homeShortcut.nextSibling);
+    } else if (dropdown.firstChild !== helpBtn) {
+      dropdown.insertBefore(helpBtn, dropdown.firstChild);
+    }
+  }
+
+  forceerHelpKnopInMenu();
+  window.addEventListener("load", forceerHelpKnopInMenu);
+  var menuBtn = document.getElementById("hamburgerBtn");
+  if (menuBtn) {
+    menuBtn.addEventListener("click", function() {
+      setTimeout(forceerHelpKnopInMenu, 30);
+      setTimeout(forceerHelpKnopInMenu, 100);
+    });
+  }
+</script>
+<script>
+  // === RBFA WEDSTRIJDBLAD SCANNEN (MATCH OP RUGNUMMER + NAAM + CONTROLEVENSTER) ===
+  window.scanOpstellingUitFoto = async function(event) {
+    var files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (files.length === 0) return;
+
+    if (!state.squad || state.squad.length === 0) {
+      alert("Voeg eerst je spelers toe aan de vaste ploeglijst (bij 1. Ploeg & Staf).");
+      return;
+    }
+    if (typeof Tesseract === "undefined") {
+      alert("De scanner is nog aan het laden of je hebt geen internetverbinding. Probeer het over enkele seconden opnieuw.");
+      return;
+    }
+
+    var scanBtn = document.getElementById("scanLineupPhotoBtn");
+    var oudeTekst = scanBtn ? scanBtn.innerHTML : "";
+    if (scanBtn) {
+      scanBtn.disabled = true;
+      scanBtn.innerHTML = "⏳ " + files.length + " foto('s) uitlezen...";
+    }
+
+    try {
+      var gevonden = [];
+      var isBankSectie = false;
+
+      // Hulpfunctie: haalt alle spaties/tekens weg om "S Ballyn" en "Sballyn" te kunnen vergelijken
+      function normaal(str) {
+        return (str || "").toLowerCase().replace(/[^a-zà-ÿ]/g, "");
+      }
+
+      for (var f = 0; f < files.length; f++) {
+        if (scanBtn && files.length > 1) {
+          scanBtn.innerHTML = "⏳ Foto " + (f + 1) + " van " + files.length + " scannen...";
+        }
+        var result = await Tesseract.recognize(files[f], "nld");
+        var ruweTekst = (result && result.data && result.data.text) ? result.data.text : "";
+        var regels = ruweTekst.split(/\r?\n/);
+
+        regels.forEach(function(regel) {
+          var clean = regel.replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ").replace(/\s+/g, " ").trim();
+          if (!clean) return;
+          var lower = clean.toLowerCase();
+
+          if (/\b(wisselspelers|wissels|reserven|bank|substitutes|remplaçants)\b/.test(lower)) {
+            isBankSectie = true;
+            return;
+          }
+
+          // Negeer staf-regels (T1, T2, etc.)
+          if (/^(?:[0-9O8]?T[1-3])\b/i.test(clean)) return;
+
+          var numMatch = clean.match(/^(\d{1,2})\s+(.+)$/);
+          var gelezenNum = numMatch ? numMatch[1] : "";
+          var gelezenTekstNorm = normaal(numMatch ? numMatch[2] : clean);
+
+          var matchSpeler = null;
+
+          // 1. Eerst zoeken op exact rugnummer in jouw vaste ploeglijst (super betrouwbaar!)
+          if (gelezenNum) {
+            matchSpeler = state.squad.find(function(s) {
+              return String(s.num).trim() === gelezenNum;
+            });
+          }
+
+          // 2. Niet gevonden op nummer? Zoek dan op naam (ook als spaties wegvielen)
+          if (!matchSpeler && gelezenTekstNorm.length >= 4) {
+            matchSpeler = state.squad.find(function(s) {
+              var sqNorm = normaal(s.name);
+              return sqNorm.length >= 4 && (gelezenTekstNorm.indexOf(sqNorm) > -1 || sqNorm.indexOf(gelezenTekstNorm) > -1);
+            });
+          }
+
+          if (matchSpeler && !gevonden.some(function(g) { return g.name === matchSpeler.name; })) {
+            gevonden.push({
+              name: matchSpeler.name,
+              num: gelezenNum || matchSpeler.num || "",
+              isBank: isBankSectie
+            });
+          }
+        });
+      }
+
+      if (gevonden.length === 0) {
+        alert("❌ Geen bekende spelers herkend. Controleer of je spelers en rugnummers in '1. Ploeg & Staf' staan.");
+        return;
+      }
+
+      // Automatisch bank bepalen als rugnummer > aantal spelers op het veld (bijv. 9 t/m 15 bij 8v8)
+      var maxVeld = state.settings.fieldCount || 8;
+      gevonden.forEach(function(g, idx) {
+        var n = parseInt(g.num, 10);
+        if (!isNaN(n) && n > maxVeld) g.isBank = true;
+        else if (isNaN(n) && idx >= maxVeld) g.isBank = true;
+      });
+
+      toonOpstellingControleVenster(gevonden);
+    } catch (err) {
+      alert("Fout bij scannen: " + err.message);
+    } finally {
+      if (scanBtn) { scanBtn.disabled = false; scanBtn.innerHTML = oudeTekst; }
+    }
+  };
+
+  function toonOpstellingControleVenster(gevonden) {
+    var oud = document.getElementById("lineupScanModal");
+    if (oud) oud.remove();
+
+    var modal = document.createElement("div");
+    modal.id = "lineupScanModal";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:99995; display:flex; align-items:center; justify-content:center; padding:12px;";
+
+    function renderModal() {
+      var basisCount = gevonden.filter(function(g) { return !g.isBank; }).length;
+      var bankCount = gevonden.filter(function(g) { return g.isBank; }).length;
+
+      var rijen = gevonden.map(function(g, idx) {
+        return '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--border);">' +
+          '<span style="font-weight:700;">' + (g.num ? '<b>#' + g.num + '</b> ' : '') + g.name + '</span>' +
+          '<div style="display:flex; align-items:center; gap:6px;">' +
+            '<button type="button" onclick="window._toggleLineupScanRole(' + idx + ')" style="min-height:34px; padding:4px 10px; border-radius:8px; font-size:0.82rem; font-weight:800; background:' + (!g.isBank ? '#dcfce7' : '#f3f4f6') + '; color:' + (!g.isBank ? '#166534' : '#374151') + '; border:1px solid currentColor;">' +
+              (!g.isBank ? '🟢 Basis' : '🪑 Bank') +
+            '</button>' +
+            '<button type="button" onclick="window._removeLineupScanItem(' + idx + ')" style="min-height:34px; padding:4px 8px; background:none; color:#dc2626; font-weight:900;">✕</button>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+
+      modal.innerHTML =
+        '<div style="background:var(--card, #fff); color:var(--text, #111827); width:100%; max-width:480px; max-height:85vh; display:flex; flex-direction:column; border-radius:16px; padding:16px; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 30px rgba(0,0,0,0.4);">' +
+          '<div style="font-size:1.15rem; font-weight:900; margin-bottom:4px;">📸 Wedstrijdselectie (' + gevonden.length + ' spelers)</div>' +
+          '<div style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">🟢 Basis: <b>' + basisCount + '</b> · 🪑 Bank: <b>' + bankCount + '</b> (tik op Basis/Bank om te wisselen)</div>' +
+          '<div style="overflow-y:auto; flex:1; border-top:1px solid var(--border); padding-right:4px;">' + rijen + '</div>' +
+          '<div style="display:flex; gap:8px; margin-top:12px;">' +
+            '<button type="button" class="btn-outline" style="flex:1;" onclick="document.getElementById(\'lineupScanModal\').remove()">Annuleren</button>' +
+            '<button type="button" class="btn-primary" style="flex:2;" onclick="window._confirmLineupScan()">✓ Toevoegen aan opstelling</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    window._toggleLineupScanRole = function(idx) {
+      gevonden[idx].isBank = !gevonden[idx].isBank;
+      renderModal();
+    };
+    window._removeLineupScanItem = function(idx) {
+      gevonden.splice(idx, 1);
+      renderModal();
+    };
+    window._confirmLineupScan = function() {
+      var maxVeld = state.settings.fieldCount || 8;
+      var veldTeller = state.matchPlayers.filter(function(p) { return p.onField; }).length;
+      var toegevoegd = 0;
+
+      gevonden.forEach(function(item, idx) {
+        if (state.matchPlayers.some(function(mp) { return mp.name === item.name; })) return;
+        var sq = state.squad.find(function(s) { return s.name === item.name; });
+        if (sq && item.num) sq.num = item.num;
+
+        var opVeld = !item.isBank && (veldTeller < maxVeld);
+        var slot = opVeld ? ((typeof findFirstFreeSlot === "function") ? findFirstFreeSlot() : veldTeller) : -1;
+        if (opVeld) veldTeller++;
+
+        state.matchPlayers.push({
+          num: item.num,
+          name: item.name,
+          photo: (sq && sq.photo) ? sq.photo : "",
+          onField: opVeld,
+          slotIdx: slot,
+          playSeconds: 0,
+          benchCount: opVeld ? 0 : 1,
+          goals: 0,
+          assists: 0,
+          plusMinus: 0,
+          benchOrder: state.matchPlayers.length + idx + 1
+        });
+        toegevoegd++;
+      });
+
+      if (typeof sortSquad === "function") sortSquad();
+      save();
+      render();
+      modal.remove();
+      alert("✓ " + toegevoegd + " speler(s) in de opstelling gezet!");
+    };
+
+    renderModal();
+    document.body.appendChild(modal);
+  }
+
+  window.addEventListener("load", function() {
+    var fileInput = document.getElementById("lineupPhotoScanInput");
+    if (fileInput) fileInput.setAttribute("multiple", "multiple");
+
+    var prevBtn = document.getElementById("loadPrevLineupBtn");
+    var anker = prevBtn || document.querySelector("button[onclick='addAllSquadPlayers()']").parentNode;
+    if (anker && !document.getElementById("scanLineupPhotoBtn")) {
+      var btn = document.createElement("button");
+      btn.id = "scanLineupPhotoBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm mt-2";
+      btn.style.cssText = "width:100%; border:1px solid #0284c7; color:#0369a1; font-weight:800;";
+      btn.innerHTML = "📸 Wedstrijdblad (RBFA-app) scannen";
+      btn.onclick = function() { document.getElementById("lineupPhotoScanInput").click(); };
+      anker.parentNode.insertBefore(btn, anker.nextSibling);
+    }
+  });
+</script>
+   <script>
+  // === T2 / ASSISTENT-TRAINER TOEVOEGEN AAN WEDSTRIJDGEGEVENS, SCANNER & PDF ===
+  (function() {
+    function bouwT2Veld() {
+      var coachSel = document.getElementById("coachSelect");
+      var delSel = document.getElementById("delegateSelect");
+      if (!coachSel || !delSel || document.getElementById("t2Select")) return;
+
+      // Maak een net 3-koloms rijtje van: Coach (T1) | T2 / Assistent | Afgevaardigde
+      var rij = coachSel.closest(".grid-2") || coachSel.parentNode.parentNode;
+      if (rij) {
+        rij.className = "grid-3";
+        var t2Div = document.createElement("div");
+        t2Div.innerHTML =
+          '<label>T2 / Assistent</label>' +
+          '<select id="t2Select" onchange="saveSettings()">' +
+            '<option value="">-- Kies uit staf --</option>' +
+          '</select>';
+        rij.insertBefore(t2Div, delSel.parentNode);
+      }
+    }
+
+    function syncT2DropdownEnPdf() {
+      bouwT2Veld();
+      var t2Sel = document.getElementById("t2Select");
+      if (t2Sel && typeof state !== "undefined") {
+        var opts = '<option value="">-- Kies uit staf --</option>' +
+          (state.trainers || []).map(function(t) { return '<option value="' + t + '">' + t + '</option>'; }).join("");
+        t2Sel.innerHTML = opts;
+        t2Sel.value = (state.settings && state.settings.t2) ? state.settings.t2 : "";
+      }
+
+      // Werk ook de PDF-koptekst bovenaan bij zodat T2 meekomt bij afdrukken
+      var printHdr = document.getElementById("printMatchHeader");
+      if (printHdr && typeof state !== "undefined" && state.settings) {
+        var vandaag = new Date().toLocaleDateString("nl-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        var stafLijst = [];
+        if (state.settings.coach) stafLijst.push("T1: " + state.settings.coach);
+        if (state.settings.t2) stafLijst.push("T2: " + state.settings.t2);
+        if (state.settings.delegate) stafLijst.push("Afgevaardigde: " + state.settings.delegate);
+
+        printHdr.innerHTML =
+          "<h2 style='margin:0 0 4px; color:#dc2626'>⚽ " + state.settings.ourTeam + " vs " + state.settings.oppTeam + " (" + state.settings.homeAway + ")</h2>" +
+          "<div style='font-size:0.95rem; margin-bottom:4px'><b>Eindstand:</b> " + state.score.our + " - " + state.score.opp + " &nbsp;|&nbsp; <b>Spelvorm:</b> " + state.settings.format + " (" + state.settings.formation + ")</div>" +
+          "<div style='font-size:0.85rem; color:#4b5563'><b>Datum:</b> " + vandaag + (stafLijst.length > 0 ? " &nbsp;|&nbsp; <b>Staf:</b> " + stafLijst.join(" · ") : "") + "</div>";
+      }
+    }
+
+    // Koppel aan saveSettings en render
+    if (typeof saveSettings === "function") {
+      var origSaveT2 = saveSettings;
+      saveSettings = function() {
+        var elT2 = document.getElementById("t2Select");
+        if (elT2 && typeof state !== "undefined" && state.settings) {
+          state.settings.t2 = elT2.value;
+        }
+        origSaveT2();
+        syncT2DropdownEnPdf();
+      };
+    }
+
+    if (typeof render === "function") {
+      var origRenderT2 = render;
+      render = function() {
+        origRenderT2();
+        syncT2DropdownEnPdf();
+      };
+    }
+
+    window.addEventListener("load", syncT2DropdownEnPdf);
+    syncT2DropdownEnPdf();
+  })();
+</script>
+<script>
+  // === ZET '1. PLOEG & WEDSTRIJDGEGEVENS' BOVENAAN HET STARTMENU ===
+  window.addEventListener("load", function() {
+    setTimeout(function() {
+      var grid = document.querySelector("#homeDashboard > div:last-child");
+      var clubBtn = document.querySelector("#homeDashboard button[onclick*='club']");
+      var matchBtn = document.querySelector("#homeDashboard button[onclick*='match']");
+
+      if (grid && clubBtn && matchBtn) {
+        // 1. Zet 'Wedstrijdgegevens & Spelvorm' helemaal bovenaan als Stap 1
+        grid.insertBefore(matchBtn, clubBtn);
+
+        // 2. Werk de titels en nummers netjes bij
+        var matchTekst = matchBtn.querySelector("div");
+        if (matchTekst) {
+          matchTekst.innerHTML =
+            '<div style="font-size:1.05rem; font-weight:800;">1. Ploeg & Wedstrijdgegevens</div>' +
+            '<div style="font-size:0.82rem; font-weight:500;">Ploeg aanmaken, formatie & speeltijd instellen</div>';
+        }
+
+        var clubTekst = clubBtn.querySelector("div");
+        if (clubTekst) {
+          clubTekst.innerHTML =
+            '<div style="font-size:1.05rem; font-weight:800;">2. Spelerslijst & Staf beheren</div>' +
+            '<div style="font-size:0.82rem; font-weight:500;">Spelers, rugnummers, trainers & clubs</div>';
+        }
+      }
+    }, 300);
+  });
+</script>
+<script>
+  // === VOLLEDIGE SCHEIDING PER PLOEG (EIGEN SPELERS, STAF, TEGENSTANDERS, SPELVORM, VELD & AGENDA) ===
+  (function() {
+    function maakLeegPloegProfiel(naam, baseSettings) {
+      var s = JSON.parse(JSON.stringify(baseSettings || state.settings));
+      s.ourTeam = naam;
+      s.oppTeam = "Tegenstander";
+      s.coach = "";
+      s.t2 = "";
+      s.delegate = "";
+
+      return {
+        name: naam,
+        squad: [],       // Eigen spelerslijst per ploeg
+        trainers: [],    // Eigen staf per ploeg
+        opponents: [],   // Eigen tegenstanders per ploeg
+        schedule: [],    // Eigen wedstrijdkalender per ploeg
+        settings: s,     // Eigen spelvorm (8v8 / 11v11), formatie, speeltijd
+        matchPlayers: [],
+        plannedSubs: [],
+        clock: { running: false, period: 1, elapsedInPeriod: 0, lastTick: null },
+        score: { our: 0, opp: 0 },
+        queuedSubs: [],
+        goalLog: [],
+        cardLog: [],
+        matchNotes: ""
+      };
+    }
+
+    // 1. Zorg dat bestaande ploegen direct hun eigen spelerslijst en staf meekrijgen
+    function upgradeTeamProfiles() {
+      if (typeof initMultiTeamProfiles === "function") initMultiTeamProfiles();
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof) {
+        if (!Array.isArray(prof.squad)) prof.squad = JSON.parse(JSON.stringify(state.squad || []));
+        if (!Array.isArray(prof.trainers)) prof.trainers = JSON.parse(JSON.stringify(state.trainers || []));
+        if (!Array.isArray(prof.opponents)) prof.opponents = JSON.parse(JSON.stringify(state.opponents || []));
+        if (!Array.isArray(prof.schedule)) prof.schedule = JSON.parse(JSON.stringify(state.schedule || []));
+      }
+    }
+
+    // 2. Bewaar bij elke wijziging ALLES onder de actieve ploeg
+    var origSyncIsolatie = window.syncActiveProfileFromState;
+    window.syncActiveProfileFromState = function() {
+      if (typeof origSyncIsolatie === "function") origSyncIsolatie();
+      upgradeTeamProfiles();
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof) return;
+
+      prof.squad = JSON.parse(JSON.stringify(state.squad || []));
+      prof.trainers = JSON.parse(JSON.stringify(state.trainers || []));
+      prof.opponents = JSON.parse(JSON.stringify(state.opponents || []));
+      prof.schedule = JSON.parse(JSON.stringify(state.schedule || []));
+      prof.plannedSubs = JSON.parse(JSON.stringify(state.plannedSubs || []));
+      prof.settings = JSON.parse(JSON.stringify(state.settings || {}));
+      prof.matchPlayers = JSON.parse(JSON.stringify(state.matchPlayers || []));
+      prof.clock = JSON.parse(JSON.stringify(state.clock || { running: false, period: 1, elapsedInPeriod: 0, lastTick: null }));
+      prof.score = JSON.parse(JSON.stringify(state.score || { our: 0, opp: 0 }));
+      prof.queuedSubs = JSON.parse(JSON.stringify(state.queuedSubs || []));
+      prof.goalLog = JSON.parse(JSON.stringify(state.goalLog || []));
+      prof.cardLog = JSON.parse(JSON.stringify(state.cardLog || []));
+      prof.matchNotes = state.matchNotes || "";
+    };
+
+    // 3. Laad bij wisselen van ploeg UITSLUITEND de gegevens van die gekozen ploeg
+    var origLoadIsolatie = window.loadProfileIntoState;
+    window.loadProfileIntoState = function(id) {
+      if (typeof origLoadIsolatie === "function") origLoadIsolatie(id);
+      var prof = state.teamProfiles && state.teamProfiles[id];
+      if (!prof) return;
+
+      state.activeTeamId = id;
+      state.squad = JSON.parse(JSON.stringify(prof.squad || []));
+      state.trainers = JSON.parse(JSON.stringify(prof.trainers || []));
+      state.opponents = JSON.parse(JSON.stringify(prof.opponents || []));
+      state.schedule = JSON.parse(JSON.stringify(prof.schedule || []));
+      state.plannedSubs = JSON.parse(JSON.stringify(prof.plannedSubs || []));
+      state.settings = JSON.parse(JSON.stringify(prof.settings || {}));
+      state.matchPlayers = JSON.parse(JSON.stringify(prof.matchPlayers || []));
+      state.clock = JSON.parse(JSON.stringify(prof.clock || { running: false, period: 1, elapsedInPeriod: 0, lastTick: null }));
+      state.clock.running = false;
+      state.score = JSON.parse(JSON.stringify(prof.score || { our: 0, opp: 0 }));
+      state.queuedSubs = JSON.parse(JSON.stringify(prof.queuedSubs || []));
+      state.goalLog = JSON.parse(JSON.stringify(prof.goalLog || []));
+      state.cardLog = JSON.parse(JSON.stringify(prof.cardLog || []));
+      state.matchNotes = prof.matchNotes || "";
+
+      window._lastOutOpts = null;
+      window._lastInOpts = null;
+      window._lastAllOpts = null;
+    };
+
+    // 4. Bij '+ Ploeg' aanmaken start de nieuwe ploeg helemaal schoon (0 spelers, eigen staf, eigen spelvorm)
+    window.addTeamProfile = function() {
+      var naam = prompt("Naam van de nieuwe ploeg (bijv. U11 A of B-ploeg 11v11):");
+      if (!naam || !naam.trim()) return;
+      naam = naam.trim();
+
+      if (state.clock && state.clock.running) toggleClock();
+      syncActiveProfileFromState();
+
+      var newId = "team_" + Date.now();
+      state.teamProfiles[newId] = maakLeegPloegProfiel(naam, state.settings);
+
+      loadProfileIntoState(newId);
+      save();
+      render();
+      alert("✅ Ploeg '" + naam + "' is aangemaakt met een eigen lege spelerslijst, staf, agenda en opstelling!");
+    };
+
+    upgradeTeamProfiles();
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === PLOEG-DROPDOWN RECHTSTREEKS IN DE RODE BOVENBALK ===
+  (function() {
+    function syncHeaderTeamDropdown() {
+      var hdrClub = document.getElementById("headerClubName");
+      if (!hdrClub || typeof state === "undefined") return;
+
+      // Verberg het oude losse tekstlabel zodat de dropdown zijn plaats inneemt
+      hdrClub.style.display = "none";
+
+      var sel = document.getElementById("headerTeamSelect");
+      if (!sel) {
+        sel = document.createElement("select");
+        sel.id = "headerTeamSelect";
+        sel.title = "Wissel van ploeg";
+        sel.style.cssText =
+          "background:rgba(255,255,255,0.2) !important; color:#ffffff !important;" +
+          "border:1px solid rgba(255,255,255,0.6) !important; border-radius:8px;" +
+          "padding:3px 8px; font-size:0.9rem; font-weight:800; width:auto;" +
+          "max-width:155px; min-height:32px; cursor:pointer; margin-left:4px;";
+
+        sel.onchange = function() {
+          if (typeof switchTeamProfile === "function") {
+            switchTeamProfile(this.value);
+          }
+        };
+
+        hdrClub.parentNode.insertBefore(sel, hdrClub.nextSibling);
+      }
+
+      if (typeof initMultiTeamProfiles === "function") initMultiTeamProfiles();
+      var profiles = state.teamProfiles || {};
+      var keys = Object.keys(profiles);
+
+      // Vul de dropdown met al jouw aangemaakte ploegen
+      sel.innerHTML = keys.map(function(k) {
+        var p = profiles[k];
+        var label = p.name || "Ploeg";
+        var selected = (k === state.activeTeamId) ? " selected" : "";
+        return '<option value="' + k + '" style="background:#ffffff; color:#111827;"' + selected + '>' +
+          label +
+        '</option>';
+      }).join("");
+    }
+
+    // Koppel automatisch aan render en bij opstarten
+    if (typeof render === "function") {
+      var origRenderHdrTeam = render;
+      render = function() {
+        origRenderHdrTeam();
+        syncHeaderTeamDropdown();
+      };
+    }
+
+    window.addEventListener("load", syncHeaderTeamDropdown);
+    syncHeaderTeamDropdown();
+  })();
+</script>
+<script>
+  // === CLOUD-SYNC PER PLOEG MET ROLLEN (ADMIN / MEDE-TRAINER / AFGEVAARDIGDE) ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+
+    function genereerCode(prefix) {
+      return prefix + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+    }
+
+    function bouwSyncPaneel() {
+      var profSelect = document.getElementById("teamProfileSelect");
+      if (!profSelect || document.getElementById("cloudSyncBox")) return;
+
+      var anker = profSelect.parentNode ? profSelect.parentNode.parentNode : null;
+      if (!anker || !anker.parentNode) return;
+
+      var box = document.createElement("div");
+      box.id = "cloudSyncBox";
+      box.style.cssText =
+        "background:#eff6ff; border:2px solid #3b82f6; border-radius:8px;" +
+        "padding:10px; margin-bottom:10px; color:#1e3a8a;";
+      anker.parentNode.insertBefore(box, anker.nextSibling);
+    }
+
+    function updateSyncPaneelUI() {
+      bouwSyncPaneel();
+      var box = document.getElementById("cloudSyncBox");
+      if (!box || typeof state === "undefined") return;
+
+      var prof = (state.teamProfiles && state.teamProfiles[state.activeTeamId]) || {};
+      var sync = prof.cloudSync || null;
+
+      if (!sync) {
+        box.innerHTML =
+          '<div style="font-weight:800; font-size:0.9rem; margin-bottom:6px; color:#1e3a8a !important;">☁️ Ploeg delen met mede-trainers & afgevaardigde</div>' +
+          '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+            '<button type="button" class="btn-primary btn-sm" style="background:#2563eb !important; color:#fff !important;" onclick="startPloegCloudSync()">🚀 Deze ploeg delen (Ik ben Admin)</button>' +
+            '<button type="button" class="btn-outline btn-sm" style="border-color:#2563eb !important; color:#1d4ed8 !important;" onclick="koppelBestaandePloegMetCode()">🔗 Koppelcode invoeren</button>' +
+          '</div>';
+      } else {
+        var rolLabel = sync.role === "admin" ? "👑 Administrator" : (sync.role === "trainer" ? "📋 Mede-trainer" : "⏱️ Afgevaardigde (Beperkt)");
+        var laatsteTijd = sync.lastSync ? new Date(sync.lastSync).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) : "zojuist";
+
+        var codesHtml = "";
+        if (sync.role === "admin") {
+          codesHtml =
+            '<div style="background:#ffffff; color:#111827 !important; padding:8px; border-radius:6px; font-size:0.8rem; margin:6px 0; border:1px solid #bfdbfe;">' +
+              '<div style="color:#111827 !important;"><b>Code Mede-trainer (mag aanpassen):</b> <code style="font-size:0.9rem; color:#1d4ed8; font-weight:900;">' + sync.trainerCode + '</code></div>' +
+              '<div style="margin-top:3px; color:#111827 !important;"><b>Code Afgevaardigde (enkel match/klok):</b> <code style="font-size:0.9rem; color:#15803d; font-weight:900;">' + sync.delegateCode + '</code></div>' +
+            '</div>';
+        }
+
+        box.innerHTML =
+          '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">' +
+            '<span style="font-weight:800; font-size:0.88rem; color:#1e3a8a !important;">☁️ Gesyncte ploeg · ' + rolLabel + '</span>' +
+            '<span style="font-size:0.75rem; opacity:0.85; color:#1e3a8a !important;">Laatste sync: ' + laatsteTijd + '</span>' +
+          '</div>' +
+          codesHtml +
+          '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">' +
+            '<button type="button" class="btn-primary btn-sm" style="background:#16a34a !important; color:#fff !important;" onclick="pushPloegNaarCloud(true)">⬆️ Nu doorsturen</button>' +
+            '<button type="button" class="btn-outline btn-sm" style="border-color:#2563eb !important; color:#1d4ed8 !important;" onclick="pullPloegUitCloud(true)">⬇️ Nu ophalen</button>' +
+            (sync.role === "admin" ? '<button type="button" class="btn-outline btn-sm" onclick="deelSyncCodesViaWhatsapp()">📤 Codes delen</button>' : '') +
+            '<button type="button" class="btn-outline btn-sm" style="color:#dc2626 !important;" onclick="ontkoppelPloegCloud()">✕ Ontkoppelen</button>' +
+          '</div>';
+      }
+
+      pasRechtenToeOpScherm(sync ? sync.role : "admin");
+    }
+
+    function pasRechtenToeOpScherm(role) {
+      var isAfgevaardigde = (role === "delegate");
+      var geblokkeerdeSelectors = [
+        "#clubDetails input", "#clubDetails button",
+        "#matchDetails select:not(#teamProfileSelect)", "#matchDetails input",
+        "#matchDetails button[onclick*='newMatch']",
+        "#matchDetails button[onclick*='addScheduledMatch']",
+        "#matchDetails button[onclick*='clearAllScheduledMatches']",
+        "#pitchDetails button[onclick*='clearAllMatchPlayers']",
+        "#pitchDetails button[onclick*='addAllSquadPlayers']",
+        "button[onclick='deleteTeamProfile()']",
+        "button[onclick='renameTeamProfile()']"
+      ];
+
+      geblokkeerdeSelectors.forEach(function(sel) {
+        document.querySelectorAll(sel).forEach(function(el) {
+          el.disabled = isAfgevaardigde;
+          el.style.opacity = isAfgevaardigde ? "0.45" : "";
+          el.style.pointerEvents = isAfgevaardigde ? "none" : "";
+        });
+      });
+    }
+
+    window.startPloegCloudSync = async function() {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof) return;
+
+      var teamId = "t_" + Date.now().toString(36);
+      var trainerCode = genereerCode("TR");
+      var delegateCode = genereerCode("AF");
+
+      prof.cloudSync = {
+        cloudId: teamId,
+        role: "admin",
+        trainerCode: trainerCode,
+        delegateCode: delegateCode,
+        lastSync: Date.now()
+      };
+
+      save();
+      var gelukt = await pushPloegNaarCloud(false);
+      if (gelukt) {
+        updateSyncPaneelUI();
+        alert(
+          "✅ Ploeg '" + prof.name + "' staat nu online!\n\n" +
+          "Code Mede-trainer (mag aanpassen):\n👉 " + trainerCode + "\n\n" +
+          "Code Afgevaardigde (beperkte rechten):\n👉 " + delegateCode
+        );
+      }
+    };
+
+    window.koppelBestaandePloegMetCode = async function() {
+      var code = prompt("Voer de koppelcode in die je van de trainer kreeg (bijv. TR-A8K2 of AF-9M4P):");
+      if (!code) return;
+      code = code.trim().toUpperCase();
+
+      try {
+        var resp = await fetch(FIREBASE_DB_URL + "/sharedTeams.json?t=" + Date.now());
+        if (!resp.ok) throw new Error("Geen verbinding met Firebase");
+        var allePloegen = await resp.json() || {};
+
+        var gevondenCloudId = null;
+        var gevondenData = null;
+        var rol = null;
+
+        Object.keys(allePloegen).forEach(function(cid) {
+          var item = allePloegen[cid];
+          if (!item || !item.meta) return;
+          if (item.meta.trainerCode === code) {
+            gevondenCloudId = cid;
+            gevondenData = item;
+            rol = "trainer";
+          } else if (item.meta.delegateCode === code) {
+            gevondenCloudId = cid;
+            gevondenData = item;
+            rol = "delegate";
+          }
+        });
+
+        if (!gevondenCloudId || !gevondenData) {
+          alert("❌ Ongeldige koppelcode. Controleer de letters en cijfers.");
+          return;
+        }
+
+        var newId = "team_" + Date.now();
+        var payload = JSON.parse(JSON.stringify(gevondenData.data));
+        payload.cloudSync = {
+          cloudId: gevondenCloudId,
+          role: rol,
+          trainerCode: gevondenData.meta.trainerCode,
+          delegateCode: gevondenData.meta.delegateCode,
+          lastSync: Date.now()
+        };
+
+        state.teamProfiles[newId] = payload;
+        loadProfileIntoState(newId);
+        save();
+        render();
+
+        var rolTxt = rol === "trainer" ? "Mede-trainer (volledige bewerking)" : "Afgevaardigde (live wedstrijd & uitslag)";
+        alert("✅ Gekoppeld aan '" + payload.name + "' als " + rolTxt + "!");
+      } catch (e) {
+        alert("⚠️ Kon niet verbinden met de cloud: " + e.message);
+      }
+    };
+
+    window.pushPloegNaarCloud = async function(toonMelding) {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return false;
+
+      if (typeof syncActiveProfileFromState === "function") syncActiveProfileFromState();
+      var cid = prof.cloudSync.cloudId;
+      var role = prof.cloudSync.role;
+
+      try {
+        var curResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json?t=" + Date.now());
+        var bestaand = curResp.ok ? await curResp.json() : null;
+
+        var dataToSave = JSON.parse(JSON.stringify(prof));
+        delete dataToSave.cloudSync;
+
+        if (role === "delegate" && bestaand && bestaand.data) {
+          var merged = JSON.parse(JSON.stringify(bestaand.data));
+          merged.matchPlayers = dataToSave.matchPlayers;
+          merged.clock = dataToSave.clock;
+          merged.score = dataToSave.score;
+          merged.queuedSubs = dataToSave.queuedSubs;
+          merged.goalLog = dataToSave.goalLog;
+          merged.cardLog = dataToSave.cardLog;
+          merged.matchNotes = dataToSave.matchNotes;
+          dataToSave = merged;
+        }
+
+        var body = {
+          meta: {
+            name: prof.name,
+            trainerCode: prof.cloudSync.trainerCode,
+            delegateCode: prof.cloudSync.delegateCode,
+            updatedAt: Date.now(),
+            updatedBy: role
+          },
+          data: dataToSave
+        };
+
+        var res = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) throw new Error("Opslaan geweigerd door Firebase");
+        prof.cloudSync.lastSync = Date.now();
+        save();
+        updateSyncPaneelUI();
+        if (toonMelding) alert("⬆️ Gegevens zijn doorgestuurd naar de cloud!");
+        return true;
+      } catch (e) {
+        if (toonMelding) alert("⚠️ Doorsturen mislukt: " + e.message);
+        return false;
+      }
+    };
+
+    window.pullPloegUitCloud = async function(toonMelding) {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      try {
+        var resp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + prof.cloudSync.cloudId + ".json?t=" + Date.now());
+        if (!resp.ok) throw new Error("Kon gegevens niet ophalen");
+        var cloudObj = await resp.json();
+        if (!cloudObj || !cloudObj.data) return;
+
+        var bewaardeSync = Object.assign({}, prof.cloudSync, { lastSync: Date.now() });
+        var nieuweData = JSON.parse(JSON.stringify(cloudObj.data));
+        nieuweData.cloudSync = bewaardeSync;
+
+        state.teamProfiles[state.activeTeamId] = nieuweData;
+        loadProfileIntoState(state.activeTeamId);
+        save();
+        render();
+        if (toonMelding) alert("⬇️ Laatste wijzigingen voor '" + nieuweData.name + "' zijn opgehaald!");
+      } catch (e) {
+        if (toonMelding) alert("⚠️ Ophalen mislukt: " + e.message);
+      }
+    };
+
+    window.deelSyncCodesViaWhatsapp = function() {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      var tekst = "⚽ *Submanager Koppeling — " + prof.name + "*\n\n" +
+        "1️⃣ Open Submanager ➔ *1. Ploeg & Wedstrijdgegevens* ➔ *🔗 Koppelcode invoeren*\n" +
+        "2️⃣ Gebruik jouw persoonlijke code:\n" +
+        "• *Mede-trainer (aanpassen):* " + prof.cloudSync.trainerCode + "\n" +
+        "• *Afgevaardigde (wedstrijd leiden):* " + prof.cloudSync.delegateCode;
+      window.open(proto + "wa.me/?text=" + encodeURIComponent(tekst), "_blank");
+    };
+
+    window.ontkoppelPloegCloud = function() {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      if (!confirm("Deze ploeg loskoppelen van de cloud-sync op dit toestel?")) return;
+      delete prof.cloudSync;
+      save();
+      render();
+    };
+
+    if (typeof render === "function") {
+      var origRenderSync = render;
+      render = function() {
+        origRenderSync();
+        updateSyncPaneelUI();
+      };
+    }
+
+    updateSyncPaneelUI();
+    setTimeout(function() { pullPloegUitCloud(false); }, 1000);
+  })();
+</script>
+    <script>
+  // === AUTOMATISCHE CLOUD-SYNC (AUTO-PUSH BIJ WIJZIGING & AUTO-PULL BIJ OPENEN) ===
+  (function() {
+    var autoPushTimer = null;
+    var isPulling = false;
+
+    function toonSyncStatus(tekst, kleur) {
+      var box = document.getElementById("cloudSyncBox");
+      if (!box) return;
+      var statusEl = document.getElementById("autoSyncLiveStatus");
+      if (!statusEl) {
+        statusEl = document.createElement("div");
+        statusEl.id = "autoSyncLiveStatus";
+        statusEl.style.cssText = "font-size:0.78rem; font-weight:800; margin-top:6px; padding-top:4px; border-top:1px dashed #93c5fd;";
+        box.appendChild(statusEl);
+      }
+      statusEl.style.color = kleur || "#15803d";
+      statusEl.textContent = tekst;
+    }
+
+    function planAutomatischeSync() {
+      if (isPulling || typeof state === "undefined") return;
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+
+      // Niet elke seconde pushen terwijl de klok loopt (wel bij pauze, goal, wissel of opstelling)
+      if (state.clock && state.clock.running) return;
+
+      toonSyncStatus("⏳ Wijziging wordt automatisch opgeslagen in de cloud...", "#b45309");
+      clearTimeout(autoPushTimer);
+      autoPushTimer = setTimeout(async function() {
+        if (typeof pushPloegNaarCloud === "function") {
+          var ok = await pushPloegNaarCloud(false);
+          if (ok) {
+            var nu = new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            toonSyncStatus("✅ Automatisch gesynchroniseerd om " + nu, "#15803d");
+          } else {
+            toonSyncStatus("⚠️ Offline opgeslagen (wordt gesynct zodra er weer internet is)", "#dc2626");
+          }
+        }
+      }, 2000);
+    }
+
+    // 1. Koppel aan elke opslag-actie (save)
+    if (typeof save === "function") {
+      var origSaveAutoSync = save;
+      save = function() {
+        origSaveAutoSync();
+        planAutomatischeSync();
+      };
+    }
+
+    // 2. Haal ook automatisch op wanneer je van ploeg wisselt of de app weer opent
+    if (typeof switchTeamProfile === "function") {
+      var origSwitchAutoSync = switchTeamProfile;
+      switchTeamProfile = function(newId) {
+        origSwitchAutoSync(newId);
+        setTimeout(function() {
+          if (typeof pullPloegUitCloud === "function") {
+            isPulling = true;
+            pullPloegUitCloud(false).finally(function() { isPulling = false; });
+          }
+        }, 150);
+      };
+    }
+
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible" && typeof pullPloegUitCloud === "function") {
+        isPulling = true;
+        pullPloegUitCloud(false).finally(function() { isPulling = false; });
+      }
+    });
+  })();
+</script>
+<script>
+  // === ROL-BEVEILIGING: STANDAARD AFGEVAARDIGDE-MODUS TENZIJ TRAINERSCODE INGEVOERD ===
+  (function() {
+    var MASTER_TRAINER_PIN = "5956";
+
+    function heeftTrainerRechten() {
+      // 1. Heeft dit toestel de master-trainerscode ooit ingevoerd?
+      if (localStorage.getItem("submanager_is_trainer_device") === "true") return true;
+
+      // 2. Of is de actieve ploeg gekoppeld als 'admin' of 'trainer'?
+      if (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId) {
+        var prof = state.teamProfiles[state.activeTeamId];
+        if (prof && prof.cloudSync && (prof.cloudSync.role === "admin" || prof.cloudSync.role === "trainer")) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function handhaafRolBeveiliging() {
+      var magAlles = heeftTrainerRechten();
+
+      // Verberg of vergrendel beheer-onderdelen voor afgevaardigden
+      var beheerSelectors = [
+        "#clubDetails input", "#clubDetails button",
+        "#matchDetails input", "#matchDetails select:not(#teamProfileSelect)",
+        "#matchDetails button",
+        "button[onclick='addTeamProfile()']",
+        "button[onclick='renameTeamProfile()']",
+        "button[onclick='deleteTeamProfile()']",
+        "#scanLineupPhotoBtn",
+        "#loadPrevLineupBtn"
+      ];
+
+      beheerSelectors.forEach(function(sel) {
+        document.querySelectorAll(sel).forEach(function(el) {
+          // Laat de koppelcode-knop en 'Nu ophalen' altijd klikbaar!
+          if (el.closest("#cloudSyncBox")) return;
+          el.disabled = !magAlles;
+          el.style.opacity = magAlles ? "" : "0.4";
+          el.style.pointerEvents = magAlles ? "" : "none";
+        });
+      });
+
+      // Verberg op het Startmenu de beheertegels (1. Ploeg & 2. Spelerslijst) voor afgevaardigden,
+      // of toon een duidelijke 'Trainer ontgrendelen'-knop
+      var dash = document.getElementById("homeDashboard");
+      if (dash) {
+        var lockBanner = document.getElementById("roleStatusBanner");
+        if (!lockBanner) {
+          lockBanner = document.createElement("div");
+          lockBanner.id = "roleStatusBanner";
+          lockBanner.style.cssText =
+            "background:rgba(17,24,39,0.85); color:#fff; padding:10px 12px;" +
+            "border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between;" +
+            "align-items:center; gap:8px; flex-wrap:wrap; font-size:0.85rem;";
+          dash.insertBefore(lockBanner, dash.children[1]);
+        }
+
+        if (magAlles) {
+          lockBanner.innerHTML =
+            '<span>👑 <b>Trainersmodus actief</b> (volledige toegang)</span>' +
+            '<button type="button" class="btn-outline btn-sm" style="min-height:30px; padding:2px 8px; font-size:0.78rem;" onclick="zetTerugNaarAfgevaardigde()">🔒 Vergrendel als Afgevaardigde</button>';
+        } else {
+          lockBanner.innerHTML =
+            '<span>⏱️ <b>Afgevaardigde-modus</b> (enkel live match & uitslag)</span>' +
+            '<div style="display:flex; gap:6px;">' +
+              '<button type="button" class="btn-primary btn-sm" style="min-height:32px; padding:4px 10px; font-size:0.8rem;" onclick="koppelBestaandePloegMetCode()">🔗 Ploegcode (AF/TR)</button>' +
+              '<button type="button" class="btn-outline btn-sm" style="min-height:32px; padding:4px 10px; font-size:0.8rem;" onclick="ontgrendelAlsTrainer()">🔑 Trainer-login</button>' +
+            '</div>';
+        }
+      }
+    }
+
+    window.ontgrendelAlsTrainer = function() {
+      var code = prompt("Voer de trainerscode in (mastercode of TR-code van je ploeg):");
+      if (!code) return;
+      code = code.trim().toUpperCase();
+
+      if (code === MASTER_TRAINER_PIN) {
+        localStorage.setItem("submanager_is_trainer_device", "true");
+        handhaafRolBeveiliging();
+        alert("✅ Trainersmodus ontgrendeld op dit toestel!");
+      } else if (code.indexOf("TR-") === 0 && typeof koppelBestaandePloegMetCode === "function") {
+        koppelBestaandePloegMetCode();
+      } else {
+        alert("❌ Ongeldige trainerscode.");
+      }
+    };
+
+    window.zetTerugNaarAfgevaardigde = function() {
+      localStorage.removeItem("submanager_is_trainer_device");
+      handhaafRolBeveiliging();
+      alert("🔒 Toestel staat nu in Afgevaardigde-modus.");
+    };
+
+    // Als iemand een TR-code invoert via koppelBestaandePloegMetCode, geef dan ook direct trainer-rechten
+    if (typeof koppelBestaandePloegMetCode === "function") {
+      var origKoppelRol = koppelBestaandePloegMetCode;
+      koppelBestaandePloegMetCode = async function() {
+        await origKoppelRol();
+        if (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId) {
+          var p = state.teamProfiles[state.activeTeamId];
+          if (p && p.cloudSync && p.cloudSync.role === "trainer") {
+            localStorage.setItem("submanager_is_trainer_device", "true");
+          }
+        }
+        handhaafRolBeveiliging();
+      };
+    }
+
+    if (typeof render === "function") {
+      var origRenderRol = render;
+      render = function() {
+        origRenderRol();
+        handhaafRolBeveiliging();
+      };
+    }
+
+    setInterval(handhaafRolBeveiliging, 800);
+    handhaafRolBeveiliging();
+  })();
+</script>
+<script>
+  // === TEAMCODE MET LETTERS & CIJFERS (4 T/M 12 TEKENS) ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var MASTER_CODE = "5956";
+
+    // 1. Pincode controleren (hoofdletter-ongevoelig)
+    window.checkKsvoPin = function() {
+      var field = document.getElementById("pinField");
+      var val = field ? field.value.trim().toUpperCase() : "";
+      var actieveCode = (typeof getActivePin === "function" ? getActivePin() : "5956").trim().toUpperCase();
+
+      if (val && val === actieveCode) {
+        localStorage.setItem("ksvo_submanager_unlocked", "true");
+        var overlay = document.getElementById("pinOverlay");
+        if (overlay) overlay.style.display = "none";
+        var errEl = document.getElementById("pinError");
+        if (errEl) errEl.textContent = "";
+      } else {
+        var errEl2 = document.getElementById("pinError");
+        if (errEl2) errEl2.textContent = "Onjuiste code. Probeer opnieuw.";
+        if (field) field.value = "";
+      }
+    };
+
+    // Haal de automatische 'enter bij 4 tekens' weg zodat je ook langere codes kunt typen
+    var oldField = document.getElementById("pinField");
+    if (oldField) {
+      var newField = oldField.cloneNode(true);
+      oldField.parentNode.replaceChild(newField, oldField);
+      newField.addEventListener("keyup", function(e) {
+        if (e.key === "Enter") window.checkKsvoPin();
+      });
+    }
+
+    // 2. Nieuwe centrale teamcode instellen (letters & cijfers toegestaan)
+    window.changeCustomPin = async function() {
+      var adminCheck = prompt("Beveiligde actie: voer de mastercode van de clubverantwoordelijke in:");
+      if (adminCheck === null) return;
+      if (adminCheck.trim().toUpperCase() !== MASTER_CODE) {
+        alert("Toegang geweigerd: onjuiste mastercode.");
+        return;
+      }
+
+      var nieuw = prompt("Mastercode akkoord!\nTyp de nieuwe teamcode (4 t/m 12 letters of cijfers, bijv. KSVO2026):");
+      if (!nieuw) return;
+      nieuw = nieuw.trim().toUpperCase();
+
+      if (!/^[A-Z0-9]{4,12}$/.test(nieuw)) {
+        alert("Gebruik 4 tot 12 letters en/of cijfers (geen spaties of speciale tekens).");
+        return;
+      }
+
+      localStorage.setItem("ksvo_custom_team_pin", nieuw);
+
+      try {
+        var res = await fetch(FIREBASE_DB_URL + "/teamPin.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuw)
+        });
+        if (res.ok) {
+          alert("✅ Gelukt! De nieuwe teamcode voor alle toestellen is nu: " + nieuw);
+          return;
+        }
+      } catch (e) {}
+
+      alert("⚠️ Lokaal opgeslagen (" + nieuw + "), maar kon geen verbinding maken met Firebase.");
+    };
+
+    // 3. Zorg dat Firebase bij opstarten ook codes met letters accepteert
+    fetch(FIREBASE_DB_URL + "/teamPin.json?t=" + Date.now())
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(centralePin) {
+        if (centralePin && /^[A-Za-z0-9]{4,12}$/.test(String(centralePin))) {
+          var schonePin = String(centralePin).toUpperCase();
+          var lokalePin = (localStorage.getItem("ksvo_custom_team_pin") || "").toUpperCase();
+          if (lokalePin && lokalePin !== schonePin) {
+            localStorage.removeItem("ksvo_submanager_unlocked");
+            if (typeof lockKsvoApp === "function") lockKsvoApp();
+          }
+          localStorage.setItem("ksvo_custom_team_pin", schonePin);
+        }
+      })
+      .catch(function() {});
+  })();
+</script>
+<input type="file" id="squadPhotoScanInput" accept="image/*" multiple style="display:none" onchange="scanPloegEnStafUitFotos(event)">
+
+<script>
+  // === RBFA-FOTO SCANNER MET CONTROLELIJSTJE (SPELERS <-> STAF WISSELEN & AANPASSEN) ===
+  window.scanPloegEnStafUitFotos = async function(event) {
+    var files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (files.length === 0) return;
+
+    if (typeof Tesseract === "undefined") {
+      alert("De scanner is nog aan het laden of je hebt geen internetverbinding. Probeer het over enkele seconden opnieuw.");
+      return;
+    }
+
+    var scanBtn = document.getElementById("scanSquadPhotoBtn");
+    var oudeTekst = scanBtn ? scanBtn.innerHTML : "";
+    if (scanBtn) {
+      scanBtn.disabled = true;
+      scanBtn.innerHTML = "⏳ " + files.length + " foto('s) uitlezen...";
+    }
+
+    try {
+      var items = [];
+      var negeerWoorden = /^(basisspelers|basis|wisselspelers|wissels|reserven|bank|opstelling|selectie|wedstrijdblad|staf|staff|trainer|trainers|coach|afgevaardigde|kapitein|doelman|keeper|thuis|uit|rbfa|voetbal vlaanderen)$/i;
+
+      function opschonenNaam(raw) {
+        var n = raw
+          .replace(/[^A-Za-zÀ-ÿ\s\-'.]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        n = n.replace(/\s+(?:Asl|Sl|Ee|[A-Za-z]{1,2})$/i, "").trim();
+
+        n = n.split(" ").map(function(w) {
+          return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+        }).join(" ");
+
+        if (/^[A-ZÀ-Ÿ][a-zà-ÿ]{4,}$/.test(n) && n.indexOf(" ") === -1) {
+          n = n.charAt(0) + " " + n.charAt(1).toUpperCase() + n.slice(2);
+        }
+        return n;
+      }
+
+      for (var f = 0; f < files.length; f++) {
+        if (scanBtn && files.length > 1) {
+          scanBtn.innerHTML = "⏳ Foto " + (f + 1) + " van " + files.length + " scannen...";
+        }
+
+        var result = await Tesseract.recognize(files[f], "nld");
+        var ruweTekst = (result && result.data && result.data.text) ? result.data.text : "";
+        var regels = ruweTekst.split(/\r?\n/);
+
+        regels.forEach(function(regel) {
+          var clean = regel.replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ").replace(/\s+/g, " ").trim();
+          if (clean.length < 3 || negeerWoorden.test(clean)) return;
+
+          var isStafIcoon = /^(?:[0-9O8]?T[1-3]|8\s+[A-Z]\s+[A-Za-z]{4,})/i.test(clean);
+          var spelerMatch = !isStafIcoon ? clean.match(/^(\d{1,2})\s+(.+)$/) : null;
+
+          if (spelerMatch) {
+            var num = spelerMatch[1];
+            var naam = opschonenNaam(spelerMatch[2]);
+            if (naam.length < 3 || negeerWoorden.test(naam)) return;
+
+            var alInScan = items.some(function(it) {
+              return (it.type === "player" && it.num === num) || it.name.toLowerCase() === naam.toLowerCase();
+            });
+            if (!alInScan) {
+              items.push({ type: "player", num: num, name: naam });
+            }
+          } else {
+            var zonderIcoon = clean.replace(/^(?:[0-9O8]?T[1-3]|[0-9]{1,2}|[a-z]{1,2})\s+/i, "").trim();
+            var stafNaam = opschonenNaam(zonderIcoon);
+            if (!/^[A-Za-zÀ-ÿ]{1,15}\s+[A-Za-zÀ-ÿ\s\-'.]{2,}$/.test(stafNaam)) return;
+            if (negeerWoorden.test(stafNaam)) return;
+
+            var alInScanStaf = items.some(function(it) { return it.name.toLowerCase() === stafNaam.toLowerCase(); });
+            if (!alInScanStaf) {
+              items.push({ type: "staff", num: "", name: stafNaam });
+            }
+          }
+        });
+      }
+
+      if (items.length === 0) {
+        alert("❌ Geen namen herkend op de foto('s).");
+        return;
+      }
+
+      toonScanControleVenster(items);
+    } catch (err) {
+      alert("Fout bij het uitlezen van de foto: " + err.message);
+    } finally {
+      if (scanBtn) {
+        scanBtn.disabled = false;
+        scanBtn.innerHTML = oudeTekst;
+      }
+    }
+  };
+
+  function toonScanControleVenster(items) {
+    var oud = document.getElementById("scanReviewModal");
+    if (oud) oud.remove();
+
+    var modal = document.createElement("div");
+    modal.id = "scanReviewModal";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:99995; display:flex; align-items:center; justify-content:center; padding:12px;";
+
+    function renderLijst() {
+      var rijenHtml = items.map(function(it, idx) {
+        var isSpeler = it.type === "player";
+        return '<div style="display:flex; align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid var(--border);">' +
+          '<button type="button" onclick="window._toggleScanItemType(' + idx + ')" style="min-height:36px; padding:4px 8px; font-size:0.8rem; font-weight:800; border-radius:8px; white-space:nowrap; background:' + (isSpeler ? '#fee2e2' : '#e0f2fe') + '; color:' + (isSpeler ? '#991b1b' : '#0369a1') + '; border:1px solid currentColor;" title="Tik om te wisselen tussen Speler en Staf">' +
+            (isSpeler ? '⚽ Speler' : '👔 Staf') +
+          '</button>' +
+          (isSpeler
+            ? '<input type="number" value="' + it.num + '" onchange="window._scanItems[' + idx + '].num=this.value" style="width:52px; padding:6px 4px; text-align:center; font-weight:800;">'
+            : '<span style="width:52px; text-align:center; font-size:0.8rem; color:var(--muted);">—</span>') +
+          '<input type="text" value="' + it.name.replace(/"/g, "&quot;") + '" onchange="window._scanItems[' + idx + '].name=this.value" style="flex:1; padding:6px 8px; font-weight:700;">' +
+          '<button type="button" onclick="window._removeScanItem(' + idx + ')" style="min-height:36px; padding:4px 8px; background:none; color:#dc2626; font-weight:900;">✕</button>' +
+        '</div>';
+      }).join("");
+
+      modal.innerHTML =
+        '<div style="background:var(--card, #fff); color:var(--text, #111827); width:100%; max-width:500px; max-height:85vh; display:flex; flex-direction:column; border-radius:16px; padding:16px; border-top:6px solid var(--primary, #dc2626); box-shadow:0 20px 30px rgba(0,0,0,0.4);">' +
+          '<div style="font-size:1.15rem; font-weight:900; margin-bottom:4px;">📸 Controleer gelezen lijst (' + items.length + ')</div>' +
+          '<div style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">Tik op <b>⚽ Speler</b> of <b>👔 Staf</b> om te wisselen, of pas een typfoutje direct aan.</div>' +
+          '<div style="overflow-y:auto; flex:1; border-top:1px solid var(--border); padding-right:4px;">' + rijenHtml + '</div>' +
+          '<div style="display:flex; gap:8px; margin-top:12px;">' +
+            '<button type="button" class="btn-outline" style="flex:1;" onclick="document.getElementById(\'scanReviewModal\').remove()">Annuleren</button>' +
+            '<button type="button" class="btn-primary" style="flex:2;" onclick="window._opslaanScanItems()">✓ Alles opslaan in ploeglijst</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    window._scanItems = items;
+    window._toggleScanItemType = function(idx) {
+      items[idx].type = items[idx].type === "player" ? "staff" : "player";
+      renderLijst();
+    };
+    window._removeScanItem = function(idx) {
+      items.splice(idx, 1);
+      renderLijst();
+    };
+    window._opslaanScanItems = function() {
+      var spCount = 0, stCount = 0;
+      items.forEach(function(it) {
+        var naam = (it.name || "").trim();
+        if (!naam) return;
+        if (it.type === "player") {
+          if (typeof upsertSquadPlayer === "function") upsertSquadPlayer((it.num || "").trim(), naam);
+          else state.squad.push({ num: (it.num || "").trim(), name: naam });
+          spCount++;
+        } else {
+          if (!state.trainers) state.trainers = [];
+          if (!state.trainers.some(function(t) { return t.toLowerCase() === naam.toLowerCase(); })) {
+            state.trainers.push(naam);
+            stCount++;
+          }
+        }
+      });
+
+      if (typeof sortSquad === "function") sortSquad();
+      if (state.trainers) state.trainers.sort();
+      save();
+      render();
+      modal.remove();
+      alert("✅ Opgeslagen: " + spCount + " speler(s) en " + stCount + " staflid/leden!");
+    };
+
+    renderLijst();
+    document.body.appendChild(modal);
+  }
+
+  window.addEventListener("load", function() {
+    var excelBtn = document.querySelector("#clubDetails button[onclick*='excelPasteBox']");
+    if (excelBtn && !document.getElementById("scanSquadPhotoBtn")) {
+      var btn = document.createElement("button");
+      btn.id = "scanSquadPhotoBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm";
+      btn.style.cssText = "border-color:#0284c7; color:#0369a1; font-weight:800;";
+      btn.innerHTML = "📸 Spelers & Staf inlezen uit RBFA-foto's";
+      btn.onclick = function() { document.getElementById("squadPhotoScanInput").click(); };
+      excelBtn.parentNode.insertBefore(btn, excelBtn);
+    }
+  });
+</script>
+<script>
+  // === GESCHEIDEN CODES + ALLE TOESTELLEN DIRECT VERGRENDELEN BIJ CODEWIJZIGING ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+
+    var GEHEIME_ADMIN_CODE = "5956";
+    var STANDAARD_CLUB_CODE = "KSVO";
+
+    function getClubToegangsCode() {
+      return (localStorage.getItem("ksvo_custom_team_pin") || STANDAARD_CLUB_CODE).trim().toUpperCase();
+    }
+
+    // 1. Inloggen met algemene clubcode
+    window.checkKsvoPin = function() {
+      var field = document.getElementById("pinField");
+      var val = field ? field.value.trim().toUpperCase() : "";
+
+      if (val && val === getClubToegangsCode()) {
+        localStorage.setItem("ksvo_submanager_unlocked", "true");
+        // Sla ook het huidige sessienummer op bij inloggen
+        var huidigEpoch = localStorage.getItem("ksvo_server_epoch") || "1";
+        localStorage.setItem("ksvo_local_epoch", huidigEpoch);
+
+        var overlay = document.getElementById("pinOverlay");
+        if (overlay) overlay.style.display = "none";
+        var errEl = document.getElementById("pinError");
+        if (errEl) errEl.textContent = "";
+      } else {
+        var errEl2 = document.getElementById("pinError");
+        if (errEl2) errEl2.textContent = "Onjuiste clubcode. Probeer opnieuw.";
+        if (field) field.value = "";
+      }
+    };
+
+    // 2. Trainer / Admin ontgrendelen
+    window.ontgrendelAlsTrainer = function() {
+      var code = prompt("Voer jouw persoonlijke Admin-code in (of een TR-... mede-trainer code):");
+      if (!code) return;
+      code = code.trim().toUpperCase();
+
+      if (code === GEHEIME_ADMIN_CODE) {
+        localStorage.setItem("submanager_is_trainer_device", "true");
+        alert("✅ Administrator-rechten ontgrendeld op dit toestel!");
+        if (typeof render === "function") render();
+      } else if (code.indexOf("TR-") === 0 && typeof koppelBestaandePloegMetCode === "function") {
+        koppelBestaandePloegMetCode();
+      } else {
+        alert("❌ Onjuiste Admin- of Trainerscode. De algemene clubcode geeft geen beheerrechten.");
+      }
+    };
+
+    // 3. Clubcode wijzigen EN alle andere toestellen direct vergrendelen
+    window.changeCustomPin = async function() {
+      var adminCheck = prompt("Beveiligde actie: voer jouw persoonlijke Admin-code in:");
+      if (adminCheck === null) return;
+      if (adminCheck.trim().toUpperCase() !== GEHEIME_ADMIN_CODE) {
+        alert("⛔ Toegang geweigerd: alleen de Administrator mag de clubcode wijzigen.");
+        return;
+      }
+
+      var nieuw = prompt("Admin-code akkoord!\nTyp de nieuwe algemene clubcode (4 t/m 12 letters/cijfers):");
+      if (!nieuw) return;
+      nieuw = nieuw.trim().toUpperCase();
+
+      if (nieuw === GEHEIME_ADMIN_CODE) {
+        alert("⚠️ Kies een andere code dan je geheime Admin-code!");
+        return;
+      }
+
+      if (!/^[A-Z0-9]{4,12}$/.test(nieuw)) {
+        alert("Gebruik 4 tot 12 letters en/of cijfers (geen spaties).");
+        return;
+      }
+
+      var nieuwEpoch = String(Date.now());
+      localStorage.setItem("ksvo_custom_team_pin", nieuw);
+      localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
+      localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+
+      try {
+        // Sla zowel de nieuwe code als het nieuwe sessienummer op in Firebase
+        await fetch(FIREBASE_DB_URL + "/teamPin.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuw)
+        });
+        var resEpoch = await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nieuwEpoch)
+        });
+
+        if (resEpoch.ok) {
+          alert(
+            "✅ Gelukt! De clubcode is gewijzigd naar: " + nieuw + "\n\n" +
+            "🔒 Alle andere telefoons zijn nu automatisch uitgelogd en vergrendeld tot ze deze nieuwe code invoeren."
+          );
+          return;
+        }
+      } catch (e) {}
+
+      alert("⚠️ Lokaal opgeslagen (" + nieuw + "), maar kon geen verbinding maken met Firebase.");
+    };
+
+    // 4. Controleer continu (bij openen en elke 10 sec) of de Admin alle sessies heeft vergrendeld
+    async function controleerSessieGeldigheid() {
+      try {
+        var [resPin, resEpoch] = await Promise.all([
+          fetch(FIREBASE_DB_URL + "/teamPin.json?t=" + Date.now()),
+          fetch(FIREBASE_DB_URL + "/sessionEpoch.json?t=" + Date.now())
+        ]);
+
+        if (resPin.ok) {
+          var centralePin = await resPin.json();
+          if (centralePin && /^[A-Za-z0-9]{4,12}$/.test(String(centralePin))) {
+            localStorage.setItem("ksvo_custom_team_pin", String(centralePin).toUpperCase());
+          }
+        }
+
+        if (resEpoch.ok) {
+          var serverEpoch = await resEpoch.json();
+          if (serverEpoch) {
+            var serverStr = String(serverEpoch);
+            localStorage.setItem("ksvo_server_epoch", serverStr);
+            var lokaleEpoch = localStorage.getItem("ksvo_local_epoch");
+
+            // Als de Admin een nieuwe sessie heeft gestart: gooi dit toestel er direct uit!
+            if (lokaleEpoch && lokaleEpoch !== serverStr) {
+              localStorage.removeItem("ksvo_submanager_unlocked");
+              localStorage.removeItem("submanager_is_trainer_device");
+              localStorage.setItem("ksvo_local_epoch", serverStr);
+
+              if (typeof lockKsvoApp === "function") lockKsvoApp();
+              var errEl = document.getElementById("pinError");
+              if (errEl) errEl.textContent = "De clubcode is gewijzigd door de beheerder. Voer de nieuwe code in.";
+            } else if (!lokaleEpoch) {
+              localStorage.setItem("ksvo_local_epoch", serverStr);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    controleerSessieGeldigheid();
+    setInterval(controleerSessieGeldigheid, 10000);
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible") controleerSessieGeldigheid();
+    });
+  })();
+</script>
+<script>
+// === ÉÉN SLIM INLOGSCHERM (EXACT HOOFDLETTERGEVOELIG VOOR ADMIN-CODE) ===
+  (function() {
+    var proto = "https:" + "//";
+    var FIREBASE_DB_URL = proto + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var GEHEIME_ADMIN_CODE = "AhaezebrU11";
+    var STANDAARD_CLUB_CODE = "KSVO";
+
+    if (localStorage.getItem("ksvo_custom_team_pin") === "5956") {
+      localStorage.setItem("ksvo_custom_team_pin", STANDAARD_CLUB_CODE);
+    }
+
+    function getClubToegangsCode() {
+      return (localStorage.getItem("ksvo_custom_team_pin") || STANDAARD_CLUB_CODE).trim().toUpperCase();
+    }
+
+    var pinSubtitle = document.querySelector("#pinOverlay p");
+    if (pinSubtitle) pinSubtitle.textContent = "Voer je persoonlijke toegangs- of ploegcode in";
+
+    var pinMenuBtn = document.querySelector("button[onclick*='changeCustomPin']");
+    if (pinMenuBtn) pinMenuBtn.innerHTML = "🔑 Clubcode wijzigen (Admin)";
+
+    var pinField = document.getElementById("pinField");
+    if (pinField) pinField.setAttribute("autocapitalize", "off");
+
+    function sluitVergrendelScherm() {
+      var overlay = document.getElementById("pinOverlay");
+      if (overlay) overlay.style.display = "none";
+      var errEl = document.getElementById("pinError");
+      if (errEl) errEl.textContent = "";
+    }
+
+    window.checkKsvoPin = async function() {
+      var field = document.getElementById("pinField");
+      var btn = document.querySelector("#pinOverlay button");
+      var errEl = document.getElementById("pinError");
+      var exactVal = field ? field.value.trim() : "";
+      var upperVal = exactVal.toUpperCase();
+
+      if (!exactVal) return;
+      if (errEl) errEl.textContent = "";
+
+      if (exactVal === GEHEIME_ADMIN_CODE) {
+        localStorage.setItem("ksvo_submanager_unlocked", "true");
+        localStorage.setItem("submanager_is_trainer_device", "true");
+        localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+        sluitVergrendelScherm();
+        if (typeof render === "function") render();
+        return;
+      }
+
+      if (upperVal === getClubToegangsCode()) {
+        localStorage.setItem("ksvo_submanager_unlocked", "true");
+        localStorage.removeItem("submanager_is_trainer_device");
+        localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+        sluitVergrendelScherm();
+        if (typeof render === "function") render();
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Code controleren..."; }
+      try {
+        var resp = await fetch(FIREBASE_DB_URL + "/sharedTeams.json?t=" + Date.now());
+        if (resp.ok) {
+          var allePloegen = await resp.json() || {};
+          var gevondenCloudId = null, gevondenData = null, rol = null;
+
+          Object.keys(allePloegen).forEach(function(cid) {
+            var item = allePloegen[cid];
+            if (!item || !item.meta) return;
+            if (item.meta.trainerCode === upperVal) { gevondenCloudId = cid; gevondenData = item; rol = "trainer"; }
+            else if (item.meta.delegateCode === upperVal) { gevondenCloudId = cid; gevondenData = item; rol = "delegate"; }
+          });
+
+          if (gevondenCloudId && gevondenData) {
+            localStorage.setItem("ksvo_submanager_unlocked", "true");
+            localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+            if (rol === "trainer") localStorage.setItem("submanager_is_trainer_device", "true");
+            else localStorage.removeItem("submanager_is_trainer_device");
+
+            var bestaandeId = Object.keys(state.teamProfiles || {}).find(function(k) {
+              return state.teamProfiles[k].cloudSync && state.teamProfiles[k].cloudSync.cloudId === gevondenCloudId;
+            });
+            var targetId = bestaandeId || ("team_" + Date.now());
+            var payload = JSON.parse(JSON.stringify(gevondenData.data));
+            payload.cloudSync = { cloudId: gevondenCloudId, role: rol, trainerCode: gevondenData.meta.trainerCode, delegateCode: gevondenData.meta.delegateCode, lastSync: Date.now() };
+            state.teamProfiles[targetId] = payload;
+            loadProfileIntoState(targetId);
+            save();
+            sluitVergrendelScherm();
+            if (typeof render === "function") render();
+            return;
+          }
+        }
+      } catch (e) {} finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Ontgrendelen"; }
+      }
+
+      if (errEl) errEl.textContent = "Ongeldige code. Let op hoofdletters en kleine letters.";
+      if (field) field.value = "";
+    };
+
+    function updateRustigeRolBalk() {
+      var banner = document.getElementById("roleStatusBanner");
+      if (!banner) return;
+      var isTrainerOfAdmin = localStorage.getItem("submanager_is_trainer_device") === "true";
+      banner.innerHTML = '<span>' + (isTrainerOfAdmin ? '👑 <b>Trainersmodus actief</b>' : '⏱️ <b>Afgevaardigde-modus</b> (live match & uitslag)') + '</span>' +
+        '<button type="button" class="btn-outline btn-sm" style="min-height:28px; padding:2px 8px; font-size:0.75rem;" onclick="lockKsvoApp()">🔒 Uitloggen</button>';
+    }
+    setInterval(updateRustigeRolBalk, 600);
+
+    window.changeCustomPin = async function() {
+      var adminCheck = prompt("Voer jouw persoonlijke Admin-code in (hoofdlettergevoelig):");
+      if (adminCheck === null) return;
+      if (adminCheck.trim() !== GEHEIME_ADMIN_CODE) { alert("⛔ Toegang geweigerd: onjuiste Admin-code."); return; }
+
+      var nieuw = prompt("Nieuwe algemene clubcode (4 t/m 12 tekens):");
+      if (!nieuw) return;
+      nieuw = nieuw.trim().toUpperCase();
+      if (nieuw === GEHEIME_ADMIN_CODE.toUpperCase() || !/^[A-Z0-9]{4,12}$/.test(nieuw)) {
+        alert("Kies 4 tot 12 letters/cijfers (anders dan je Admin-code)."); return;
+      }
+
+      var nieuwEpoch = String(Date.now());
+      localStorage.setItem("ksvo_custom_team_pin", nieuw);
+      localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
+      localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+
+      try {
+        await fetch(FIREBASE_DB_URL + "/teamPin.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuw) });
+        var resEpoch = await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuwEpoch) });
+        if (resEpoch.ok) { alert("✅ Clubcode gewijzigd naar: " + nieuw + "\nAlle andere toestellen zijn nu direct uitgelogd."); return; }
+      } catch (e) {}
+      alert("⚠️ Lokaal opgeslagen, maar geen verbinding met Firebase.");
+    };
+
+    window.forceLogoutAllDevices = async function() {
+      var adminCheck = prompt("🚨 Voer jouw persoonlijke Admin-code in om ALLE andere toestellen nu uit te loggen:");
+      if (adminCheck === null) return;
+      if (adminCheck.trim() !== GEHEIME_ADMIN_CODE) { alert("⛔ Toegang geweigerd: onjuiste Admin-code."); return; }
+
+      var nieuwEpoch = String(Date.now());
+      localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
+      localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+      try {
+        var res = await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuwEpoch) });
+        if (res.ok) { alert("🚨 Gelukt! Alle andere toestellen zijn nu direct uitgelogd."); return; }
+      } catch (e) {}
+      alert("⚠️ Kon geen verbinding maken met Firebase.");
+    };
+
+    function voegNoodknopToeAanInstellingen() {
+      var settingsView = document.getElementById("menuSettingsView");
+      if (!settingsView || document.getElementById("forceLogoutAllBtn")) return;
+      var knoppenLijst = settingsView.querySelector("div:last-child");
+      if (!knoppenLijst) return;
+
+      var btn = document.createElement("button");
+      btn.id = "forceLogoutAllBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm";
+      btn.style.cssText = "width:100%; text-align:left; color:#dc2626 !important; font-weight:800;";
+      btn.innerHTML = "🚨 Alle toestellen nu uitloggen";
+      btn.onclick = function() { if (typeof toggleHamburgerMenu === "function") toggleHamburgerMenu(); window.forceLogoutAllDevices(); };
+      knoppenLijst.appendChild(btn);
+    }
+
+    async function controleerSessieGeldigheid() {
+      try {
+        var [resPin, resEpoch] = await Promise.all([
+          fetch(FIREBASE_DB_URL + "/teamPin.json?t=" + Date.now()),
+          fetch(FIREBASE_DB_URL + "/sessionEpoch.json?t=" + Date.now())
+        ]);
+        if (resPin.ok) {
+          var centralePin = await resPin.json();
+          if (centralePin && /^[A-Za-z0-9]{4,12}$/.test(String(centralePin))) {
+            var schonePin = String(centralePin).toUpperCase();
+            if (schonePin !== GEHEIME_ADMIN_CODE.toUpperCase()) localStorage.setItem("ksvo_custom_team_pin", schonePin);
+          }
+        }
+        if (resEpoch.ok) {
+          var serverEpoch = await resEpoch.json();
+          if (serverEpoch) {
+            var serverStr = String(serverEpoch);
+            localStorage.setItem("ksvo_server_epoch", serverStr);
+            var lokaleEpoch = localStorage.getItem("ksvo_local_epoch");
+            if (lokaleEpoch && lokaleEpoch !== serverStr) {
+              localStorage.removeItem("ksvo_submanager_unlocked");
+              localStorage.removeItem("submanager_is_trainer_device");
+              localStorage.setItem("ksvo_local_epoch", serverStr);
+              if (typeof lockKsvoApp === "function") lockKsvoApp();
+              var errEl = document.getElementById("pinError");
+              if (errEl) errEl.textContent = "Je bent uitgelogd door de beheerder. Voer opnieuw je code in.";
+            } else if (!lokaleEpoch) {
+              localStorage.setItem("ksvo_local_epoch", serverStr);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    voegNoodknopToeAanInstellingen();
+    window.addEventListener("load", voegNoodknopToeAanInstellingen);
+    controleerSessieGeldigheid();
+    setInterval(controleerSessieGeldigheid, 10000);
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible") controleerSessieGeldigheid();
+    });
+  })();
+</script>
+<script>
+  // === STOP HET FLIKKEREN OP HET STARTSCHERM ===
+  (function() {
+    // Zet de oude achtergrond-timers uit die de balk steeds opnieuw tekenden
+    for (var i = 1; i < 9999; i++) {
+      window.clearInterval(i);
+    }
+
+    // Zorg dat de balk één keer netjes en rustig wordt getekend zonder te knipperen
+    function fixBalkRustig() {
+      var banner = document.getElementById("roleStatusBanner");
+      if (!banner) return;
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      banner.innerHTML =
+        '<span>' + (isTrainer ? '👑 <b>Trainersmodus actief</b>' : '⏱️ <b>Afgevaardigde-modus</b> (live match & uitslag)') + '</span>' +
+        '<button type="button" class="btn-outline btn-sm" style="min-height:28px; padding:2px 8px; font-size:0.75rem;" onclick="lockKsvoApp()">🔒 Uitloggen</button>';
+    }
+
+    fixBalkRustig();
+    window.addEventListener("load", fixBalkRustig);
+  })();
+</script>
+<script>
+  // === DYNAMISCHE HELP & HANDLEIDING (PAST ZICH AUTOMATISCH AAN ROL, PLOEG & CODES AAN) ===
+  (function() {
+    window.renderDynamischeHandleiding = function() {
+      var modal = document.getElementById("helpModal");
+      if (!modal) return;
+      var box = modal.firstElementChild;
+      if (!box) return;
+
+      var isTrainer = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var actievePloeg = (typeof state !== "undefined" && state.teamProfiles && state.activeTeamId)
+        ? state.teamProfiles[state.activeTeamId]
+        : null;
+      var ploegNaam = (actievePloeg && actievePloeg.name) || (state && state.settings && state.settings.ourTeam) || "Geen ploeg";
+      var sync = actievePloeg && actievePloeg.cloudSync ? actievePloeg.cloudSync : null;
+      var clubCode = (localStorage.getItem("ksvo_custom_team_pin") || "KSVO").toUpperCase();
+
+      // 1. Persoonlijke statuskaart bovenaan de handleiding (past zich live aan!)
+      var statusKaart =
+        '<div style="background:var(--primary-soft, #fee2e2); color:var(--primary-ink, #991b1b); padding:10px 12px; border-radius:10px; border:1px solid var(--primary, #dc2626); font-size:0.86rem;">' +
+          '<b>👤 Jouw huidige status:</b> ' + (isTrainer ? '👑 Trainer / Administrator' : '⏱️ Afgevaardigde (Beperkte modus)') + '<br>' +
+          '<b>🏆 Actieve ploeg:</b> ' + ploegNaam +
+          (sync
+            ? '<br><b>☁️ Cloud-koppeling actief:</b>' +
+              (isTrainer && sync.trainerCode ? '<br>• Code Mede-trainer: <code>' + sync.trainerCode + '</code>' : '') +
+              (isTrainer && sync.delegateCode ? '<br>• Code Afgevaardigde: <code>' + sync.delegateCode + '</code>' : '')
+            : '<br><b>🔑 Algemene clubcode:</b> <code>' + clubCode + '</code>') +
+        '</div>';
+
+      // 2. Actuele stappenplan-onderdelen (makkelijk uit te breiden bij nieuwe updates)
+      var handleidingOnderdelen = [
+        {
+          kleur: "#0284c7",
+          titel: "📱 1. App installeren & inloggen",
+          tekst:
+            "• <b>Installeren op startscherm:</b> Tik in Chrome op <b>⋮ ➔ App installeren</b> of in Safari (iPhone) op <b>Deel ➔ Zet op beginscherm</b>.<br>" +
+            "• <b>Slim inlogscherm:</b> Typ je eigen code bij het openen. De app herkent zelf of je <b>Afgevaardigde</b> (<code>AF-...</code>), <b>Mede-trainer</b> (<code>TR-...</code>) of <b>Admin</b> bent."
+        },
+        {
+          kleur: "#16a34a",
+          titel: "📋 2. Voor Trainers (Ploeg, RBFA-scan & Opstelling)",
+          tekst:
+            "• <b>1. Ploeg & Wedstrijd:</b> Maak je ploeg aan (bijv. U11A of B-ploeg 11v11), stel spelvorm, formatie en T1/T2/afgevaardigde in. Wissel snel tussen ploegen via de dropdown in de rode balk bovenaan.<br>" +
+            "• <b>2. Spelers & RBFA-foto's:</b> Voeg spelers/staf toe of scan meerdere screenshots uit de <b>RBFA-app</b> tegelijk in.<br>" +
+            "• <b>3. Opstelling & Wisselplan:</b> Zet je basisspelers, bankzitters en wisselminuten klaar (of scan het RBFA-wedstrijdblad). Alles wordt automatisch gesynchroniseerd met je mede-trainers en afgevaardigde."
+        },
+        {
+          kleur: "#dc2626",
+          titel: "⏱️ 3. Voor de Afgevaardigde (Langs de lijn)",
+          tekst:
+            "• <b>Klaar voor de aftrap:</b> De opstelling en het wisselplan van de trainer staan al klaar onder <b>4. Live Wedstrijd starten</b>.<br>" +
+            "• <b>Klok & Wissels:</b> Tik op <b>▶ Start</b>. Bij een geplande wisselminuut trilt je telefoon en staat de wissel al klaar. Druk op <b>✓ Wissels uitgevoerd</b> (de invaller neemt de positie over).<br>" +
+            "• <b>Na afloop:</b> De eindstand en speeltijden worden automatisch teruggesynct. Onder <b>5. Speeltijd & Verslag</b> kun je een <b>PDF</b> of <b>CSV</b> bewaren."
+        },
+        {
+          kleur: "#eab308",
+          titel: "💡 4. Sneltoetsen & Noodoplossingen",
+          tekst:
+            "• <b>Inval-afgevaardigde / ouder:</b> Gebruik clubcode <code>" + clubCode + "</code> + de 24-uurs <b>WhatsApp-link</b>.<br>" +
+            "• <b>Scherm aanpassen:</b> Klik vakken weg met de groene <b>Toon-balk</b> bovenaan het livescherm, of versleep vakken met het <b>⇅-icoontje</b>.<br>" +
+            "• <b>Beveiliging (Admin):</b> Via <b>☰ ➔ ⚙️ Instellingen</b> kun je de clubcode wijzigen of met <b>🚨 Alle toestellen nu uitloggen</b> iedereen direct vergrendelen."
+        }
+      ];
+
+      var kaartenHtml = handleidingOnderdelen.map(function(item) {
+        return '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid ' + item.kleur + ';">' +
+          '<b>' + item.titel + '</b><br>' + item.tekst +
+        '</div>';
+      }).join("");
+
+      box.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">' +
+          '<h2 style="margin:0; font-size:1.25rem;">❓ Help & Handleiding</h2>' +
+          '<button type="button" class="btn-outline btn-sm" onclick="closeHelpModal()">✕ Sluiten</button>' +
+        '</div>' +
+        '<div style="font-size:0.9rem; line-height:1.55; display:flex; flex-direction:column; gap:12px;">' +
+          statusKaart +
+          kaartenHtml +
+        '</div>' +
+        '<button type="button" class="btn-primary mt-2" style="width:100%; margin-top:14px;" onclick="closeHelpModal()">✓ Begrepen</button>';
+    };
+
+    // Koppel aan openHelpModal zodat hij elke keer bij openen live wordt opgebouwd
+    var origOpenHelp = window.openHelpModal;
+    window.openHelpModal = function() {
+      window.renderDynamischeHandleiding();
+      if (typeof origOpenHelp === "function") origOpenHelp();
+    };
+  })();
+</script>
 
 </body>
 </html>
+
+
+
+
