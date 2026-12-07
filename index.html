@@ -1811,10 +1811,25 @@
     addMatchPlayerByName(val); save(); render();
   }
 
+  function isPlayerTakenInLinkedTeam(name) {
+    var actief = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+    var gekoppeld = (actief && actief.linkedTeams) || [];
+    var targetLower = (name || "").toLowerCase();
+    return gekoppeld.some(function (tid) {
+      var prof = state.teamProfiles[tid];
+      return prof && (prof.matchPlayers || []).some(function (mp) {
+        return (mp.name || "").toLowerCase() === targetLower;
+      });
+    });
+  }
+
   function addAllSquadPlayers() {
-    state.squad.forEach(function (s) { addMatchPlayerByName(s.name); });
+    state.squad.forEach(function (s) {
+      if (!isPlayerTakenInLinkedTeam(s.name)) addMatchPlayerByName(s.name);
+    });
     save(); render();
   }
+
 
   function findFirstFreeSlot() {
     var slots = getActiveSlots(), used = {};
@@ -2702,7 +2717,8 @@
 
     var slots = getActiveSlots();
     document.getElementById("matchSquadCount").textContent = state.matchPlayers.length;
-    document.getElementById("squadDropdown").innerHTML = '<option value="">-- Selecteer speler --</option>' + state.squad.filter(function (s) { return !state.matchPlayers.some(function (m) { return m.name === s.name; }); }).map(function (s) { return '<option value="' + s.name + '">' + (s.num ? '#' + s.num + ' ' : '') + s.name + '</option>'; }).join("");
+    document.getElementById("squadDropdown").innerHTML = '<option value="">-- Selecteer speler --</option>' + state.squad.filter(function (s) { return !state.matchPlayers.some(function (m) { return m.name === s.name; }) && !isPlayerTakenInLinkedTeam(s.name); }).map(function (s) { return '<option value="' + s.name + '">' + (s.num ? '#' + s.num + ' ' : '') + s.name + '</option>'; }).join("");
+
 
     document.getElementById("matchPlayersList").innerHTML = state.matchPlayers.map(function (p, idx) {
       var posOpts = '<option value="bench"' + (!p.onField ? ' selected' : '') + '>Bank</option>' + slots.map(function (sl, sIdx) {
