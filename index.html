@@ -1666,7 +1666,7 @@
   function handlePlayerPhotoUpload(event) {
     var file = event.target.files[0];
     if (!file || !currentPhotoPlayer) return;
-    resizeImageFile(file, 140, function (dataUrl) {
+    resizeImageFile(file, 96, function (dataUrl) {
       state.squad.forEach(function (s) { if (s.name === currentPhotoPlayer) s.photo = dataUrl; });
       state.matchPlayers.forEach(function (mp) { if (mp.name === currentPhotoPlayer) mp.photo = dataUrl; });
       save();
@@ -6656,6 +6656,8 @@ function changeCustomPin() {
           el.style.pointerEvents = isAfgevaardigde ? "none" : "";
         });
       });
+        var shareBox = document.getElementById("shareRosterBox");
+      if (shareBox) shareBox.style.display = isAfgevaardigde ? "none" : "flex";
     }
 
     window.startPloegCloudSync = async function() {
@@ -8156,9 +8158,21 @@ function changeCustomPin() {
     }
 
     // 1. Toon per andere ploeg een eigen vinkje onder 'Actieve ploeg'
-    function bouwDeelVinkjeUI() {
+        function bouwDeelVinkjeUI() {
       var profSel = document.getElementById("teamProfileSelect");
       if (!profSel || !profSel.parentNode) return;
+
+      var actiefProf = haalActiefProfiel();
+      var isAfgevaardigde = (actiefProf && actiefProf.cloudSync && actiefProf.cloudSync.role === "delegate") ||
+                            localStorage.getItem("submanager_is_trainer_device") !== "true";
+      var bestaandeWrap = document.getElementById("shareRosterBox");
+      if (isAfgevaardigde) {
+        if (bestaandeWrap) bestaandeWrap.style.display = "none";
+        return;
+      }
+
+      var wrap = document.getElementById("shareRosterBox");
+
 
       var wrap = document.getElementById("shareRosterBox");
       if (!wrap) {
@@ -10380,7 +10394,7 @@ function changeCustomPin() {
       }
     };
 
-    // Koppel aan opslaan
+       // Koppel aan opslaan (snel: na 0,6 seconde doorsturen)
     if (typeof save === "function") {
       var origSaveAdminVault = save;
       save = function() {
@@ -10388,7 +10402,7 @@ function changeCustomPin() {
         if (isAdminToestel() && getAdminSecret() && !isAdminPulling) {
           localStorage.setItem("submanager_admin_vault_ts", String(Date.now()));
           clearTimeout(adminPushTimer);
-          adminPushTimer = setTimeout(function() { window.pushAdminVault(false); }, 2500);
+          adminPushTimer = setTimeout(function() { window.pushAdminVault(false); }, 600);
         }
       };
     }
@@ -10402,12 +10416,12 @@ function changeCustomPin() {
         await origPinVault();
         if (isAdminToestel() && getypteCode) {
           localStorage.setItem("submanager_admin_secret", getypteCode);
-          setTimeout(function() { window.pullAdminVault(true, false); }, 300);
+          setTimeout(function() { window.pullAdminVault(true, false); }, 200);
         }
       };
     }
 
-    // Voeg directe knoppen toe onder ☰ -> ⚙️ Instellingen zodat je altijd handmatig kunt syncen
+    // Voeg directe knoppen toe onder ☰ -> ⚙️ Instellingen
     function voegAdminVaultKnoppenToe() {
       var settingsView = document.getElementById("menuSettingsView");
       if (!settingsView || document.getElementById("adminVaultPullBtn")) return;
@@ -10443,13 +10457,175 @@ function changeCustomPin() {
     voegAdminVaultKnoppenToe();
     window.addEventListener("load", function() {
       voegAdminVaultKnoppenToe();
-      setTimeout(function() { window.pullAdminVault(false, false); }, 800);
+      setTimeout(function() { window.pullAdminVault(false, false); }, 300);
     });
     document.addEventListener("visibilitychange", function() {
       if (document.visibilityState === "visible") {
         window.pullAdminVault(false, false);
       }
     });
+
+    // Controleer ook terwijl de app openstaat elke 8 seconden op wijzigingen van je andere toestel
+    setInterval(function() {
+      if (document.visibilityState === "visible" && isAdminToestel()) {
+        window.pullAdminVault(false, false);
+      }
+    }, 8000);
+  })();
+</script>
+<script>
+  // === AUTOMATISCH DOORSYNCHRONISEREN NAAR ALLE GEKOPPELDE CLOUD-PLOEGEN (SHAREDTEAMS) ===
+  (function() {
+    var pr = window.location.protocol + "//";
+    var DB_URL = pr + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var linkedPushTimer = null;
+
+    async function pushAlleGekoppeldeSharedTeams() {
+      if (typeof state === "undefined" || !state.teamProfiles || !state.activeTeamId) return;
+      if (state.clock && state.clock.running) return;
+
+      var actief = state.teamProfiles[state.activeTeamId];
+      if (!actief || !Array.isArray(actief.linkedTeams) || actief.linkedTeams.length === 0) return;
+
+      // Zorg eerst dat de actieve ploeg zelf up-to-date is
+      if (typeof syncActiveProfileFromState === "function") syncActiveProfileFromState();
+
+      // Loop door alle andere ploegen die met deze ploeg gekoppeld zijn
+      for (var i = 0; i < actief.linkedTeams.length; i++) {
+        var targetId = actief.linkedTeams[i];
+        var targetProf = state.teamProfiles[targetId];
+        if (!targetProf || !targetProf.cloudSync || !targetProf.cloudSync.cloudId) continue;
+
+        // Alleen een trainer of admin mag de gedeelde spelerslijst overschrijven
+        var role = targetProf.cloudSync.role || "admin";
+        if (role === "delegate") continue;
+
+        var cid = targetProf.cloudSync.cloudId;
+        var authCode = targetProf.cloudSync.trainerCode;
+
+        try {
+          var dataToSave = JSON.parse(JSON.stringify(targetProf));
+          delete dataToSave.cloudSync;
+
+          var body = {
+            meta: {
+              name: targetProf.name,
+              trainerCode: targetProf.cloudSync.trainerCode,
+              delegateCode: targetProf.cloudSync.delegateCode,
+              authCode: authCode,
+              updatedAt: Date.now(),
+              updatedBy: role
+            },
+            data: dataToSave
+          };
+
+          var res = await fetch(DB_URL + "/sharedTeams/" + cid + ".json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+
+          if (res.ok) {
+            targetProf.cloudSync.lastSync = Date.now();
+          }
+        } catch (e) {}
+      }
+    }
+
+    // Koppel aan elke opslag-actie (met 1,5 sec vertraging zodat meerdere wijzigingen gebundeld worden)
+    if (typeof save === "function") {
+      var origSaveLinkedPush = save;
+      save = function() {
+        origSaveLinkedPush();
+        clearTimeout(linkedPushTimer);
+        linkedPushTimer = setTimeout(pushAlleGekoppeldeSharedTeams, 1500);
+      };
+    }
+  })();
+</script>
+<script>
+  // === VERBERG ADMIN-KNOPPEN IN HET HAMBURGERMENU VOOR AFGEVAARDIGDEN & MEDE-TRAINERS ===
+  (function() {
+    function filterHamburgerMenuOpRol() {
+      var isEchteAdmin =
+        localStorage.getItem("ksvo_submanager_unlocked") === "true" &&
+        localStorage.getItem("submanager_is_trainer_device") === "true" &&
+        !!localStorage.getItem("submanager_admin_secret");
+
+      var adminAlleenIds = [
+        "adminVaultPullBtn",
+        "adminVaultPushBtn",
+        "adminDeviceStatsBtn",
+        "forceLogoutAllBtn"
+      ];
+
+      adminAlleenIds.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = isEchteAdmin ? "" : "none";
+      });
+
+      var pinBtn = document.querySelector("button[onclick*='changeCustomPin']");
+      if (pinBtn) pinBtn.style.display = isEchteAdmin ? "" : "none";
+    }
+
+    var menuBtn = document.getElementById("hamburgerBtn");
+    if (menuBtn) {
+      menuBtn.addEventListener("click", function() {
+        setTimeout(filterHamburgerMenuOpRol, 20);
+      });
+    }
+    window.addEventListener("load", filterHamburgerMenuOpRol);
+  })();
+</script>
+<script>
+  // === DEFINITIEVE ROL-WEERGAVE & BESCHERMING VOOR AFGEVAARDIGDEN ===
+  (function() {
+    function fixSyncBalkEnRechtenVoorAfgevaardigde() {
+      var box = document.getElementById("cloudSyncBox");
+      if (!box || typeof state === "undefined" || !state.teamProfiles) return;
+
+      var prof = state.teamProfiles[state.activeTeamId] || {};
+      var sync = prof.cloudSync || null;
+      if (!sync) return;
+
+      var isTrainerDevice = localStorage.getItem("submanager_is_trainer_device") === "true";
+      var effectieveRol = isTrainerDevice ? sync.role : "delegate";
+      var isAfgevaardigde = (effectieveRol === "delegate");
+
+      // 1. Pas het rollabel in de blauwe balk aan
+      var headerSpan = box.querySelector("span[style*='font-weight:800']");
+      if (headerSpan) {
+        var rolLabel = effectieveRol === "admin"
+          ? "👑 Administrator"
+          : (effectieveRol === "trainer" ? "📋 Mede-trainer" : "⏱️ Afgevaardigde (Beperkt)");
+        headerSpan.textContent = "☁️ Gesyncte ploeg · " + rolLabel;
+      }
+
+      // 2. Verberg geheime codes en 'Codes delen' als het geen Admin is
+      var codesDiv = box.querySelector("div[style*='background:#ffffff']");
+      if (codesDiv) codesDiv.style.display = (effectieveRol === "admin") ? "block" : "none";
+
+      var shareCodesBtn = box.querySelector("button[onclick*='deelSyncCodesViaWhatsapp']");
+      if (shareCodesBtn) shareCodesBtn.style.display = (effectieveRol === "admin") ? "" : "none";
+
+      // 3. Verberg 'Ontkoppelen' en het roze 'Delen met'-vakje voor afgevaardigden
+      var unpairBtn = box.querySelector("button[onclick*='ontkoppelPloegCloud']");
+      if (unpairBtn) unpairBtn.style.display = isAfgevaardigde ? "none" : "";
+
+      var shareRosterBox = document.getElementById("shareRosterBox");
+      if (shareRosterBox) shareRosterBox.style.display = isAfgevaardigde ? "none" : "flex";
+    }
+
+    if (typeof render === "function") {
+      var origRenderFixRole = render;
+      render = function() {
+        origRenderFixRole();
+        fixSyncBalkEnRechtenVoorAfgevaardigde();
+      };
+    }
+
+    window.addEventListener("load", fixSyncBalkEnRechtenVoorAfgevaardigde);
+    setTimeout(fixSyncBalkEnRechtenVoorAfgevaardigde, 400);
   })();
 </script>
 
