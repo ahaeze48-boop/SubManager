@@ -3168,7 +3168,7 @@
     applyTranslations();
   })();
 
-  // === 4. AUTOMATISCHE GITHUB-UPDATE CHECK & POP-UP (#updateModal) ===
+  // === 4. AUTOMATISCHE GITHUB-UPDATE CHECK (DIRECT BIJ OPENEN & OP ACHTERGROND) ===
   (function() {
     var huidigeVersieTijd = "";
     var nieuwVersieNr = localStorage.getItem("submanager_auto_version") || "1.0";
@@ -3180,6 +3180,50 @@
       if (m) m.style.display = "none";
     };
 
+    function voerUpdateUit(lastMod) {
+      var opgeslagenVersie = parseFloat(localStorage.getItem("submanager_auto_version") || "1.0");
+      nieuwVersieNr = (opgeslagenVersie + 0.1).toFixed(1);
+      localStorage.setItem("submanager_auto_version", nieuwVersieNr);
+      localStorage.setItem("submanager_last_modified", lastMod);
+      localStorage.setItem("submanager_pending_time", lastMod);
+      localStorage.setItem("submanager_just_updated", "true");
+      window.location.reload(true);
+    }
+
+    function toonUpdateBanner(lastMod) {
+      if (document.getElementById("liveUpdateBanner")) return;
+      var banner = document.createElement("div");
+      banner.id = "liveUpdateBanner";
+      banner.className = "no-print";
+      banner.style.cssText = "background:#2563eb; color:#fff; padding:10px 14px; border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:800; font-size:0.88rem; box-shadow:0 4px 12px rgba(37,99,235,0.35); cursor:pointer;";
+      banner.innerHTML = '<span>🚀 Nieuwe versie beschikbaar!</span><span style="background:#fff; color:#1d4ed8; padding:4px 10px; border-radius:8px; font-size:0.8rem;">Nu bijwerken</span>';
+      banner.onclick = function() { voerUpdateUit(lastMod); };
+      var header = document.querySelector(".header-bar");
+      if (header && header.parentNode) header.parentNode.insertBefore(banner, header.nextSibling);
+    }
+
+    function checkVoorNieuweUpdate() {
+      if (window.location.protocol.indexOf("http") !== 0 || document.hidden) return;
+      fetch(window.location.href.split("?")[0] + "?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
+        .then(function(res) {
+          var lastMod = res.headers.get("Last-Modified");
+          if (!lastMod) return;
+          huidigeVersieTijd = lastMod;
+          var vorigeTijd = localStorage.getItem("submanager_last_modified");
+
+          if (vorigeTijd && vorigeTijd !== lastMod) {
+            if (typeof state !== "undefined" && state.clock && state.clock.running) {
+              toonUpdateBanner(lastMod);
+            } else {
+              voerUpdateUit(lastMod);
+            }
+          } else if (!vorigeTijd) {
+            localStorage.setItem("submanager_last_modified", lastMod);
+            localStorage.setItem("submanager_auto_version", "1.0");
+          }
+        }).catch(function() {});
+    }
+
     window.addEventListener("load", function() {
       if (localStorage.getItem("submanager_just_updated") === "true") {
         huidigeVersieTijd = localStorage.getItem("submanager_pending_time") || "";
@@ -3188,33 +3232,18 @@
           var modal = document.getElementById("updateModal");
           if (badge) badge.textContent = "Versie " + nieuwVersieNr;
           if (modal) modal.style.display = "flex";
-        }, 1800);
+        }, 1500);
       }
-
-      if (window.location.protocol.indexOf("http") !== 0) return;
-
-      fetch(window.location.href.split("?")[0] + "?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
-        .then(function(res) {
-          var lastMod = res.headers.get("Last-Modified");
-          if (!lastMod) return;
-          huidigeVersieTijd = lastMod;
-          var vorigeTijd = localStorage.getItem("submanager_last_modified");
-          var opgeslagenVersie = parseFloat(localStorage.getItem("submanager_auto_version") || "1.0");
-
-          if (vorigeTijd && vorigeTijd !== lastMod) {
-            nieuwVersieNr = (opgeslagenVersie + 0.1).toFixed(1);
-            localStorage.setItem("submanager_auto_version", nieuwVersieNr);
-            localStorage.setItem("submanager_last_modified", lastMod);
-            localStorage.setItem("submanager_pending_time", lastMod);
-            localStorage.setItem("submanager_just_updated", "true");
-            window.location.reload(true);
-          } else if (!vorigeTijd) {
-            localStorage.setItem("submanager_last_modified", lastMod);
-            localStorage.setItem("submanager_auto_version", "1.0");
-          }
-        }).catch(function() {});
+      checkVoorNieuweUpdate();
     });
+
+    document.addEventListener("visibilitychange", function() {
+      if (!document.hidden) checkVoorNieuweUpdate();
+    });
+
+    setInterval(checkVoorNieuweUpdate, 30000);
   })();
+
 </script>
 
 </body>
