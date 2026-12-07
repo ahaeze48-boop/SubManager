@@ -10392,40 +10392,71 @@ function changeCustomPin() {
     }
 
     // 1. Stuur alle ploegen + instellingen van de Admin naar Firebase
-    window.pushAdminVault = async function() {
+    window.pushAdminVault = async function(toonMelding) {
       var sec = getAdminSecret();
-      if (!isAdminToestel() || !sec || isAdminPulling || typeof state === "undefined") return;
+      if (!isAdminToestel() || !sec || isAdminPulling || typeof state === "undefined") {
+        if (toonMelding) alert("⚠️ Log eerst uit en opnieuw in met je Admin-code om de cloud-sleutel te activeren.");
+        return;
+      }
       if (state.clock && state.clock.running) return;
 
       if (typeof syncActiveProfileFromState === "function") syncActiveProfileFromState();
 
+      // VEILIGHEID: Stuur NOOIT een lege app naar de cloud
+      var profiles = state.teamProfiles || {};
+      var totaalSpelers = Object.keys(profiles).reduce(function(sum, k) {
+        return sum + ((profiles[k].squad || []).length);
+      }, 0);
+      if (totaalSpelers === 0 && Object.keys(profiles).length <= 1) {
+        if (toonMelding) alert("⚠️ Je huidige app is leeg (0 spelers). Uploaden geblokkeerd om je cloud-data te beschermen.");
+        return;
+      }
+
       var payload = {
         updatedAt: Date.now(),
         activeTeamId: state.activeTeamId || "team_1",
-        teamProfiles: state.teamProfiles || {},
+        teamProfiles: profiles,
         customFormations: state.customFormations || { "5v5": {}, "8v8": {}, "11v11": {} }
       };
 
       try {
-        await fetch(DB_URL + "/adminVault/" + encodeURIComponent(sec) + ".json", {
+        var res = await fetch(DB_URL + "/adminVault/" + encodeURIComponent(sec) + ".json", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-      } catch (e) {}
+        if (!res.ok) throw new Error("Firebase weigerde toegang (controleer Admin-code)");
+        localStorage.setItem("submanager_admin_vault_ts", String(payload.updatedAt));
+        if (toonMelding) alert("✅ Alle Admin-ploegen (" + Object.keys(profiles).length + ") zijn veilig doorgestuurd naar de cloud!");
+      } catch (e) {
+        if (toonMelding) alert("⚠️ Fout bij doorsturen: " + e.message);
+      }
     };
 
     // 2. Haal alle ploegen op vanuit Firebase naar dit toestel
-    window.pullAdminVault = async function(forceer) {
+    window.pullAdminVault = async function(forceer, toonMelding) {
       var sec = getAdminSecret();
-      if (!isAdminToestel() || !sec || typeof state === "undefined") return;
+      if (!isAdminToestel() || !sec || typeof state === "undefined") {
+        if (toonMelding) alert("⚠️ Log eerst uit en opnieuw in met je Admin-code om de cloud-sleutel te activeren.");
+        return;
+      }
       if (state.clock && state.clock.running) return;
 
       try {
         var resp = await fetch(DB_URL + "/adminVault/" + encodeURIComponent(sec) + ".json?t=" + Date.now());
-        if (!resp.ok) return;
+        if (!resp.ok) throw new Error("Kon kluis niet openen (controleer Admin-code)");
         var vault = await resp.json();
-        if (!vault || !vault.teamProfiles) return;
+        if (!vault || !vault.teamProfiles) {
+          if (toonMelding) alert("ℹ️ Er staan nog geen bewaarde ploegen in de Admin-kluis.");
+          return;
+        }
+
+        // VEILIGHEID: Haal nooit een lege kluis binnen
+        var cloudProfiles = vault.teamProfiles || {};
+        var cloudSpelers = Object.keys(cloudProfiles).reduce(function(sum, k) {
+          return sum + ((cloudProfiles[k].squad || []).length);
+        }, 0);
+        if (cloudSpelers === 0 && Object.keys(cloudProfiles).length <= 1) return;
 
         var lokaleTijd = Number(localStorage.getItem("submanager_admin_vault_ts") || 0);
         var heeftLokaleSpelers = (state.squad && state.squad.length > 0) ||
@@ -10448,7 +10479,9 @@ function changeCustomPin() {
         localStorage.setItem("submanager_admin_vault_ts", String(vault.updatedAt || Date.now()));
         if (typeof save === "function") save();
         if (typeof render === "function") render();
+        if (toonMelding) alert("✅ Alle ploegen (" + Object.keys(cloudProfiles).length + ") zijn binnengehaald vanuit de cloud!");
       } catch (e) {
+        if (toonMelding) alert("⚠️ Fout bij ophalen: " + e.message);
       } finally {
         isAdminPulling = false;
       }
@@ -10462,7 +10495,7 @@ function changeCustomPin() {
         if (isAdminToestel() && getAdminSecret() && !isAdminPulling) {
           localStorage.setItem("submanager_admin_vault_ts", String(Date.now()));
           clearTimeout(adminPushTimer);
-          adminPushTimer = setTimeout(window.pushAdminVault, 2500);
+          adminPushTimer = setTimeout(function() { window.pushAdminVault(false); }, 2500);
         }
       };
     }
@@ -10476,17 +10509,52 @@ function changeCustomPin() {
         await origPinVault();
         if (isAdminToestel() && getypteCode) {
           localStorage.setItem("submanager_admin_secret", getypteCode);
-          setTimeout(function() { window.pullAdminVault(true); }, 300);
+          setTimeout(function() { window.pullAdminVault(true, false); }, 300);
         }
       };
     }
 
+    // Voeg directe knoppen toe onder ☰ -> ⚙️ Instellingen zodat je altijd handmatig kunt syncen
+    function voegAdminVaultKnoppenToe() {
+      var settingsView = document.getElementById("menuSettingsView");
+      if (!settingsView || document.getElementById("adminVaultPullBtn")) return;
+      var lijst = settingsView.querySelector("div:last-child");
+      if (!lijst) return;
+
+      var pullBtn = document.createElement("button");
+      pullBtn.id = "adminVaultPullBtn";
+      pullBtn.type = "button";
+      pullBtn.className = "btn-outline btn-sm";
+      pullBtn.style.cssText = "width:100%; text-align:left; font-weight:800; color:#1d4ed8 !important;";
+      pullBtn.innerHTML = "☁️⬇️ Alle ploegen ophalen (Admin)";
+      pullBtn.onclick = function() {
+        if (typeof toggleHamburgerMenu === "function") toggleHamburgerMenu();
+        window.pullAdminVault(true, true);
+      };
+
+      var pushBtn = document.createElement("button");
+      pushBtn.id = "adminVaultPushBtn";
+      pushBtn.type = "button";
+      pushBtn.className = "btn-outline btn-sm";
+      pushBtn.style.cssText = "width:100%; text-align:left; font-weight:800; color:#15803d !important;";
+      pushBtn.innerHTML = "☁️⬆️ Alle ploegen doorsturen (Admin)";
+      pushBtn.onclick = function() {
+        if (typeof toggleHamburgerMenu === "function") toggleHamburgerMenu();
+        window.pushAdminVault(true);
+      };
+
+      lijst.insertBefore(pushBtn, lijst.firstChild);
+      lijst.insertBefore(pullBtn, lijst.firstChild);
+    }
+
+    voegAdminVaultKnoppenToe();
     window.addEventListener("load", function() {
-      setTimeout(function() { window.pullAdminVault(false); }, 800);
+      voegAdminVaultKnoppenToe();
+      setTimeout(function() { window.pullAdminVault(false, false); }, 800);
     });
     document.addEventListener("visibilitychange", function() {
       if (document.visibilityState === "visible") {
-        window.pullAdminVault(false);
+        window.pullAdminVault(false, false);
       }
     });
   })();
