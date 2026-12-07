@@ -123,11 +123,13 @@
     padding: 15px; margin-bottom: 12px; box-shadow: var(--shadow);
     border: 1px solid var(--border); border-top: 4px solid var(--primary);
   }
-  summary {
+    summary {
     font-weight: 800; cursor: pointer; font-size: 1.05rem; list-style: none;
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
     color: var(--ink); min-height: 32px; padding-right: 46px;
   }
+  summary::after { margin-left: auto; }
+
   summary::-webkit-details-marker { display: none; }
   summary::after { content: "⌄"; font-size: 1.2rem; color: var(--primary); }
   details[open] summary::after { content: "⌃"; }
@@ -813,7 +815,10 @@
     ensureTeamProfiles();
     var prof = state.teamProfiles[state.activeTeamId];
     if (!prof) return;
-    if (state.settings.ourTeam && state.settings.ourTeam.trim() && state.settings.ourTeam !== "Wij") prof.name = state.settings.ourTeam.trim();
+        if (!isPullingFromCloud && state.settings.ourTeam && state.settings.ourTeam.trim() && state.settings.ourTeam !== "Wij") {
+      prof.name = state.settings.ourTeam.trim();
+    }
+
     prof.squad = JSON.parse(JSON.stringify(state.squad || []));
     prof.trainers = JSON.parse(JSON.stringify(state.trainers || []));
     prof.opponents = JSON.parse(JSON.stringify(state.opponents || []));
@@ -1251,11 +1256,13 @@
       var heeftLokaal = (state.squad && state.squad.length > 0) || Object.keys(state.teamProfiles || {}).length > 1;
       if (!forceer && heeftLokaal && vault.updatedAt <= lokaleTijd) return;
 
-      isPullingFromCloud = true;
+            isPullingFromCloud = true;
+      var huidigeId = state.activeTeamId;
       state.teamProfiles = JSON.parse(JSON.stringify(vault.teamProfiles));
       if (vault.customFormations) { state.customFormations = vault.customFormations; mergeCustomFormations(); }
-      var doelId = state.teamProfiles[vault.activeTeamId] ? vault.activeTeamId : Object.keys(state.teamProfiles)[0];
+      var doelId = state.teamProfiles[huidigeId] ? huidigeId : (state.teamProfiles[vault.activeTeamId] ? vault.activeTeamId : Object.keys(state.teamProfiles)[0]);
       loadProfileIntoState(doelId);
+
       localStorage.setItem("submanager_admin_vault_ts", String(vault.updatedAt || Date.now()));
       save(true); render();
       if (toonMelding) alert("✅ Alle ploegen (" + Object.keys(state.teamProfiles).length + ") opgehaald!");
