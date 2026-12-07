@@ -1316,27 +1316,67 @@
     } catch (e) {}
   }
 
-   async function bekijkActieveToestellenAdmin() {
+  async function bekijkActieveToestellenAdmin() {
     if (!isAdminDevice()) { alert("⛔ Alleen zichtbaar voor de Administrator."); return; }
     try {
       var resp = await fetch(FIREBASE_DB_URL + "/activeDevices.json?t=" + Date.now());
       var data = (resp.ok ? await resp.json() : {}) || {};
-      var lijst = Object.keys(data).map(function (k) { return data[k]; }).sort(function (a, b) { return (b.lastSeen || 0) - (a.lastSeen || 0); });
-      var instCount = lijst.filter(function (d) { return d.installed; }).length;
-      var regels = lijst.map(function (d, i) {
+      var nu = Date.now();
+      var eenUur = 60 * 60 * 1000;
+      var eenDag = 24 * eenUur;
+
+      // Filter toestellen ouder dan 24 uur er automatisch uit
+      var recenteLijst = [];
+      Object.keys(data).forEach(function (k) {
+        var d = data[k];
+        if (!d) return;
+        if (d.lastSeen && (nu - d.lastSeen) <= eenDag) {
+          recenteLijst.push(d);
+        } else {
+          // Oude vermelding op achtergrond opruimen
+          fetch(FIREBASE_DB_URL + "/activeDevices/" + k + ".json", { method: "DELETE" }).catch(function () {});
+        }
+      });
+
+      recenteLijst.sort(function (a, b) { return (b.lastSeen || 0) - (a.lastSeen || 0); });
+      var instCount = recenteLijst.filter(function (d) { return d.installed; }).length;
+
+      var regels = recenteLijst.map(function (d, i) {
+        var diff = nu - (d.lastSeen || 0);
+        var statusBol = diff <= eenUur ? "🟢" : "🟡";
         var t = d.lastSeen ? new Date(d.lastSeen).toLocaleString("nl-BE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?";
-        return (i + 1) + ". " + d.os + " (" + (d.installed ? "📲 App" : "🌐 Browser") + ") · " + (d.team || "-") + " · " + (d.role || "-") + " (" + t + ")";
+        return statusBol + " " + (i + 1) + ". " + d.os + " (" + (d.installed ? "📲 App" : "🌐 Browser") + ") · " + (d.team || "-") + " · " + (d.role || "-") + " (" + t + ")";
       }).join("\n");
 
-      var tekst = "📊 ACTIEVE TOESTELLEN (" + lijst.length + ")\n📲 Op startscherm: " + instCount + " van " + lijst.length + "\n--------------------\n" + (regels || "Nog geen toestellen.") + "\n\n🔄 Klik op OK om deze lijst te wissen (opnieuw te tellen), of Annuleren om te sluiten.";
-      if (lijst.length > 0 && confirm(tekst)) {
-        await fetch(FIREBASE_DB_URL + "/activeDevices.json", { method: "DELETE" });
+      var tekst = "📊 ACTIEVE TOESTELLEN LAATSTE 24U (" + recenteLijst.length + ")\n" +
+                  "🟢 Laatste uur actief   🟡 Eerder vandaag\n" +
+                  "📲 Op startscherm: " + instCount + " van " + recenteLijst.length + "\n" +
+                  "--------------------\n" +
+                  (regels || "Geen actieve toestellen in de laatste 24 uur.") +
+                  "\n\n🔄 Klik op OK om deze lijst nu leeg te maken, of Annuleren om te sluiten.";
+
+      if (recenteLijst.length > 0 && confirm(tekst)) {
+        var delRes = await fetch(FIREBASE_DB_URL + "/activeDevices.json", { method: "DELETE" });
+        // Fallback als DELETE geblokkeerd wordt door Firebase rules
+        if (!delRes.ok) {
+          delRes = await fetch(FIREBASE_DB_URL + "/activeDevices.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({})
+          });
+        }
+        if (!delRes.ok) {
+          alert("⚠️ Firebase blokkeert het wissen (Foutcode " + delRes.status + "). Pas in je Firebase Console onder 'Realtime Database -> Rules' de schrijfrechten voor 'activeDevices' aan.");
+          return;
+        }
         await registerDeviceActivity();
-        alert("✅ De toestellenlijst is gewist! Actieve toestellen melden zich vanzelf weer aan zodra ze de app openen.");
-      } else if (lijst.length === 0) {
+        alert("✅ De toestellenlijst is gewist! Alleen jouw eigen toestel staat er nu nog in.");
+      } else if (recenteLijst.length === 0) {
         alert(tekst.split("\n\n🔄")[0]);
       }
-    } catch (e) { alert("⚠️ Kon toestellen niet ophalen."); }
+    } catch (e) {
+      alert("⚠️ Kon toestellen niet ophalen: " + e.message);
+    }
   }
 
 
@@ -2827,7 +2867,8 @@
     window.addEventListener("focus", function () { document.body.classList.remove("privacy-blur"); });
     document.addEventListener("visibilitychange", function () {
       document.body.classList.toggle("privacy-blur", document.hidden);
-      if (!document.hidden) { checkSessionValidity(); pullPloegUitCloud(false); if (isAdminDevice()) pullAdminVault(false, false); }
+      if (!document.hidden) { registerDeviceActivity(); checkSessionValidity(); pullPloegUitCloud(false); if (isAdminDevice()) pullAdminVault(false, false); }
+
     });
     document.addEventListener("keydown", function (e) {
       var k = (e.key || "").toUpperCase();
