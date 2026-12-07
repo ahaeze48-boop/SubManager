@@ -1119,6 +1119,31 @@
       alert("✅ Ploeg gedeeld!\n\nCode Mede-trainer: " + trCode + "\nCode Afgevaardigde: " + afCode);
     }
   }
+  async function laadGekoppeldeCloudPloegenMee(hoofdData, rol) {
+    var ids = (hoofdData && hoofdData.linkedCloudIds) || [];
+    for (var i = 0; i < ids.length; i++) {
+      var lCid = ids[i];
+      try {
+        var r = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + lCid + ".json?t=" + Date.now());
+        var lTeam = r.ok ? await r.json() : null;
+        if (!lTeam || !lTeam.data) continue;
+        var exKey = Object.keys(state.teamProfiles || {}).find(function (k) {
+          return state.teamProfiles[k].cloudSync && state.teamProfiles[k].cloudSync.cloudId === lCid;
+        });
+        var tId = exKey || ("team_" + Date.now() + "_" + i);
+        var pData = JSON.parse(JSON.stringify(lTeam.data));
+        pData.cloudSync = { cloudId: lCid, role: rol, trainerCode: lTeam.meta.trainerCode, delegateCode: lTeam.meta.delegateCode, lastSync: Date.now() };
+        state.teamProfiles[tId] = pData;
+      } catch (e) {}
+    }
+    var alleCloudIds = Object.keys(state.teamProfiles || {});
+    alleCloudIds.forEach(function (k) {
+      if (state.teamProfiles[k].cloudSync) {
+        state.teamProfiles[k].linkedTeams = alleCloudIds.filter(function (other) { return other !== k && state.teamProfiles[other].cloudSync; });
+      }
+    });
+  }
+
   async function koppelBestaandePloegMetCode() {
     var code = prompt("Voer de koppelcode in (bijv. TR-A8K2 of AF-9M4P):");
     if (!code) return;
@@ -1155,6 +1180,11 @@
       var bestaand = curResp.ok ? await curResp.json() : null;
       var dataToSave = JSON.parse(JSON.stringify(prof));
       delete dataToSave.cloudSync;
+              dataToSave.linkedCloudIds = (prof.linkedTeams || []).map(function (tid) {
+        var tp = state.teamProfiles[tid];
+        return (tp && tp.cloudSync && tp.cloudSync.cloudId) ? tp.cloudSync.cloudId : null;
+      }).filter(Boolean);
+
 
       if (role === "delegate" && bestaand && bestaand.data) {
         var merged = JSON.parse(JSON.stringify(bestaand.data));
@@ -3251,6 +3281,89 @@
     setInterval(checkVoorNieuweUpdate, 30000);
   })();
 
+</script>
+<script>
+  // === AUTOMATISCH MEELADEN VAN GEKOPPELDE PLOEGEN VOOR MEDE-TRAINERS ===
+  (function() {
+    var origPush = window.pushPloegNaarCloud;
+    window.pushPloegNaarCloud = async function(toonMelding, targetProfile) {
+      var prof = targetProfile || (state.teamProfiles && state.teamProfiles[state.activeTeamId]);
+      if (prof && prof.cloudSync) {
+        prof.linkedCloudIds = (prof.linkedTeams || []).map(function(tid) {
+          var tp = state.teamProfiles[tid];
+          return (tp && tp.cloudSync && tp.cloudSync.cloudId) ? tp.cloudSync.cloudId : null;
+        }).filter(Boolean);
+      }
+      return origPush ? await origPush(toonMelding, targetProfile) : false;
+    };
+
+    async function haalAlleGekoppeldePloegenOp() {
+      if (typeof state === "undefined" || !state.teamProfiles) return;
+      var actief = state.teamProfiles[state.activeTeamId];
+      if (!actief || !actief.cloudSync) return;
+
+      var ids = actief.linkedCloudIds || [];
+      if (ids.length === 0) return;
+
+      var rol = (typeof isTrainerDevice === "function" && isTrainerDevice()) ? "trainer" : "delegate";
+      var toegevoegd = false;
+
+      for (var i = 0; i < ids.length; i++) {
+        var cid = ids[i];
+        var bestaatAl = Object.keys(state.teamProfiles).some(function(k) {
+          return state.teamProfiles[k].cloudSync && state.teamProfiles[k].cloudSync.cloudId === cid;
+        });
+        if (bestaatAl) continue;
+
+        try {
+          var r = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json?t=" + Date.now());
+          var cTeam = r.ok ? await r.json() : null;
+          if (!cTeam || !cTeam.data) continue;
+
+          var newId = "team_" + Date.now() + "_" + i;
+          var pData = JSON.parse(JSON.stringify(cTeam.data));
+          pData.cloudSync = {
+            cloudId: cid,
+            role: rol,
+            trainerCode: cTeam.meta.trainerCode,
+            delegateCode: cTeam.meta.delegateCode,
+            lastSync: Date.now()
+          };
+          state.teamProfiles[newId] = pData;
+          toegevoegd = true;
+        } catch (e) {}
+      }
+
+      if (toegevoegd) {
+        var alleKeys = Object.keys(state.teamProfiles);
+        alleKeys.forEach(function(k) {
+          if (state.teamProfiles[k].cloudSync) {
+            state.teamProfiles[k].linkedTeams = alleKeys.filter(function(x) {
+              return x !== k && state.teamProfiles[x].cloudSync;
+            });
+          }
+        });
+        if (typeof save === "function") save(true);
+        if (typeof render === "function") render();
+      }
+    }
+
+    var origPin = window.checkKsvoPin;
+    window.checkKsvoPin = async function() {
+      if (origPin) await origPin();
+      setTimeout(haalAlleGekoppeldePloegenOp, 400);
+    };
+
+    var origKoppel = window.koppelBestaandePloegMetCode;
+    window.koppelBestaandePloegMetCode = async function() {
+      if (origKoppel) await origKoppel();
+      setTimeout(haalAlleGekoppeldePloegenOp, 400);
+    };
+
+    window.addEventListener("load", function() {
+      setTimeout(haalAlleGekoppeldePloegenOp, 1200);
+    });
+  })();
 </script>
 
 </body>
