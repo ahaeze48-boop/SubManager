@@ -10374,6 +10374,123 @@ function changeCustomPin() {
     });
   })();
 </script>
+<script>
+  // === AUTOMATISCHE ADMIN CLOUD-BACKUP (ALLE PLOEGEN IN 1 KEER SYNCHRONISEREN) ===
+  (function() {
+    var pr = window.location.protocol + "//";
+    var DB_URL = pr + "submanager-d7fd0-default-rtdb.europe-west1.firebasedatabase.app";
+    var adminPushTimer = null;
+    var isAdminPulling = false;
+
+    function isAdminToestel() {
+      return localStorage.getItem("ksvo_submanager_unlocked") === "true" &&
+             localStorage.getItem("submanager_is_trainer_device") === "true";
+    }
+
+    function getAdminSecret() {
+      return localStorage.getItem("submanager_admin_secret") || "";
+    }
+
+    // 1. Stuur alle ploegen + instellingen van de Admin naar Firebase
+    window.pushAdminVault = async function() {
+      var sec = getAdminSecret();
+      if (!isAdminToestel() || !sec || isAdminPulling || typeof state === "undefined") return;
+      if (state.clock && state.clock.running) return;
+
+      if (typeof syncActiveProfileFromState === "function") syncActiveProfileFromState();
+
+      var payload = {
+        updatedAt: Date.now(),
+        activeTeamId: state.activeTeamId || "team_1",
+        teamProfiles: state.teamProfiles || {},
+        customFormations: state.customFormations || { "5v5": {}, "8v8": {}, "11v11": {} }
+      };
+
+      try {
+        await fetch(DB_URL + "/adminVault/" + encodeURIComponent(sec) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    };
+
+    // 2. Haal alle ploegen op vanuit Firebase naar dit toestel
+    window.pullAdminVault = async function(forceer) {
+      var sec = getAdminSecret();
+      if (!isAdminToestel() || !sec || typeof state === "undefined") return;
+      if (state.clock && state.clock.running) return;
+
+      try {
+        var resp = await fetch(DB_URL + "/adminVault/" + encodeURIComponent(sec) + ".json?t=" + Date.now());
+        if (!resp.ok) return;
+        var vault = await resp.json();
+        if (!vault || !vault.teamProfiles) return;
+
+        var lokaleTijd = Number(localStorage.getItem("submanager_admin_vault_ts") || 0);
+        var heeftLokaleSpelers = (state.squad && state.squad.length > 0) ||
+          Object.keys(state.teamProfiles || {}).length > 1;
+
+        if (!forceer && heeftLokaleSpelers && vault.updatedAt <= lokaleTijd) return;
+
+        isAdminPulling = true;
+        state.teamProfiles = vault.teamProfiles;
+        if (vault.customFormations) state.customFormations = vault.customFormations;
+
+        var doelId = (vault.activeTeamId && state.teamProfiles[vault.activeTeamId])
+          ? vault.activeTeamId
+          : Object.keys(state.teamProfiles)[0];
+
+        if (doelId && typeof loadProfileIntoState === "function") {
+          loadProfileIntoState(doelId);
+        }
+
+        localStorage.setItem("submanager_admin_vault_ts", String(vault.updatedAt || Date.now()));
+        if (typeof save === "function") save();
+        if (typeof render === "function") render();
+      } catch (e) {
+      } finally {
+        isAdminPulling = false;
+      }
+    };
+
+    // Koppel aan opslaan
+    if (typeof save === "function") {
+      var origSaveAdminVault = save;
+      save = function() {
+        origSaveAdminVault();
+        if (isAdminToestel() && getAdminSecret() && !isAdminPulling) {
+          localStorage.setItem("submanager_admin_vault_ts", String(Date.now()));
+          clearTimeout(adminPushTimer);
+          adminPushTimer = setTimeout(window.pushAdminVault, 2500);
+        }
+      };
+    }
+
+    // Onthoud de Admin-code zodra je inlogt op het startscherm
+    if (typeof window.checkKsvoPin === "function") {
+      var origPinVault = window.checkKsvoPin;
+      window.checkKsvoPin = async function() {
+        var field = document.getElementById("pinField");
+        var getypteCode = field ? field.value.trim() : "";
+        await origPinVault();
+        if (isAdminToestel() && getypteCode) {
+          localStorage.setItem("submanager_admin_secret", getypteCode);
+          setTimeout(function() { window.pullAdminVault(true); }, 300);
+        }
+      };
+    }
+
+    window.addEventListener("load", function() {
+      setTimeout(function() { window.pullAdminVault(false); }, 800);
+    });
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible") {
+        window.pullAdminVault(false);
+      }
+    });
+  })();
+</script>
 
 </body>
 </html>
