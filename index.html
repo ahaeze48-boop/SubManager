@@ -1279,7 +1279,7 @@
     } catch (e) {}
   }
 
-  async function bekijkActieveToestellenAdmin() {
+   async function bekijkActieveToestellenAdmin() {
     if (!isAdminDevice()) { alert("⛔ Alleen zichtbaar voor de Administrator."); return; }
     try {
       var resp = await fetch(FIREBASE_DB_URL + "/activeDevices.json?t=" + Date.now());
@@ -1290,9 +1290,18 @@
         var t = d.lastSeen ? new Date(d.lastSeen).toLocaleString("nl-BE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?";
         return (i + 1) + ". " + d.os + " (" + (d.installed ? "📲 App" : "🌐 Browser") + ") · " + (d.team || "-") + " · " + (d.role || "-") + " (" + t + ")";
       }).join("\n");
-      alert("📊 ACTIEVE TOESTELLEN (" + lijst.length + ")\n📲 Op startscherm: " + instCount + " van " + lijst.length + "\n--------------------\n" + (regels || "Nog geen toestellen."));
+
+      var tekst = "📊 ACTIEVE TOESTELLEN (" + lijst.length + ")\n📲 Op startscherm: " + instCount + " van " + lijst.length + "\n--------------------\n" + (regels || "Nog geen toestellen.") + "\n\n🔄 Klik op OK om deze lijst te wissen (opnieuw te tellen), of Annuleren om te sluiten.";
+      if (lijst.length > 0 && confirm(tekst)) {
+        await fetch(FIREBASE_DB_URL + "/activeDevices.json", { method: "DELETE" });
+        await registerDeviceActivity();
+        alert("✅ De toestellenlijst is gewist! Actieve toestellen melden zich vanzelf weer aan zodra ze de app openen.");
+      } else if (lijst.length === 0) {
+        alert(tekst.split("\n\n🔄")[0]);
+      }
     } catch (e) { alert("⚠️ Kon toestellen niet ophalen."); }
   }
+
 
   function showHomeDashboard() {
     currentRoute = "home";
