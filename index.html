@@ -5658,7 +5658,7 @@
 <script>
   // === 17. EENMALIGE 1-PERSOONS TESTLINKS & ADMIN LINK-BEHEER ===
   (function () {
-    var STANDAARD_TEST_CODE = "TEST2026";
+    var STANDAARD_TEST_CODE = "UIT";
 
     window.isDemoSessie = function () {
       return localStorage.getItem("submanager_is_demo_user") === "true";
@@ -5673,7 +5673,7 @@
         var r = await fetch(FIREBASE_DB_URL + "/testPin.json?t=" + Date.now());
         if (r.ok) {
           var val = await r.json();
-          if (val !== null) localStorage.setItem("submanager_server_test_pin", String(val).trim().toUpperCase());
+          localStorage.setItem("submanager_server_test_pin", val ? String(val).trim().toUpperCase() : "UIT");
         }
       } catch (e) {}
     };
@@ -5700,7 +5700,7 @@
       if (typeof origAddTeam17 === "function") origAddTeam17();
     };
 
-      async function controleerEenmaligeDemoCode(code) {
+    async function controleerEenmaligeDemoCode(code) {
       try {
         var url = FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json";
         var r = await fetch(url + "?t=" + Date.now());
@@ -5711,7 +5711,6 @@
         var nu = Date.now();
         var kwartier = 15 * 60 * 1000;
 
-        // 1e keer openen (bv. in WhatsApp): zet 'used: true' en bewaar starttijd
         if (info.used === false) {
           var putRes = await fetch(url, {
             method: "PUT",
@@ -5721,7 +5720,6 @@
           return putRes.ok;
         }
 
-        // 2e browser op hetzelfde toestel (Safari/Chrome) binnen 15 minuten nog toestaan
         if (info.used === true && info.usedAt && (nu - info.usedAt) <= kwartier) {
           return true;
         }
@@ -5731,8 +5729,6 @@
         return false;
       }
     }
-
-
     async function controleerAutoLoginLinks() {
       var hash = window.location.hash || "";
       if (!hash) return;
@@ -5777,16 +5773,22 @@
       }
 
       if (hash.indexOf("#team=") === 0) {
+        var teamCode = decodeURIComponent(hash.replace("#team=", "")).trim().toUpperCase();
         localStorage.removeItem("submanager_is_demo_user");
-        var teamCode = decodeURIComponent(hash.replace("#team=", "")).trim();
-        history.replaceState(null, "", window.location.pathname + window.location.search);
+        localStorage.removeItem("submanager_admin_secret");
+        localStorage.removeItem("submanager_is_trainer_device");
+
         var field = document.getElementById("pinField");
-        if (field && teamCode && typeof checkKsvoPin === "function") {
+        if (field && teamCode && typeof window.checkKsvoPin === "function") {
           field.value = teamCode;
-          await checkKsvoPin();
+          await window.checkKsvoPin();
+          if (localStorage.getItem("ksvo_submanager_unlocked") === "true") {
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+          }
         }
       }
     }
+
     var origCheckPin17 = window.checkKsvoPin;
     window.checkKsvoPin = async function () {
       var field = document.getElementById("pinField");
@@ -5814,10 +5816,16 @@
         return;
       }
 
+      var isPloegCode = /^(TR|AF)-[A-Z0-9]+$/i.test(val);
+      if (isPloegCode && typeof state !== "undefined") {
+        localStorage.removeItem("submanager_admin_secret");
+        localStorage.removeItem("submanager_is_trainer_device");
+        state.teamProfiles = {};
+      }
+
       if (typeof origCheckPin17 === "function") await origCheckPin17();
     };
-
-        window.deelEenmaligeTestLinkAlsAdmin = async function () {
+    window.deelEenmaligeTestLinkAlsAdmin = async function () {
       if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
       var uniekeCode = "ONCE-" + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
 
@@ -5843,7 +5851,6 @@
       }
     };
 
-
     window.deelClubLinkAlsAdmin = function () {
       if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
       var clubCode = (typeof getClubCode === "function") ? getClubCode() : "KSVO2026";
@@ -5860,21 +5867,28 @@
       var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
       if (!prof || !prof.cloudSync) return;
       var baseUrl = window.location.href.split("#")[0].split("?")[0];
+      var code = prof.cloudSync.trainerCode;
       var tekst =
         "⚽ *Submanager — " + prof.name + " (Mede-trainer)*\n\n" +
-        "Tik op deze link om in te loggen als *mede-trainer* van " + prof.name + ":\n\n" +
-        "👑 " + baseUrl + "#team=" + encodeURIComponent(prof.cloudSync.trainerCode);
+        "1️⃣ Open deze link:\n" +
+        "👑 " + baseUrl + "#team=" + encodeURIComponent(code) + "\n\n" +
+        "2️⃣ *Op startscherm zetten (Samsung/Chrome):*\n" +
+        "Tik rechtsboven op *⋮ ➔ Openen in browser*, en kies daarna *Pagina toevoegen aan ➔ Startscherm*.\n" +
+        "🔑 Jouw ploegcode (indien gevraagd): *" + code + "*";
       if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
-
     window.deelEnkelAfgevaardigdeLink = function () {
       var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
       if (!prof || !prof.cloudSync) return;
       var baseUrl = window.location.href.split("#")[0].split("?")[0];
+      var code = prof.cloudSync.delegateCode;
       var tekst =
         "⚽ *Submanager — " + prof.name + " (Afgevaardigde)*\n\n" +
-        "Tik op deze link om in te loggen als *afgevaardigde* van " + prof.name + " (voor klok, wissels & score):\n\n" +
-        "⏱️ " + baseUrl + "#team=" + encodeURIComponent(prof.cloudSync.delegateCode);
+        "1️⃣ Open deze link voor klok, wissels & score van *" + prof.name + "*:\n" +
+        "⏱️ " + baseUrl + "#team=" + encodeURIComponent(code) + "\n\n" +
+        "2️⃣ *Op startscherm zetten (Samsung/Chrome):*\n" +
+        "Tik rechtsboven op *⋮ ➔ Openen in browser*, en kies daarna *Pagina toevoegen aan ➔ Startscherm*.\n" +
+        "🔑 Jouw ploegcode (indien gevraagd): *" + code + "*";
       if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
 
@@ -5938,8 +5952,13 @@
       if (typeof origToggleMenu17 === "function") origToggleMenu17();
     };
 
-    controleerAutoLoginLinks();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () { setTimeout(controleerAutoLoginLinks, 150); });
+    } else {
+      setTimeout(controleerAutoLoginLinks, 150);
+    }
   })();
+  
 </script>
 <script>
   // === 18. NAVIGATIE (MAPS & WAZE) IN AGENDA, RUSTIGE ZWARTE BALK & WHATSAPP ===
