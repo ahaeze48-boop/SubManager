@@ -5923,6 +5923,13 @@
       }
     };
 
+      function updateAdminKnoppenZichtbaarheid() {
+      var isEchteAdmin = (typeof isAdminDevice === "function" && isAdminDevice());
+      document.querySelectorAll(".admin-only-btn").forEach(function (el) {
+        el.style.setProperty("display", isEchteAdmin ? "" : "none", "important");
+      });
+    }
+
     var origToggleMenu17 = window.toggleHamburgerMenu;
     window.toggleHamburgerMenu = function () {
       var dropdown = document.getElementById("hamburgerDropdown");
@@ -5950,9 +5957,18 @@
         }
       }
       if (typeof origToggleMenu17 === "function") origToggleMenu17();
+      updateAdminKnoppenZichtbaarheid();
     };
 
-    if (document.readyState === "loading") {
+    var origRenderAdminCheck = window.render;
+    window.render = function () {
+      if (typeof origRenderAdminCheck === "function") origRenderAdminCheck();
+      updateAdminKnoppenZichtbaarheid();
+    };
+
+    updateAdminKnoppenZichtbaarheid();
+
+if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () { setTimeout(controleerAutoLoginLinks, 150); });
     } else {
       setTimeout(controleerAutoLoginLinks, 150);
