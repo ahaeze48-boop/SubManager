@@ -5961,13 +5961,16 @@
       if (bijgewerkt && typeof save === "function") save();
     };
 
-    // 2. Bouw werkende URL's voor Google Maps en Waze
+       // 2. Bouw werkende URL's voor Google Maps en Waze (opent direct de Waze-app op gsm)
     function maakNavigatieUrls(bestemmingTekst) {
       var q = encodeURIComponent(bestemmingTekst);
       var mapsUrl = ["https://", "www.google", ".com/maps/search/?api=1&query="].join("") + q;
-      var wazeUrl = ["https://", "www.waze", ".com/ul?q="].join("") + q + "&navigate=yes";
-      return { maps: mapsUrl, waze: wazeUrl };
+      var wazeWebUrl = ["https://", "waze", ".com/ul?q="].join("") + q + "&navigate=yes";
+      var isMobiel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      var wazeAppUrl = isMobiel ? ("waze://?q=" + q + "&navigate=yes") : wazeWebUrl;
+      return { maps: mapsUrl, waze: wazeAppUrl, wazeWeb: wazeWebUrl };
     }
+
 
     function bepaalBestemmingVoorMatch(matchObj, fallbackOpp) {
       if (matchObj && matchObj.location && matchObj.location.trim()) {
