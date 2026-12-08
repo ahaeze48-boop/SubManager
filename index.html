@@ -5638,7 +5638,7 @@
   })();
 </script>
 <script>
-  // === 17A. 1-KLIK LOGIN & 1-PLOEG LIMIET VOOR TESTERS ===
+  // === 17. EENMALIGE 1-PERSOONS TESTLINKS & ADMIN LINK-BEHEER ===
   (function () {
     var STANDAARD_TEST_CODE = "TEST2026";
 
@@ -5682,6 +5682,25 @@
       if (typeof origAddTeam17 === "function") origAddTeam17();
     };
 
+    async function controleerEenmaligeDemoCode(code) {
+      try {
+        var url = FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json";
+        var r = await fetch(url + "?t=" + Date.now());
+        if (!r.ok) return false;
+        var info = await r.json();
+        if (!info || info.used !== false) return false;
+
+        var putRes = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ used: true, usedAt: Date.now() })
+        });
+        return putRes.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
     async function controleerAutoLoginLinks() {
       var hash = window.location.hash || "";
       if (!hash) return;
@@ -5689,13 +5708,25 @@
       if (hash.indexOf("#demo=") === 0) {
         var linkCode = decodeURIComponent(hash.replace("#demo=", "")).trim().toUpperCase();
         history.replaceState(null, "", window.location.pathname + window.location.search);
+
+        if (linkCode.indexOf("ONCE-") === 0) {
+          var gelukt = await controleerEenmaligeDemoCode(linkCode);
+          if (gelukt) {
+            activeerSessieAlsTrainer(true);
+          } else {
+            var errOnce = document.getElementById("pinError");
+            if (errOnce) errOnce.textContent = "⛔ Deze eenmalige testlink is al gebruikt of ongeldig.";
+          }
+          return;
+        }
+
         await window.syncTestCodeMetFirebase();
         var huidigeTestCode = window.getActieveTestCode();
         if (huidigeTestCode && huidigeTestCode !== "UIT" && linkCode === huidigeTestCode) {
           activeerSessieAlsTrainer(true);
         } else {
           var errEl = document.getElementById("pinError");
-          if (errEl) errEl.textContent = "⛔ Deze testlink is niet meer geldig.";
+          if (errEl) errEl.textContent = "⛔ Deze testlink is uitgeschakeld. Vraag een nieuwe persoonlijke link aan.";
         }
         return;
       }
@@ -5705,9 +5736,8 @@
         history.replaceState(null, "", window.location.pathname + window.location.search);
         if (typeof checkSessionValidity === "function") await checkSessionValidity();
         var echteClubCode = (typeof getClubCode === "function") ? getClubCode() : "KSVO2026";
-        if (clubCodeLink === echteClubCode) {
-          activeerSessieAlsTrainer(false);
-        } else {
+        if (clubCodeLink === echteClubCode) activeerSessieAlsTrainer(false);
+        else {
           var errEl2 = document.getElementById("pinError");
           if (errEl2) errEl2.textContent = "⛔ Ongeldige clublink.";
         }
@@ -5725,11 +5755,18 @@
         }
       }
     }
-
     var origCheckPin17 = window.checkKsvoPin;
     window.checkKsvoPin = async function () {
       var field = document.getElementById("pinField");
       var val = field ? field.value.trim().toUpperCase() : "";
+
+      if (val.indexOf("ONCE-") === 0) {
+        var ok = await controleerEenmaligeDemoCode(val);
+        if (ok) { activeerSessieAlsTrainer(true); return; }
+        var err = document.getElementById("pinError");
+        if (err) err.textContent = "⛔ Deze eenmalige testcode is al gebruikt.";
+        return;
+      }
 
       await window.syncTestCodeMetFirebase();
       var huidigeTestCode = window.getActieveTestCode();
@@ -5748,52 +5785,27 @@
       if (typeof origCheckPin17 === "function") await origCheckPin17();
     };
 
-    controleerAutoLoginLinks();
-  })();
-</script>
-<script>
-  // === 17B. WHATSAPP DEELKNOPPEN & ADMIN TESTCODE-BEHEER ===
-  (function () {
-    window.wijzigTestCodeAlsAdmin = async function () {
-      var adminCheck = prompt("Voer jouw persoonlijke Admin-code in om de testcode te beheren:");
-      if (!adminCheck) return;
-      if (!(await checkAdminFirebase(adminCheck.trim()))) {
-        alert("⛔ Toegang geweigerd: onjuiste Admin-code.");
-        return;
-      }
+    window.deelEenmaligeTestLinkAlsAdmin = async function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
+      var uniekeCode = "ONCE-" + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
 
-      await window.syncTestCodeMetFirebase();
-      var huidig = window.getActieveTestCode();
-      var nieuw = prompt(
-        "Huidige testcode: " + (huidig === "UIT" ? "(Uitgeschakeld)" : huidig) + "\n\n" +
-        "Typ een nieuwe testcode (4-12 tekens) of typ 'UIT' om alle testlinks te blokkeren:",
-        huidig === "UIT" ? "TEST2026" : huidig
-      );
-      if (!nieuw) return;
-      nieuw = nieuw.trim().toUpperCase();
-
-      if (nieuw !== "UIT" && !/^[A-Z0-9]{4,12}$/.test(nieuw)) {
-        alert("Gebruik 4 tot 12 letters/cijfers (of typ UIT).");
-        return;
-      }
-
-      var nieuwEpoch = String(Date.now());
       try {
-        await fetch(FIREBASE_DB_URL + "/testPin.json", {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuw)
+        var res = await fetch(FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(uniekeCode) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ used: false, createdAt: Date.now() })
         });
-        await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuwEpoch)
-        });
-        localStorage.setItem("submanager_server_test_pin", nieuw);
-        localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
-        localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+        if (!res.ok) throw new Error("Firebase weigerde opslag (controleer je Rules).");
 
-        alert(nieuw === "UIT"
-          ? "🔒 Testmodus is UITGESCHAKELD. Oude testlinks werken niet meer."
-          : "✅ Testcode gewijzigd naar: " + nieuw + "\nOude testlinks zijn ongeldig.");
+        var baseUrl = window.location.href.split("#")[0].split("?")[0];
+        var tekst =
+          "⚽ *Submanager — Persoonlijke testlink (1 toestel)*\n\n" +
+          "Tik op jouw persoonlijke link om de opstellingen- en wisselapp gratis te testen voor 1 ploeg:\n\n" +
+          "👉 " + baseUrl + "#demo=" + encodeURIComponent(uniekeCode) + "\n\n" +
+          "🔒 _(Deze link werkt eenmalig op jouw toestel en kan niet worden doorgestuurd.)_";
+        if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
       } catch (e) {
-        alert("⚠️ Verbindingsfout met Firebase.");
+        alert("⚠️ Kon geen eenmalige link aanmaken: " + e.message);
       }
     };
 
@@ -5806,22 +5818,6 @@
         "Tik op onderstaande link om de app te openen voor jouw ploeg (geen code nodig):\n\n" +
         "👉 " + baseUrl + "#club=" + encodeURIComponent(clubCode) + "\n\n" +
         "📋 Maak bij '1. Ploeg & Wedstrijdgegevens' jouw ploeg aan (bv. U13A) en klik daarna op *'🚀 Deze ploeg delen'* voor je mede-trainer en afgevaardigde.";
-      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
-    };
-
-    window.deelTestLinkAlsAdmin = async function () {
-      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
-      await window.syncTestCodeMetFirebase();
-      var codeNu = window.getActieveTestCode();
-      if (!codeNu || codeNu === "UIT") {
-        alert("⚠️ De testmodus staat momenteel op UIT. Stel eerst een actieve testcode in.");
-        return;
-      }
-      var baseUrl = window.location.href.split("#")[0].split("?")[0];
-      var tekst =
-        "⚽ *Submanager — App uitproberen (Testversie 1 ploeg)*\n\n" +
-        "Tik op onderstaande link om de opstellingen- en wisselapp gratis te testen voor 1 ploeg:\n\n" +
-        "👉 " + baseUrl + "#demo=" + encodeURIComponent(codeNu);
       if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
 
@@ -5847,10 +5843,9 @@
       if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
 
-    var origRender17B = window.render;
+    var origRender17 = window.render;
     window.render = function () {
-      if (typeof origRender17B === "function") origRender17B();
-
+      if (typeof origRender17 === "function") origRender17();
       var demo = window.isDemoSessie();
       var plusPloegBtn = document.querySelector("#matchDetails button[onclick='addTeamProfile()']");
       var shareRosterBox = document.getElementById("shareRosterBox");
@@ -5879,7 +5874,7 @@
       }
     };
 
-    var origToggleMenu17B = window.toggleHamburgerMenu;
+    var origToggleMenu17 = window.toggleHamburgerMenu;
     window.toggleHamburgerMenu = function () {
       var dropdown = document.getElementById("hamburgerDropdown");
       if (dropdown && !document.getElementById("adminShareClubLinkBtn")) {
@@ -5893,35 +5888,27 @@
           clubBtn.innerHTML = "📤 1-klik link voor Clubtrainers";
           clubBtn.onclick = function () { toggleHamburgerMenu(); deelClubLinkAlsAdmin(); };
 
-          var shareBtn = document.createElement("button");
-          shareBtn.id = "adminShareTestLinkBtn";
-          shareBtn.type = "button";
-          shareBtn.className = "btn-outline btn-sm admin-only-btn";
-          shareBtn.style.cssText = "width:100%; text-align:left; color:#0369a1; border-color:#7dd3fc;";
-          shareBtn.innerHTML = "📤 1-klik testlink (max 1 ploeg)";
-          shareBtn.onclick = function () { toggleHamburgerMenu(); deelTestLinkAlsAdmin(); };
+          var shareOnceBtn = document.createElement("button");
+          shareOnceBtn.id = "adminShareTestLinkBtn";
+          shareOnceBtn.type = "button";
+          shareOnceBtn.className = "btn-outline btn-sm admin-only-btn";
+          shareOnceBtn.style.cssText = "width:100%; text-align:left; color:#0369a1; border-color:#7dd3fc;";
+          shareOnceBtn.innerHTML = "🎟️ Eenmalige testlink (1 persoon)";
+          shareOnceBtn.onclick = function () { toggleHamburgerMenu(); deelEenmaligeTestLinkAlsAdmin(); };
 
-          var editTestBtn = document.createElement("button");
-          editTestBtn.id = "adminEditTestCodeBtn";
-          editTestBtn.type = "button";
-          editTestBtn.className = "btn-outline btn-sm admin-only-btn";
-          editTestBtn.style.cssText = "width:100%; text-align:left; color:#0369a1;";
-          editTestBtn.innerHTML = "🧪 Testlink stoppen / code wijzigen";
-          editTestBtn.onclick = function () { toggleHamburgerMenu(); wijzigTestCodeAlsAdmin(); };
-
-          listBox.insertBefore(editTestBtn, listBox.firstChild);
-          listBox.insertBefore(shareBtn, listBox.firstChild);
+          listBox.insertBefore(shareOnceBtn, listBox.firstChild);
           listBox.insertBefore(clubBtn, listBox.firstChild);
         }
       }
-      if (typeof origToggleMenu17B === "function") origToggleMenu17B();
+      if (typeof origToggleMenu17 === "function") origToggleMenu17();
     };
+
+    controleerAutoLoginLinks();
   })();
 </script>
 <script>
-  // === 18. NAVIGATIE (MAPS & WAZE) IN AGENDA, ZWARTE BALK & WHATSAPP ===
+  // === 18. NAVIGATIE (MAPS & WAZE) IN AGENDA, RUSTIGE ZWARTE BALK & WHATSAPP ===
   (function () {
-    // 1. Lees adres (LOCATION) uit bij importeren van ProSoccerData / .ics
     var origParseICS = window.parseAndImportICS;
     window.parseAndImportICS = function (icsText) {
       var adresPerDatum = {};
@@ -5960,8 +5947,6 @@
       });
       if (bijgewerkt && typeof save === "function") save();
     };
-
-       // 2. Bouw werkende URL's voor Google Maps en Waze (opent direct de Waze-app op gsm)
     function maakNavigatieUrls(bestemmingTekst) {
       var q = encodeURIComponent(bestemmingTekst);
       var mapsUrl = ["https://", "www.google", ".com/maps/search/?api=1&query="].join("") + q;
@@ -5970,7 +5955,6 @@
       var wazeAppUrl = isMobiel ? ("waze://?q=" + q + "&navigate=yes") : wazeWebUrl;
       return { maps: mapsUrl, waze: wazeAppUrl, wazeWeb: wazeWebUrl };
     }
-
 
     function bepaalBestemmingVoorMatch(matchObj, fallbackOpp) {
       if (matchObj && matchObj.location && matchObj.location.trim()) {
@@ -5998,7 +5982,6 @@
       window.open(appType === "waze" ? urls.waze : urls.maps, "_blank");
     };
 
-    // 3. Voeg Maps & Waze toe in de Agenda
     var origRenderSched18 = window.renderScheduleUI;
     window.renderScheduleUI = function () {
       if (typeof origRenderSched18 === "function") origRenderSched18();
@@ -6040,7 +6023,7 @@
       });
     };
 
-     // 4. Rustige weergave: één strakke lijn met Live-knop & route-iconen helemaal rechts
+    // Rustige weergave: één strakke lijn met Live-knop & route-iconen helemaal rechts achteraan
     var origRender18 = window.render;
     window.render = function () {
       if (typeof origRender18 === "function") origRender18();
@@ -6049,7 +6032,6 @@
       var opp = (state.settings.oppTeam || "").trim();
       if (!banner || !opp || opp === "Tegenstander") return;
 
-      // Verberg de drukke teller (👥 0 · 🔄 0) voor meer rust
       var tellerBadge = banner.querySelector("div > span[style*='rgba(255,255,255,0.14)']");
       if (tellerBadge) tellerBadge.style.display = "none";
 
@@ -6068,9 +6050,6 @@
       }
     };
 
-
-
-    // 5. Stuur route-links ook mee in WhatsApp wanneer opstelling voor een Uitwedstrijd wordt gedeeld
     var origDeelOpst = window.deelOpstellingMetAfgevaardigde;
     window.deelOpstellingMetAfgevaardigde = function () {
       if (state.settings.homeAway !== "Uit") {
@@ -6109,3 +6088,5 @@
 
 </body>
 </html>
+
+
