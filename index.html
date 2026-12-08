@@ -5817,7 +5817,7 @@
         return;
       }
 
-            var isPloegCode = /^(TR|AF)-[A-Z0-9]+$/i.test(val);
+             var isPloegCode = /^(TR|AF)-[A-Z0-9]+$/i.test(val);
       if (isPloegCode && typeof state !== "undefined") {
         localStorage.removeItem("submanager_admin_secret");
         localStorage.removeItem("submanager_is_trainer_device");
@@ -5829,6 +5829,9 @@
 
       if (isPloegCode) {
         localStorage.removeItem("submanager_admin_secret");
+        if (/^AF-/i.test(val)) {
+          localStorage.removeItem("submanager_is_trainer_device");
+        }
         if (typeof render === "function") render();
       }
     };
