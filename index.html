@@ -5784,6 +5784,83 @@
     };
   })();
 </script>
+<script>
+  // === 18. APARTE TEST- / DEMOCODE + ADMIN WHATSAPP-UITNODIGING ===
+  (function () {
+    var DEMO_CODE = "TEST2026"; // Hoofdcode voor externe testers (hoofdletters)
+    var DEMO_CODES = ["DEMO", DEMO_CODE];
+
+    // 1. Inloggen met testcode toestaan op een schone, lege omgeving
+    var origCheckPin = window.checkKsvoPin;
+    window.checkKsvoPin = async function () {
+      var field = document.getElementById("pinField");
+      var val = field ? field.value.trim().toUpperCase() : "";
+
+      if (DEMO_CODES.indexOf(val) > -1) {
+        localStorage.setItem("ksvo_submanager_unlocked", "true");
+        localStorage.setItem("submanager_is_trainer_device", "true");
+        localStorage.removeItem("submanager_admin_secret");
+
+        if (typeof unlockScreen === "function") unlockScreen();
+        if (typeof render === "function") render();
+        if (typeof showHomeDashboard === "function") showHomeDashboard();
+        return;
+      }
+
+      if (typeof origCheckPin === "function") {
+        await origCheckPin();
+      }
+    };
+
+    // 2. Functie om de schone testlink via WhatsApp te delen (alleen Admin)
+    window.deelTestLinkAlsAdmin = function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) {
+        alert("⛔ Alleen beschikbaar in Administrator-modus.");
+        return;
+      }
+      var appUrl = window.location.href.split("#")[0].split("?")[0];
+      var tekst =
+        "⚽ *Submanager — App uitproberen*\n\n" +
+        "Hier is de link om de opstellingen- en wisselapp gratis te testen voor jouw eigen club/ploeg:\n\n" +
+        "1️⃣ Open de app:\n" + appUrl + "\n\n" +
+        "2️⃣ Log in met de testcode:\n" +
+        "🔑 *" + DEMO_CODE + "*\n\n" +
+        "💡 *Tip:* Zet de app daarna op je startscherm (via je browsermenu 'App installeren' of 'Zet op beginscherm') voor het beste gebruik langs de lijn!";
+
+      if (typeof openWhatsappTekst === "function") {
+        openWhatsappTekst(tekst);
+      } else {
+        var waUrl = ["https://", "api.whatsapp", ".com/send?text="].join("") + encodeURIComponent(tekst);
+        window.open(waUrl, "_blank");
+      }
+    };
+
+    // 3. Voeg de knop automatisch toe in het hamburgermenu (enkel zichtbaar in Admin-modus)
+    var origToggleMenu = window.toggleHamburgerMenu;
+    window.toggleHamburgerMenu = function () {
+      var dropdown = document.getElementById("hamburgerDropdown");
+      if (dropdown && !document.getElementById("adminShareTestLinkBtn")) {
+        var listBox = dropdown.querySelector("div[style*='flex-direction:column']");
+        if (listBox) {
+          var btn = document.createElement("button");
+          btn.id = "adminShareTestLinkBtn";
+          btn.type = "button";
+          btn.className = "btn-outline btn-sm admin-only-btn";
+          btn.style.cssText = "width:100%; text-align:left; color:#0369a1; border-color:#7dd3fc;";
+          btn.innerHTML = "📤 App-link delen om te testen (Admin)";
+          btn.onclick = function () {
+            toggleHamburgerMenu();
+            deelTestLinkAlsAdmin();
+          };
+          listBox.insertBefore(btn, listBox.firstChild);
+        }
+      }
+      if (typeof origToggleMenu === "function") origToggleMenu();
+    };
+  })();
+</script>
+
+
 
 </body>
 </html>
