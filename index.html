@@ -3295,7 +3295,6 @@
       }
     }
 
-    // Voeg versienummer ook automatisch toe aan het Help-scherm
     var origOpenHelp = window.openHelpModal;
     window.openHelpModal = function() {
       if (typeof origOpenHelp === "function") origOpenHelp();
@@ -3311,18 +3310,37 @@
     };
 
     window.closeUpdateModal = function() {
-      if (huidigeVersieTijd) localStorage.setItem("submanager_last_modified", huidigeVersieTijd);
+      var pending = localStorage.getItem("submanager_pending_time");
+      if (pending) localStorage.setItem("submanager_last_modified", pending);
+      localStorage.removeItem("submanager_pending_time");
       localStorage.removeItem("submanager_just_updated");
       var m = document.getElementById("updateModal");
       if (m) m.style.display = "none";
       werkVersieLabelsBij();
     };
 
-    function voerUpdateUit(lastMod) {
+    async function voerUpdateUit(lastMod) {
+      // Voorkom dubbele herlaad-acties
+      if (sessionStorage.getItem("submanager_updating") === lastMod) return;
+      sessionStorage.setItem("submanager_updating", lastMod);
+
       localStorage.setItem("submanager_last_modified", lastMod);
       localStorage.setItem("submanager_pending_time", lastMod);
       localStorage.setItem("submanager_just_updated", "true");
-      window.location.reload(true);
+
+      // Wis eerst de offline cache van de Service Worker zodat écht de nieuwe HTML wordt geladen
+      try {
+        if ("caches" in window) {
+          var keys = await caches.keys();
+          await Promise.all(keys.map(function(k) { return caches.delete(k); }));
+        }
+        if ("serviceWorker" in navigator) {
+          var regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(function(r) { return r.update(); }));
+        }
+      } catch (e) {}
+
+      window.location.reload();
     }
 
     function toonUpdateBanner(lastMod) {
@@ -3339,7 +3357,7 @@
 
     function checkVoorNieuweUpdate() {
       if (window.location.protocol.indexOf("http") !== 0 || document.hidden) return;
-      fetch(window.location.href.split("?")[0] + "?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
+      fetch(window.location.href.split("#")[0].split("?")[0] + "?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
         .then(function(res) {
           var lastMod = res.headers.get("Last-Modified");
           if (!lastMod) return;
@@ -3377,7 +3395,7 @@
       if (!document.hidden) checkVoorNieuweUpdate();
     });
 
-    setInterval(checkVoorNieuweUpdate, 30000);
+    setInterval(checkVoorNieuweUpdate, 60000);
   })();
 
 </script>
