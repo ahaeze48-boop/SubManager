@@ -1312,7 +1312,8 @@
     try {
       await fetch(FIREBASE_DB_URL + "/activeDevices/" + devId + ".json", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ os: os, installed: installed, team: (prof && prof.name) || "Onbekend", role: isTrainerDevice() ? "Trainer/Admin" : "Afgevaardigde", lastSeen: Date.now() })
+                body: JSON.stringify({ os: os, installed: installed, team: (prof && prof.name) || "Onbekend", role: isAdminDevice() ? "Administrator" : (isTrainerDevice() ? "Trainer" : "Afgevaardigde"), lastSeen: Date.now() })
+
       });
     } catch (e) {}
   }
@@ -1550,18 +1551,18 @@
     if (btn) btn.textContent = hidden ? hideTxt : showTxt;
   }
 
-  function openHelpModal() {
+   function openHelpModal() {
     var isTrainer = isTrainerDevice();
     var prof = state.teamProfiles[state.activeTeamId];
     var ploegNaam = (prof && prof.name) || state.settings.ourTeam || "Geen ploeg";
     var sync = prof && prof.cloudSync ? prof.cloudSync : null;
     var clubCode = getClubCode();
 
-        document.getElementById("helpModalBody").innerHTML =
+    document.getElementById("helpModalBody").innerHTML =
       '<div style="background:var(--primary-soft); color:var(--primary-ink); padding:10px 12px; border-radius:10px; border:1px solid var(--primary); font-size:0.86rem;">' +
-        '<b>👤 Jouw status:</b> ' + (isTrainer ? '👑 Trainer / Administrator' : '⏱️ Afgevaardigde (Beperkte modus)') + '<br>' +
+        '<b>👤 Jouw status:</b> ' + (isAdminDevice() ? '👑 Administrator' : (isTrainer ? '📋 Trainer' : '⏱️ Afgevaardigde (Beperkte modus)')) + '<br>' +
         '<b>🏆 Actieve ploeg:</b> ' + ploegNaam +
-        (sync && isTrainer ? '<br><b>☁️ Codes:</b> Trainer <code>' + sync.trainerCode + '</code> · Afgevaardigde <code>' + sync.delegateCode + '</code>' : '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>') +
+        (sync ? '<br><b>☁️ Jouw code:</b> <code>' + (isTrainer ? sync.trainerCode : sync.delegateCode) + '</code>' : (isTrainer ? '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>' : '')) +
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;">' +
         '<b>📱 1. Installeren & Live Synchronisatie</b><br>' +
@@ -6154,6 +6155,12 @@ if (document.readyState === "loading") {
       if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
   })();
+</script>
+<script>
+  setTimeout(function () {
+    var s = document.getElementById("splashScreen");
+    if (s) s.classList.add("hidden");
+  }, 1500);
 </script>
 
 </body>
