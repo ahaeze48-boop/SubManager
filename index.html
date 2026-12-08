@@ -6040,7 +6040,7 @@
       });
     };
 
-    // 4. Voeg Maps & Waze ook toe in de zwarte wedstrijdbalk bovenaan bij een Uitwedstrijd
+       // 4. Voeg Maps & Waze helemaal rechts achteraan in de donkere wedstrijdbalk toe
     var origRender18 = window.render;
     window.render = function () {
       if (typeof origRender18 === "function") origRender18();
@@ -6052,14 +6052,15 @@
         if (rightBox) {
           var navWrap = document.createElement("span");
           navWrap.className = "banner-nav-btns";
-          navWrap.style.cssText = "display:inline-flex; gap:4px;";
+          navWrap.style.cssText = "display:inline-flex; gap:5px; margin-left:4px;";
           navWrap.innerHTML =
-            '<button type="button" onclick="openNavigatieActieveMatch(\'maps\', event)" title="Route via Google Maps" style="min-height:28px; padding:2px 7px; font-size:0.78rem; border-radius:7px; background:#2563eb; color:#fff; border:1px solid rgba(255,255,255,0.4);">🗺️</button>' +
-            '<button type="button" onclick="openNavigatieActieveMatch(\'waze\', event)" title="Route via Waze" style="min-height:28px; padding:2px 7px; font-size:0.78rem; border-radius:7px; background:#0284c7; color:#fff; border:1px solid rgba(255,255,255,0.4);">🚗</button>';
-          rightBox.insertBefore(navWrap, rightBox.firstChild);
+            '<button type="button" onclick="openNavigatieActieveMatch(\'maps\', event)" title="Route via Google Maps" style="min-height:28px; padding:2px 8px; font-size:0.8rem; border-radius:7px; background:#2563eb; color:#fff; border:1px solid rgba(255,255,255,0.4);">🗺️</button>' +
+            '<button type="button" onclick="openNavigatieActieveMatch(\'waze\', event)" title="Route via Waze" style="min-height:28px; padding:2px 8px; font-size:0.8rem; border-radius:7px; background:#0284c7; color:#fff; border:1px solid rgba(255,255,255,0.4);">🚗</button>';
+          rightBox.appendChild(navWrap);
         }
       }
     };
+
 
     // 5. Stuur route-links ook mee in WhatsApp wanneer opstelling voor een Uitwedstrijd wordt gedeeld
     var origDeelOpst = window.deelOpstellingMetAfgevaardigde;
