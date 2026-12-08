@@ -4903,12 +4903,20 @@
       return null;
     }
 
-    // Controleer of een kant van het streepje onze eigen ploeg is (bijv. "U11", "U11B", "KSVO U11A", "KSV Oostkamp")
+      // Controleer of een kant van het streepje onze eigen ploeg is (werkt voor elke club en lichting)
     function isOnzeEigenKant(kantTekst) {
-      var k = (kantTekst || "").replace(/\s+/g, " ").trim();
-      // 1. Bevat onze clubnaam
+      var k = (kantTekst || "").replace(/\s+/g, " ").trim().toLowerCase();
+      var onzeNaam = (state.settings.ourTeam || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+      // 1. Komt overeen met wat de trainer zelf invulde bij 'Naam onze ploeg'
+      if (onzeNaam && onzeNaam !== "wij" && onzeNaam.length >= 3) {
+        var basisNaam = onzeNaam.replace(/\bu\d{1,2}\s*[a-z0-9]?\b/gi, "").trim();
+        if (basisNaam.length >= 3 && k.indexOf(basisNaam) > -1) return true;
+        if (k.indexOf(onzeNaam) > -1) return true;
+      }
+
+      // 2. Bevat KSV Oostkamp of bestaat enkel uit een leeftijdscode (bijv. "U12", "U13A", "U13B")
       if (/\b(ksvo|ksv\s*oostkamp|oostkamp)\b/i.test(k)) return true;
-      // 2. Bestaat ENKEL uit een ploegcode zonder andere clubnaam (zoals "U11", "U11A", "U11B", "U11C")
       if (/^u\d{1,2}\s*[a-z0-9]?$/i.test(k)) return true;
       return false;
     }
@@ -5367,5 +5375,415 @@
     };
   })();
 </script>
+<script>
+  // === 15. STRIKTE SCHEIDING VAN WEDSTRIJDEN PER PLOEG IN ZWARTE BALK ===
+  (function () {
+    // 1. Zorg dat bij elke ploegwisseling de juiste actieve match van die ploeg wordt getoond
+    var origSwitch = window.switchTeamProfile;
+    window.switchTeamProfile = function (newId) {
+      if (typeof origSwitch === "function") origSwitch(newId);
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof) return;
+
+      // Als deze ploeg nog geen actieve tegenstander heeft ingesteld, pak automatisch zijn eerstvolgende agendamatch
+      var huidigeOpp = (state.settings.oppTeam || "").trim();
+      if (!huidigeOpp || huidigeOpp === "Tegenstander") {
+        var todayIso = new Date().toISOString().slice(0, 10);
+        var lijst = state.schedule || [];
+        var volgende = lijst.find(function (m) { return m.date >= todayIso; }) || lijst[0];
+
+        if (volgende) {
+          state.settings.oppTeam = volgende.opponent;
+          state.settings.homeAway = volgende.homeAway || "Thuis";
+          state.settings.matchDate = volgende.date || "";
+          state.settings.matchTime = volgende.time || "";
+          save(true);
+          render();
+        }
+      }
+    };
+
+    // 2. Verbeter de zwarte wedstrijdbalk zodat die altijd exact de actieve ploeg + zijn eigen match toont
+    var origRender15 = window.render;
+    window.render = function () {
+      if (typeof origRender15 === "function") origRender15();
+
+      var banner = document.getElementById("activeMatchContextBar");
+      if (!banner) return;
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var ploegNaam = (prof && prof.name) || state.settings.ourTeam || "Onze ploeg";
+      var tegenstander = (state.settings.oppTeam || "").trim();
+      var heeftMatch = tegenstander && tegenstander !== "Tegenstander";
+
+      var thuisUit = state.settings.homeAway === "Uit" ? "🚌 Uit" : "🏠 Thuis";
+      var datumStr = state.settings.matchDate
+        ? " · 📅 " + formatBelgianDate(state.settings.matchDate) + (state.settings.matchTime ? " (" + state.settings.matchTime + ")" : "")
+        : "";
+      var aantalOpgeroepen = (state.matchPlayers || []).length;
+      var aantalWissels = (state.plannedSubs || []).length;
+      var isLiveNu = (typeof currentRoute !== "undefined" && currentRoute === "live");
+
+      if (!heeftMatch) {
+        banner.innerHTML =
+          '<div><b>🏆 ' + ploegNaam + '</b> · <span style="opacity:0.85;">Nog geen wedstrijd geselecteerd</span></div>' +
+          '<span style="font-size:0.8rem; font-weight:900; background:#f97316; color:#fff; padding:4px 10px; border-radius:8px;">📅 Kies in agenda ➔</span>';
+        banner.onclick = function () {
+          if (typeof openDashboardRoute === "function") {
+            openDashboardRoute("agenda");
+            render();
+          }
+        };
+      } else {
+        banner.innerHTML =
+          '<div><b>🏆 ' + ploegNaam + '</b> vs <b>' + tegenstander + '</b> <span style="opacity:0.85;">(' + thuisUit + datumStr + ')</span></div>' +
+          '<div style="display:flex; align-items:center; gap:6px;">' +
+            '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' · 🔄 ' + aantalWissels + '</span>' +
+            (!isLiveNu ? '<span style="font-size:0.8rem; font-weight:900; background:var(--primary); color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">⏱️ Live ➔</span>' : '') +
+          '</div>';
+        banner.onclick = function () {
+          if (!isLiveNu && typeof openDashboardRoute === "function") {
+            openDashboardRoute("live");
+            render();
+          }
+        };
+      }
+    };
+  })();
+</script>
+<script>
+  // === 15. EXACTE MATCH PER PLOEG (U11A / U11B / U11) IN ZWARTE BALK ===
+  (function () {
+    function synchroniseerZwarteBalkMetAgenda() {
+      var todayIso = new Date().toISOString().slice(0, 10);
+      var lijst = (state.schedule || []).slice().sort(function (a, b) {
+        return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
+      });
+
+      // Als deze ploeg GEEN wedstrijden in zijn agenda heeft -> maak zwarte balk leeg
+      if (lijst.length === 0) {
+        state.settings.oppTeam = "";
+        state.settings.matchDate = "";
+        state.settings.matchTime = "";
+        return;
+      }
+
+      // Controleer of de huidige wedstrijd in de zwarte balk nog in de agenda van DEZE ploeg staat
+      var huidigeOpp = (state.settings.oppTeam || "").trim().toLowerCase();
+      var huidigeDatum = state.settings.matchDate || "";
+      var matchNogGeldig = lijst.some(function (m) {
+        return m.opponent.trim().toLowerCase() === huidigeOpp && (!huidigeDatum || m.date === huidigeDatum);
+      });
+
+      // Staat hij er niet in (of is hij leeg)? Pak dan automatisch de eerstvolgende match van DEZE ploeg
+      if (!matchNogGeldig) {
+        var volgende = lijst.find(function (m) { return m.date >= todayIso; }) || lijst[0];
+        state.settings.oppTeam = volgende.opponent;
+        state.settings.homeAway = volgende.homeAway || "Thuis";
+        state.settings.matchDate = volgende.date || "";
+        state.settings.matchTime = volgende.time || "";
+      }
+    }
+
+    // 1. Overschrijf switchTeamProfile zodat bij elke wissel direct de agenda van die ploeg wordt gecontroleerd
+    var origSwitch15 = window.switchTeamProfile;
+    window.switchTeamProfile = function (newId) {
+      if (typeof origSwitch15 === "function") origSwitch15(newId);
+      synchroniseerZwarteBalkMetAgenda();
+      save(true);
+      render();
+    };
+
+    // 2. Zorg ook bij het verplaatsen van een match ('🔄 Ploeg') dat de zwarte balk direct meeverandert
+    var origVerplaats15 = window.verplaatsMatchNaarAnderePloeg;
+    window.verplaatsMatchNaarAnderePloeg = function (matchIdx) {
+      var doelKnopHandler = function () {
+        synchroniseerZwarteBalkMetAgenda();
+        save();
+        render();
+      };
+      if (typeof origVerplaats15 === "function") origVerplaats15(matchIdx);
+
+      // Zodra in het keuzemenu op een ploeg wordt geklikt, werk direct de zwarte balk bij
+      var modal = document.getElementById("moveMatchTeamModal");
+      if (modal) {
+        modal.querySelectorAll("button[data-target-id]").forEach(function (btn) {
+          var oudeKlik = btn.onclick;
+          btn.onclick = function () {
+            if (oudeKlik) oudeKlik.call(this);
+            doelKnopHandler();
+          };
+        });
+      }
+    };
+
+    // 3. Teken de zwarte balk altijd op basis van de echte agenda van de gekozen ploeg
+    var origRender15 = window.render;
+    window.render = function () {
+      synchroniseerZwarteBalkMetAgenda();
+      if (typeof origRender15 === "function") origRender15();
+
+      var banner = document.getElementById("activeMatchContextBar");
+      if (!banner) return;
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var ploegNaam = (prof && prof.name) || state.settings.ourTeam || "Onze ploeg";
+      var tegenstander = (state.settings.oppTeam || "").trim();
+      var heeftMatch = tegenstander && tegenstander !== "Tegenstander";
+      var isLiveNu = (typeof currentRoute !== "undefined" && currentRoute === "live");
+
+      if (!heeftMatch) {
+        banner.style.cursor = "pointer";
+        banner.onclick = function () {
+          if (typeof openDashboardRoute === "function") {
+            openDashboardRoute("agenda");
+            render();
+          }
+        };
+        banner.innerHTML =
+          '<div><b>🏆 ' + ploegNaam + '</b> · <span style="opacity:0.85;">Geen wedstrijd gepland</span></div>' +
+          '<span style="font-size:0.8rem; font-weight:900; background:#f97316; color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">📅 Naar agenda ➔</span>';
+      } else {
+        var thuisUit = state.settings.homeAway === "Uit" ? "🚌 Uit" : "🏠 Thuis";
+        var datumStr = state.settings.matchDate
+          ? " · 📅 " + formatBelgianDate(state.settings.matchDate) + (state.settings.matchTime ? " (" + state.settings.matchTime + ")" : "")
+          : "";
+        var aantalOpgeroepen = (state.matchPlayers || []).length;
+        var aantalWissels = (state.plannedSubs || []).length;
+
+        banner.style.cursor = isLiveNu ? "default" : "pointer";
+        banner.onclick = function () {
+          if (!isLiveNu && typeof openDashboardRoute === "function") {
+            openDashboardRoute("live");
+            render();
+          }
+        };
+        banner.innerHTML =
+          '<div><b>🏆 ' + ploegNaam + '</b> vs <b>' + tegenstander + '</b> <span style="opacity:0.85;">(' + thuisUit + datumStr + ')</span></div>' +
+          '<div style="display:flex; align-items:center; gap:6px;">' +
+            '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' · 🔄 ' + aantalWissels + '</span>' +
+            (!isLiveNu ? '<span style="font-size:0.8rem; font-weight:900; background:var(--primary); color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">⏱️ Live ➔</span>' : '') +
+          '</div>';
+      }
+    };
+
+    // Voer direct één keer uit bij het laden van de pagina
+    synchroniseerZwarteBalkMetAgenda();
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === 16. TOON DUIDELIJK BIJ WELKE GEKOPPELDE PLOEG EEN SPELER AL OPGEROEPEN IS ===
+  (function () {
+    function getPloegWaarSpelerAlSpeelt(playerName) {
+      var actief = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var gekoppeld = (actief && actief.linkedTeams) || [];
+      var targetLower = (playerName || "").trim().toLowerCase();
+
+      for (var i = 0; i < gekoppeld.length; i++) {
+        var prof = state.teamProfiles[gekoppeld[i]];
+        if (prof && (prof.matchPlayers || []).some(function (mp) {
+          return (mp.name || "").trim().toLowerCase() === targetLower;
+        })) {
+          return prof.name || "andere ploeg";
+        }
+      }
+      return null;
+    }
+
+    var origRender16 = window.render;
+    window.render = function () {
+      if (typeof origRender16 === "function") origRender16();
+
+      var dropdown = document.getElementById("squadDropdown");
+      if (!dropdown) return;
+
+      var vrijHtml = "";
+      var bezetHtml = "";
+
+      (state.squad || []).forEach(function (s) {
+        // Al opgeroepen in DEZE ploeg -> niet meer in dropdown tonen
+        if ((state.matchPlayers || []).some(function (m) { return m.name === s.name; })) return;
+
+        var anderePloeg = getPloegWaarSpelerAlSpeelt(s.name);
+        var label = (s.num ? "#" + s.num + " " : "") + s.name;
+
+        if (anderePloeg) {
+          bezetHtml += '<option value="" disabled style="color:#9ca3af;">🚫 ' + label + ' (al bij ' + anderePloeg + ')</option>';
+        } else {
+          vrijHtml += '<option value="' + s.name.replace(/"/g, "&quot;") + '">' + label + '</option>';
+        }
+      });
+
+      dropdown.innerHTML = '<option value="">-- Selecteer speler --</option>' + vrijHtml + bezetHtml;
+    };
+  })();
+</script>
+<script>
+  // === 17. CLUBBREDE SPELERZOEKER + GASTSPELER-LABEL (OPSTELLING & VERSLAG) ===
+  (function () {
+    window.roepGastspelerOpUitAnderePloeg = function (naam, fotoData, herkomstPloeg) {
+      if (!naam) return;
+      if ((state.matchPlayers || []).some(function (p) { return p.name.toLowerCase() === naam.toLowerCase(); })) {
+        alert(naam + " staat al in jouw wedstrijdselectie.");
+        return;
+      }
+
+      var fieldCount = (state.matchPlayers || []).filter(function (p) { return p.onField; }).length;
+      var canStart = fieldCount < (state.settings.fieldCount || 8);
+
+      state.matchPlayers.push({
+        num: "",
+        name: naam,
+        photo: fotoData || "",
+        guestFrom: herkomstPloeg || "Andere ploeg",
+        onField: canStart,
+        slotIdx: canStart ? findFirstFreeSlot() : -1,
+        playSeconds: 0,
+        benchCount: 0,
+        goals: 0,
+        assists: 0,
+        plusMinus: 0,
+        benchOrder: Date.now() + Math.random()
+      });
+
+      var zoekIn = document.getElementById("clubWidePlayerSearchInput");
+      var resBox = document.getElementById("clubWideSearchResults");
+      if (zoekIn) zoekIn.value = "";
+      if (resBox) resBox.innerHTML = "";
+
+      save();
+      render();
+    };
+
+    window.zoekSpelerInAllePloegen = function (zoekterm) {
+      var resBox = document.getElementById("clubWideSearchResults");
+      if (!resBox) return;
+
+      var term = (zoekterm || "").trim().toLowerCase();
+      if (term.length < 2) {
+        resBox.innerHTML = "";
+        return;
+      }
+
+      var gevonden = [];
+      var gezieneNamen = {};
+
+      Object.keys(state.teamProfiles || {}).forEach(function (teamId) {
+        if (teamId === state.activeTeamId) return;
+        var prof = state.teamProfiles[teamId];
+        var ploegNaam = (prof && prof.name) ? prof.name : "Andere ploeg";
+
+        (prof.squad || []).forEach(function (sp) {
+          var spNaam = (sp.name || "").trim();
+          var key = spNaam.toLowerCase();
+          if (spNaam && key.indexOf(term) > -1 && !gezieneNamen[key]) {
+            var alInEigenPloeg = (state.squad || []).some(function (own) {
+              return own.name.toLowerCase() === key;
+            });
+            if (!alInEigenPloeg) {
+              gezieneNamen[key] = true;
+              gevonden.push({
+                name: spNaam,
+                photo: sp.photo || "",
+                teamName: ploegNaam
+              });
+            }
+          }
+        });
+      });
+
+      if (gevonden.length === 0) {
+        resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--muted); padding:4px 2px;">Geen spelers gevonden in andere ploegen voor "' + zoekterm + '".</div>';
+        return;
+      }
+
+      resBox.innerHTML = gevonden.slice(0, 8).map(function (item) {
+        var alInMatch = (state.matchPlayers || []).some(function (mp) {
+          return mp.name.toLowerCase() === item.name.toLowerCase();
+        });
+        var safeName = item.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+        var safePhoto = (item.photo || "").replace(/'/g, "\\'");
+        var safeTeam = item.teamName.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+
+        return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:var(--card); border:1px solid var(--border); border-radius:8px; margin-top:4px;">' +
+          '<div style="display:flex; align-items:center; gap:6px; font-size:0.85rem;">' +
+            (item.photo ? '<img src="' + item.photo + '" style="width:24px; height:24px; border-radius:50%; object-fit:cover;">' : '<span>⚽</span>') +
+            '<span><b>' + item.name + '</b> <span class="badge" style="background:#e0f2fe; color:#0369a1;">' + item.teamName + '</span></span>' +
+          '</div>' +
+          (alInMatch
+            ? '<span style="font-size:0.78rem; font-weight:800; color:#16a34a;">✓ Opgesteld</span>'
+            : '<button type="button" class="btn-primary btn-sm" style="min-height:32px; padding:3px 10px; font-size:0.8rem;" onclick="roepGastspelerOpUitAnderePloeg(\'' + safeName + '\', \'' + safePhoto + '\', \'' + safeTeam + '\')">+ Oproepen</button>') +
+        '</div>';
+      }).join("");
+    };
+
+    // Voeg het Gast-label ook toe in de speeltijdtabel (Stap 5 & PDF)
+    var origRenderStats17 = window.renderStatsTableOnly;
+    window.renderStatsTableOnly = function () {
+      if (typeof origRenderStats17 === "function") origRenderStats17();
+
+      var tbody = document.getElementById("statsTableBody");
+      if (!tbody) return;
+      var rijen = tbody.querySelectorAll("tr");
+
+      (state.matchPlayers || []).forEach(function (sp, idx) {
+        if (!sp.guestFrom || !rijen[idx]) return;
+        var naamCel = rijen[idx].children[1];
+        if (naamCel && !naamCel.querySelector(".guest-stat-badge")) {
+          var badge = document.createElement("span");
+          badge.className = "badge guest-stat-badge";
+          badge.style.cssText = "background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; margin-left:6px; font-size:0.7rem;";
+          badge.textContent = "Gast · " + sp.guestFrom;
+          naamCel.appendChild(badge);
+        }
+      });
+    };
+
+    // Voeg zoekvak én Gast-label toe in Stap 3 (Opstelling)
+    var origRender17 = window.render;
+    window.render = function () {
+      if (typeof origRender17 === "function") origRender17();
+
+      // 1. Zoekvak tonen zodra er minstens 2 ploegen zijn
+      var dropdown = document.getElementById("squadDropdown");
+      if (dropdown && dropdown.parentNode) {
+        var profKeysCount = Object.keys(state.teamProfiles || {}).length;
+        var bestaandeBox = document.getElementById("clubWidePlayerSearchBox");
+
+        if (profKeysCount > 1 && !bestaandeBox) {
+          var box = document.createElement("div");
+          box.id = "clubWidePlayerSearchBox";
+          box.style.cssText = "margin-top:8px; padding:8px 10px; background:var(--bg); border:1px dashed var(--border); border-radius:10px;";
+          box.innerHTML =
+            '<div style="font-size:0.78rem; font-weight:800; color:var(--muted); margin-bottom:4px;">🔍 Gastspeler uit andere ploeg (bv. U11 ➔ U12) zoeken:</div>' +
+            '<input type="text" id="clubWidePlayerSearchInput" placeholder="Typ naam van speler uit andere ploeg..." oninput="zoekSpelerInAllePloegen(this.value)" style="padding:7px 10px; font-size:0.88rem;">' +
+            '<div id="clubWideSearchResults"></div>';
+          dropdown.parentNode.parentNode.insertBefore(box, dropdown.parentNode.nextSibling);
+        } else if (profKeysCount <= 1 && bestaandeBox) {
+          bestaandeBox.remove();
+        }
+      }
+
+      // 2. Gast-badge tonen achter de naam in de opstellingslijst
+      var matchRows = document.querySelectorAll("#matchPlayersList .player-row");
+      (state.matchPlayers || []).forEach(function (mp, idx) {
+        if (!mp.guestFrom || !matchRows[idx]) return;
+        var leftBox = matchRows[idx].firstElementChild;
+        if (leftBox && !leftBox.querySelector(".guest-lineup-badge")) {
+          var badge = document.createElement("span");
+          badge.className = "badge guest-lineup-badge";
+          badge.style.cssText = "background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; white-space:nowrap;";
+          badge.textContent = "Gast · " + mp.guestFrom;
+          var planBadge = leftBox.querySelector(".plan-sub-badge");
+          if (planBadge) leftBox.insertBefore(badge, planBadge);
+          else leftBox.appendChild(badge);
+        }
+      });
+    };
+  })();
+</script>
+
 </body>
 </html>
