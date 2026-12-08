@@ -5817,16 +5817,24 @@
         return;
       }
 
-      var isPloegCode = /^(TR|AF)-[A-Z0-9]+$/i.test(val);
+            var isPloegCode = /^(TR|AF)-[A-Z0-9]+$/i.test(val);
       if (isPloegCode && typeof state !== "undefined") {
         localStorage.removeItem("submanager_admin_secret");
         localStorage.removeItem("submanager_is_trainer_device");
+        localStorage.removeItem("submanager_is_demo_user");
         state.teamProfiles = {};
       }
 
       if (typeof origCheckPin17 === "function") await origCheckPin17();
+
+      if (isPloegCode) {
+        localStorage.removeItem("submanager_admin_secret");
+        if (typeof render === "function") render();
+      }
     };
+
     window.deelEenmaligeTestLinkAlsAdmin = async function () {
+
       if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
       var uniekeCode = "ONCE-" + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
 
