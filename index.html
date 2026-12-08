@@ -5979,6 +5979,14 @@
     };
 
     updateAdminKnoppenZichtbaarheid();
+    var origRenderLockSync = window.render;
+    window.render = function () {
+      if (typeof origRenderLockSync === "function") origRenderLockSync();
+      var syncBox = document.getElementById("cloudSyncBox");
+      if (syncBox && typeof isTrainerDevice === "function" && !isTrainerDevice()) {
+        syncBox.innerHTML = '<div style="font-weight:800; font-size:0.86rem; color:#1e3a8a;">☁️ Live gekoppeld met trainer · ⏱️ Afgevaardigde-modus</div>';
+      }
+    };
 
 if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () { setTimeout(controleerAutoLoginLinks, 150); });
