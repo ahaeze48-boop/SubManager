@@ -1186,14 +1186,21 @@
         return (tp && tp.cloudSync && tp.cloudSync.cloudId) ? tp.cloudSync.cloudId : null;
       }).filter(Boolean);
 
-
       if (role === "delegate" && bestaand && bestaand.data) {
         var merged = JSON.parse(JSON.stringify(bestaand.data));
         merged.matchPlayers = dataToSave.matchPlayers; merged.clock = dataToSave.clock; merged.score = dataToSave.score;
         merged.queuedSubs = dataToSave.queuedSubs; merged.goalLog = dataToSave.goalLog; merged.cardLog = dataToSave.cardLog;
         merged.matchNotes = dataToSave.matchNotes;
+        merged.plannedSubs = dataToSave.plannedSubs;
+        merged.trainers = dataToSave.trainers;
+        if (merged.settings && dataToSave.settings) {
+          merged.settings.coach = dataToSave.settings.coach;
+          merged.settings.t2 = dataToSave.settings.t2;
+          merged.settings.delegate = dataToSave.settings.delegate;
+        }
         dataToSave = merged;
       }
+
 
       var res = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json", {
         method: "PUT", headers: { "Content-Type": "application/json" },
@@ -1232,6 +1239,14 @@
       if (!cloudObj || !cloudObj.data) return;
 
       isPullingFromCloud = true;
+              if (cloudObj.meta && typeof cloudObj.meta.takeoverUntil !== "undefined") {
+        if (Number(cloudObj.meta.takeoverUntil) > Date.now()) {
+          localStorage.setItem("submanager_takeover_until", String(cloudObj.meta.takeoverUntil));
+        } else {
+          localStorage.removeItem("submanager_takeover_until");
+        }
+      }
+
       var keepSync = Object.assign({}, prof.cloudSync, { lastSync: Date.now() });
       var nieuweData = JSON.parse(JSON.stringify(cloudObj.data));
       nieuweData.cloudSync = keepSync;
@@ -5986,7 +6001,195 @@
       if (syncBox && typeof isTrainerDevice === "function" && !isTrainerDevice()) {
         syncBox.innerHTML = '<div style="font-weight:800; font-size:0.86rem; color:#1e3a8a;">☁️ Live gekoppeld met trainer · ⏱️ Afgevaardigde-modus</div>';
       }
+    // === 17b. EXTRA RECHTEN VOOR AFGEVAARDIGDE (STAF & SELECTIE BIJ ZIEKTE) ===
+    window.snelleStafToevoegenDoorAfgevaardigde = function (rolVeldId, rolLabel) {
+      var naam = prompt("Naam van nieuwe " + rolLabel + ":");
+      if (!naam || !naam.trim()) return;
+      naam = naam.trim();
+      if (state.trainers.indexOf(naam) === -1) {
+        state.trainers.push(naam);
+        state.trainers.sort();
+      }
+      var sel = document.getElementById(rolVeldId);
+      if (sel) {
+        var opt = document.createElement("option");
+        opt.value = naam;
+        opt.textContent = naam;
+        sel.appendChild(opt);
+        sel.value = naam;
+      }
+      if (typeof saveSettings === "function") saveSettings();
     };
+
+    var origRenderDelegatePerms = window.render;
+    window.render = function () {
+      if (typeof origRenderDelegatePerms === "function") origRenderDelegatePerms();
+
+      if (typeof isTrainerDevice === "function" && !isTrainerDevice()) {
+        // 1. Geef Coach (T1), T2 en Afgevaardigde vrij + voeg '+' knop toe voor nieuwe naam
+        var stafVelden = [
+          { id: "coachSelect", label: "Coach (T1)" },
+          { id: "t2Select", label: "T2 / Assistent" },
+          { id: "delegateSelect", label: "Afgevaardigde" }
+        ];
+        stafVelden.forEach(function (item) {
+          var sel = document.getElementById(item.id);
+          if (!sel) return;
+          sel.disabled = false;
+          sel.style.opacity = "1";
+          sel.style.pointerEvents = "auto";
+
+          if (!sel.parentNode.querySelector(".delegate-add-staff-btn")) {
+            var wrap = document.createElement("div");
+            wrap.style.cssText = "display:flex; gap:4px; align-items:center;";
+            sel.parentNode.insertBefore(wrap, sel);
+            wrap.appendChild(sel);
+
+            var addBtn = document.createElement("button");
+            addBtn.type = "button";
+            addBtn.className = "btn-outline btn-sm delegate-add-staff-btn";
+            addBtn.style.cssText = "padding:0 10px; min-height:42px; flex-shrink:0;";
+            addBtn.textContent = "+";
+            addBtn.title = "Nieuwe " + item.label + " toevoegen";
+            addBtn.onclick = function () { snelleStafToevoegenDoorAfgevaardigde(item.id, item.label); };
+            wrap.appendChild(addBtn);
+          }
+        });
+
+        // 2. Geef het oproepen van spelers & gastspelers in Stap 3 (Opstelling) vrij
+        document.querySelectorAll("#pitchDetails select, #pitchDetails button, #clubWidePlayerSearchInput").forEach(function (el) {
+          if (el.id === "scanLineupPhotoBtn" || el.id === "loadPrevLineupBtn") return;
+          el.disabled = false;
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+        });
+      }
+    };
+            // === 17c. TIJDELIJKE 12-UURS OVERNAME VOOR AFGEVAARDIGDE ===
+    window.heeftTijdelijkeTrainerRechten = function () {
+      var exp = Number(localStorage.getItem("submanager_takeover_until") || 0);
+      if (exp > Date.now()) return true;
+      if (exp > 0) localStorage.removeItem("submanager_takeover_until");
+      return false;
+    };
+
+    var origIsTrainer17c = window.isTrainerDevice;
+    window.isTrainerDevice = function () {
+      if (window.heeftTijdelijkeTrainerRechten()) return true;
+      return origIsTrainer17c ? origIsTrainer17c() : false;
+    };
+
+    window.geefTijdelijkeOvernameAanAfgevaardigde = async function () {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      var cid = prof.cloudSync.cloudId;
+      var geldigTot = Date.now() + (12 * 60 * 60 * 1000); // 12 uur geldig
+
+      try {
+        var res = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + "/meta/takeoverUntil.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(geldigTot)
+        });
+        if (!res.ok) throw new Error("Kon toestemming niet opslaan in Firebase.");
+
+        var baseUrl = window.location.href.split("#")[0].split("?")[0];
+        var uurStr = new Date(geldigTot).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+        var tekst =
+          "⚽ *Submanager — Tijdelijke trainer-toegang (" + prof.name + ")*\n\n" +
+          "Je mag vandaag de opstelling en wissels van *" + prof.name + "* beheren (geldig tot *" + uurStr + "*):\n\n" +
+          "🔓 " + baseUrl + "#takeover=" + encodeURIComponent(prof.cloudSync.delegateCode);
+        if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
+        render();
+      } catch (e) {
+        alert("⚠️ Fout: " + e.message);
+      }
+    };
+
+    window.trekTijdelijkeOvernameIn = async function () {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      if (!confirm("Tijdelijke trainer-toegang van de afgevaardigde nu direct stopzetten?")) return;
+      try {
+        await fetch(FIREBASE_DB_URL + "/sharedTeams/" + prof.cloudSync.cloudId + "/meta/takeoverUntil.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(0)
+        });
+        alert("✅ Tijdelijke toegang is ingetrokken.");
+        render();
+      } catch (e) {}
+    };
+
+    var origAutoLogin17c = controleerAutoLoginLinks;
+    controleerAutoLoginLinks = async function () {
+      var hash = window.location.hash || "";
+      if (hash.indexOf("#takeover=") === 0) {
+        var afCode = decodeURIComponent(hash.replace("#takeover=", "")).trim().toUpperCase();
+        localStorage.removeItem("submanager_admin_secret");
+        localStorage.removeItem("submanager_is_trainer_device");
+        localStorage.removeItem("submanager_is_demo_user");
+
+        var field = document.getElementById("pinField");
+        if (field && afCode && typeof window.checkKsvoPin === "function") {
+          field.value = afCode;
+          await window.checkKsvoPin();
+          var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+          if (prof && prof.cloudSync) {
+            var r = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + prof.cloudSync.cloudId + "/meta/takeoverUntil.json?t=" + Date.now());
+            var exp = r.ok ? Number(await r.json()) : 0;
+            if (exp > Date.now()) {
+              localStorage.setItem("submanager_takeover_until", String(exp));
+              history.replaceState(null, "", window.location.pathname + window.location.search);
+              render();
+              alert("🔓 Je hebt tijdelijk volledige trainer-toegang voor " + prof.name + " gekregen (tot " + new Date(exp).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) + ").");
+            } else {
+              alert("⛔ Deze tijdelijke overnamelink is verlopen of ingetrokken. Je bent ingelogd als gewone afgevaardigde.");
+            }
+          }
+        }
+        return;
+      }
+      if (typeof origAutoLogin17c === "function") await origAutoLogin17c();
+    };
+
+    var origRender17c = window.render;
+    window.render = function () {
+      if (typeof origRender17c === "function") origRender17c();
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var syncBox = document.getElementById("cloudSyncBox");
+      if (!prof || !prof.cloudSync || !syncBox) return;
+
+      // Voeg knop toe voor de echte trainer/admin
+      if (origIsTrainer17c && origIsTrainer17c() && !syncBox.querySelector(".takeover-btn")) {
+        var btnRow = syncBox.querySelector(".flex-row");
+        if (btnRow) {
+          var tBtn = document.createElement("button");
+          tBtn.type = "button";
+          tBtn.className = "btn-outline btn-sm takeover-btn";
+          tBtn.style.cssText = "border-color:#d97706; color:#b45309;";
+          tBtn.innerHTML = "⏳ Tijdelijke overname (12u)";
+          tBtn.onclick = geefTijdelijkeOvernameAanAfgevaardigde;
+
+          var stopBtn = document.createElement("button");
+          stopBtn.type = "button";
+          stopBtn.className = "btn-outline btn-sm";
+          stopBtn.style.cssText = "border-color:#dc2626; color:#dc2626;";
+          stopBtn.innerHTML = "🛑 Overname stoppen";
+          stopBtn.onclick = trekTijdelijkeOvernameIn;
+
+          btnRow.appendChild(tBtn);
+          btnRow.appendChild(stopBtn);
+        }
+      }
+
+      // Toon aftelmelding als dit toestel tijdelijk trainer-rechten heeft
+      if (window.heeftTijdelijkeTrainerRechten()) {
+        var totUur = new Date(Number(localStorage.getItem("submanager_takeover_until"))).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+        syncBox.innerHTML = '<div style="font-weight:800; font-size:0.86rem; color:#b45309;">⏳ Tijdelijke trainer-modus actief (geldig tot ' + totUur + ')</div>';
+      }
+    };
+
 
 if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () { setTimeout(controleerAutoLoginLinks, 150); });
