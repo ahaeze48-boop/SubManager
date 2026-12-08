@@ -5918,6 +5918,117 @@
     };
   })();
 </script>
+<script>
+  // === 18. NAVIGATIE NAAR UITWEDSTRIJD (GOOGLE MAPS & WAZE + LOCATION UIT ICS) ===
+  (function () {
+    // 1. Lees voortaan ook het adres (LOCATION) uit bij het importeren van een ProSoccerData / .ics agenda
+    var origParseICS = window.parseAndImportICS;
+    window.parseAndImportICS = function (icsText) {
+      var adresPerDatum = {};
+      var lines = (icsText || "").replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+      var cur = null;
+
+      lines.forEach(function (line) {
+        if (line.indexOf("BEGIN:VEVENT") === 0) cur = {};
+        else if (line.indexOf("END:VEVENT") === 0 && cur) {
+          if (cur.dtstart && cur.location) {
+            var m = cur.dtstart.match(/^(\d{4})(\d{2})(\d{2})/);
+            if (m) {
+              var iso = m[1] + "-" + m[2] + "-" + m[3];
+              adresPerDatum[iso + "|" + (cur.summary || "").toLowerCase()] = cur.location;
+              if (!adresPerDatum[iso]) adresPerDatum[iso] = cur.location;
+            }
+          }
+          cur = null;
+        } else if (cur) {
+          var idx = line.indexOf(":");
+          if (idx === -1) return;
+          var k = line.slice(0, idx).toUpperCase();
+          var v = line.slice(idx + 1).trim().replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, ", ");
+          if (k.indexOf("DTSTART") === 0) cur.dtstart = v;
+          if (k.indexOf("SUMMARY") === 0) cur.summary = v;
+          if (k.indexOf("LOCATION") === 0) cur.location = v;
+        }
+      });
+
+      if (typeof origParseICS === "function") origParseICS(icsText);
+
+      // Koppel de gevonden adressen aan de geïmporteerde wedstrijden in state.schedule
+      var bijgewerkt = false;
+      (state.schedule || []).forEach(function (match) {
+        if (!match.location) {
+          var gev = adresPerDatum[match.date] || "";
+          if (gev) {
+            match.location = gev;
+            bijgewerkt = true;
+          }
+        }
+      });
+      if (bijgewerkt && typeof save === "function") save();
+    };
+
+    // 2. Open Google Maps of Waze voor een specifieke wedstrijd
+    window.openNavigatieNaarMatch = function (matchIdx, appType) {
+      var m = state.schedule && state.schedule[matchIdx];
+      if (!m) return;
+
+      var bestemming = (m.location && m.location.trim())
+        ? m.location.trim()
+        : ("Voetbalveld " + (m.opponent || "").replace(/\bu\d{1,2}\s*[a-z0-9]?\b/gi, "").trim());
+
+      var q = encodeURIComponent(bestemming);
+      var url = (appType === "waze")
+        ? "https://waze.com" + q + "&navigate=yes"
+        : "https://google.com" + q;
+
+      window.open(url, "_blank");
+    };
+
+    // 3. Voeg de knoppen '🗺️ Maps' en '🚗 Waze' toe bij elke Uitwedstrijd in de agenda
+    var origRenderSched18 = window.renderScheduleUI;
+    window.renderScheduleUI = function () {
+      if (typeof origRenderSched18 === "function") origRenderSched18();
+
+      var list = state.schedule || [];
+      var todayIso = new Date().toISOString().slice(0, 10);
+      var nextIdx = list.findIndex(function (m) { return m.date >= todayIso; });
+      if (nextIdx === -1 && list.length > 0) nextIdx = 0;
+
+      // A. Eerstvolgende wedstrijd bovenaan in de agenda
+      var nextBox = document.getElementById("nextMatchHighlight");
+      if (nextBox && nextIdx > -1 && list[nextIdx] && list[nextIdx].homeAway === "Uit" && !nextBox.querySelector(".nav-route-bar")) {
+        var nm = list[nextIdx];
+        var navBar = document.createElement("div");
+        navBar.className = "nav-route-bar";
+        navBar.style.cssText = "margin-top:8px; padding-top:8px; border-top:1px dashed var(--primary); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.82rem;";
+        navBar.innerHTML =
+          '<span style="color:var(--muted);">📍 ' + (nm.location || ("Terrein " + nm.opponent)) + '</span>' +
+          '<div class="flex-row" style="gap:5px;">' +
+            '<button type="button" class="btn-outline btn-sm" style="min-height:32px; padding:3px 9px; border-color:#2563eb; color:#1d4ed8;" onclick="openNavigatieNaarMatch(' + nextIdx + ', \'maps\')">🗺️ Maps</button>' +
+            '<button type="button" class="btn-outline btn-sm" style="min-height:32px; padding:3px 9px; border-color:#0284c7; color:#0369a1;" onclick="openNavigatieNaarMatch(' + nextIdx + ', \'waze\')">🚗 Waze</button>' +
+          '</div>';
+        nextBox.appendChild(navBar);
+      }
+
+      // B. Alle wedstrijden in de uitgeklapte wedstrijdenlijst
+      var rows = document.querySelectorAll("#scheduledMatchesList .player-row");
+      rows.forEach(function (row, idx) {
+        var m = list[idx];
+        if (!m || m.homeAway !== "Uit" || row.querySelector(".nav-mini-btns")) return;
+        var btnGroup = row.querySelector(".flex-row");
+        if (btnGroup) {
+          var wrap = document.createElement("span");
+          wrap.className = "nav-mini-btns";
+          wrap.style.cssText = "display:inline-flex; gap:4px;";
+          wrap.innerHTML =
+            '<button type="button" class="btn-outline btn-sm" title="Route in Google Maps" onclick="openNavigatieNaarMatch(' + idx + ', \'maps\')">🗺️</button>' +
+            '<button type="button" class="btn-outline btn-sm" title="Route in Waze" onclick="openNavigatieNaarMatch(' + idx + ', \'waze\')">🚗</button>';
+          btnGroup.insertBefore(wrap, btnGroup.firstChild);
+        }
+      });
+    };
+  })();
+</script>
 
 </body>
 </html>
