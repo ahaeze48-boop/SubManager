@@ -6385,28 +6385,193 @@ if (document.readyState === "loading") {
   }, 1500);
 </script>
 <script>
+  // === STRIKTE ROLLEN & RECHTEN (ADMIN / TRAINER / AFGEVAARDIGDE) ===
   (function () {
-    function verbergAdminVoorNietAdmins() {
-      var admin = (typeof isAdminDevice === "function" && isAdminDevice());
-      document.querySelectorAll(".admin-only-btn").forEach(function (el) {
-        el.style.setProperty("display", admin ? "" : "none", "important");
-      });
-    }
+    // 1. Bepaal exact de 3 rollen zonder elkaar te overlappen
+    window.getHuidigeRol = function () {
+      if (localStorage.getItem("ksvo_submanager_unlocked") !== "true") return "locked";
+      if (localStorage.getItem("submanager_admin_secret")) return "admin";
+      if (typeof window.heeftTijdelijkeTrainerRechten === "function" && window.heeftTijdelijkeTrainerRechten()) return "trainer";
+      if (localStorage.getItem("submanager_is_trainer_device") === "true") return "trainer";
+      return "delegate";
+    };
 
-    var origMenu = window.toggleHamburgerMenu;
+    window.isAdminDevice = function () {
+      return window.getHuidigeRol() === "admin";
+    };
+
+    window.isTrainerDevice = function () {
+      var rol = window.getHuidigeRol();
+      return rol === "admin" || rol === "trainer";
+    };
+
+    // 2. Scherm het hamburgermenu strikt af per rol
+    window.pasMenuRechtenToe = function () {
+      var rol = window.getHuidigeRol();
+      var dropdown = document.getElementById("hamburgerDropdown");
+      if (!dropdown) return;
+
+      // Toon bovenaan in het menu duidelijk wie er is ingelogd
+      var badge = document.getElementById("menuRoleBadge");
+      if (!badge) {
+        badge = document.createElement("div");
+        badge.id = "menuRoleBadge";
+        badge.style.cssText = "font-size:0.78rem; font-weight:800; padding:5px 8px; border-radius:8px; margin-bottom:8px; text-align:center;";
+        dropdown.insertBefore(badge, dropdown.firstChild);
+      }
+
+      if (rol === "admin") {
+        badge.style.background = "#fef3c7";
+        badge.style.color = "#92400e";
+        badge.textContent = "👑 Ingelogd als Administrator";
+      } else if (rol === "trainer") {
+        badge.style.background = "#dbeafe";
+        badge.style.color = "#1e40af";
+        badge.textContent = "📋 Ingelogd als Trainer";
+      } else {
+        badge.style.background = "#dcfce7";
+        badge.style.color = "#166534";
+        badge.textContent = "⏱️ Ingelogd als Afgevaardigde";
+      }
+
+      // Loop alle knoppen in het hamburgermenu na
+      dropdown.querySelectorAll("button").forEach(function (btn) {
+        var txt = (btn.textContent || "").toLowerCase();
+        var onclickAttr = btn.getAttribute("onclick") || "";
+
+        // Knoppen ALLEEN voor Administrator
+        var isAlleenAdmin =
+          btn.classList.contains("admin-only-btn") ||
+          onclickAttr.indexOf("pullAdminVault") > -1 ||
+          onclickAttr.indexOf("pushAdminVault") > -1 ||
+          onclickAttr.indexOf("bekijkActieveToestellenAdmin") > -1 ||
+          onclickAttr.indexOf("changeCustomPin") > -1 ||
+          onclickAttr.indexOf("forceLogoutAllDevices") > -1 ||
+          onclickAttr.indexOf("deelClubLinkAlsAdmin") > -1 ||
+          onclickAttr.indexOf("deelEenmaligeTestLinkAlsAdmin") > -1;
+
+        // Knoppen voor Admin + Trainer (verborgen voor Afgevaardigde)
+        var isAlleenTrainerOfAdmin =
+          onclickAttr.indexOf("downloadBackup") > -1 ||
+          onclickAttr.indexOf("restoreInput") > -1 ||
+          txt.indexOf("back-up") > -1;
+
+        if (isAlleenAdmin) {
+          btn.style.setProperty("display", rol === "admin" ? "" : "none", "important");
+        } else if (isAlleenTrainerOfAdmin) {
+          btn.style.setProperty("display", (rol === "admin" || rol === "trainer") ? "" : "none", "important");
+        } else {
+          btn.style.setProperty("display", "", "important");
+        }
+      });
+    };
+
+    // 3. Zorg dat checkKsvoPin ALTIJD eerst op Admin controleert, daarna op Clubcode, daarna op Ploegcode (TR- / AF-)
+    window.checkKsvoPin = async function () {
+      var field = document.getElementById("pinField");
+      var btn = document.getElementById("pinUnlockBtn");
+      var errEl = document.getElementById("pinError");
+      var exactVal = field ? field.value.trim() : "";
+      var upperVal = exactVal.toUpperCase();
+      if (!exactVal) return;
+
+      if (errEl) errEl.textContent = "";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Controleren..."; }
+
+      // Wis altijd eerst oude sessieresten om verwarring te voorkomen
+      localStorage.removeItem("submanager_admin_secret");
+      localStorage.removeItem("submanager_is_trainer_device");
+      localStorage.removeItem("submanager_is_demo_user");
+      localStorage.removeItem("submanager_takeover_until");
+
+      try {
+        // STAP A: Controleer eerst of het de Admin-code is (hoofdlettergevoelig)
+        if (await checkAdminFirebase(exactVal)) {
+          localStorage.setItem("ksvo_submanager_unlocked", "true");
+          localStorage.setItem("submanager_is_trainer_device", "true");
+          localStorage.setItem("submanager_admin_secret", exactVal);
+          localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+          unlockScreen();
+          await pullAdminVault(true, false);
+          render();
+          pasMenuRechtenToe();
+          registerDeviceActivity();
+          return;
+        }
+
+        // STAP B: Controleer of het de algemene Clubcode is (Trainer)
+        if (upperVal === getClubCode()) {
+          localStorage.setItem("ksvo_submanager_unlocked", "true");
+          localStorage.setItem("submanager_is_trainer_device", "true");
+          localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+          unlockScreen();
+          render();
+          pasMenuRechtenToe();
+          registerDeviceActivity();
+          return;
+        }
+
+        // STAP C: Controleer op specifieke Ploegcode (TR-... voor Trainer of AF-... voor Afgevaardigde)
+        var idxResp = await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(upperVal) + ".json?t=" + Date.now());
+        if (idxResp.ok) {
+          var idxInfo = await idxResp.json();
+          if (idxInfo && idxInfo.cloudId) {
+            var teamResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + idxInfo.cloudId + ".json?t=" + Date.now());
+            var cloudTeam = teamResp.ok ? await teamResp.json() : null;
+            if (cloudTeam && cloudTeam.data) {
+              localStorage.setItem("ksvo_submanager_unlocked", "true");
+              localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+
+              // Strikte scheiding: alleen 'trainer' krijgt trainer-rechten, 'delegate' (AF-) NOOIT
+              if (idxInfo.role === "trainer" && upperVal.indexOf("AF-") !== 0) {
+                localStorage.setItem("submanager_is_trainer_device", "true");
+              }
+
+              // Wis andere lokale ploegen zodat een afgevaardigde/mede-trainer enkel zijn eigen ploeg ziet
+              state.teamProfiles = {};
+              var targetId = "team_" + Date.now();
+              var payload = JSON.parse(JSON.stringify(cloudTeam.data));
+              payload.cloudSync = {
+                cloudId: idxInfo.cloudId,
+                role: (upperVal.indexOf("AF-") === 0) ? "delegate" : idxInfo.role,
+                trainerCode: cloudTeam.meta.trainerCode,
+                delegateCode: cloudTeam.meta.delegateCode,
+                lastSync: Date.now()
+              };
+              state.teamProfiles[targetId] = payload;
+              loadProfileIntoState(targetId);
+              save(true);
+              unlockScreen();
+              render();
+              pasMenuRechtenToe();
+              registerDeviceActivity();
+              return;
+            }
+          }
+        }
+      } catch (e) {
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Ontgrendelen"; }
+      }
+
+      if (errEl) errEl.textContent = "Ongeldige code. Let op hoofdletters en kleine letters.";
+      if (field) field.value = "";
+    };
+
+    // 4. Koppel aan menu openen en elke render
+    var origToggle = window.toggleHamburgerMenu;
     window.toggleHamburgerMenu = function () {
-      if (typeof origMenu === "function") origMenu();
-      verbergAdminVoorNietAdmins();
+      if (typeof origToggle === "function") origToggle();
+      pasMenuRechtenToe();
     };
 
     var origRender = window.render;
     window.render = function () {
       if (typeof origRender === "function") origRender();
-      verbergAdminVoorNietAdmins();
+      pasMenuRechtenToe();
     };
 
-    verbergAdminVoorNietAdmins();
-    setInterval(verbergAdminVoorNietAdmins, 1500);
+    pasMenuRechtenToe();
   })();
 </script>
 
