@@ -1,11 +1,20 @@
-var CACHE_NAME = 'submanager-offline-v1';
+var CACHE_NAME = 'submanager-offline-v2';
 
 self.addEventListener('install', function() {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', function(event) {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then(function(keys) {
+      return Promise.all(
+        keys.filter(function(k) { return k !== CACHE_NAME; })
+            .map(function(k) { return caches.delete(k); })
+      );
+    }).then(function() {
+      return self.clients.claim();
+    })
+  );
 });
 
 // Altijd eerst de nieuwste versie van GitHub halen; alleen bij geen internet terugvallen op cache
