@@ -6040,26 +6040,34 @@
       });
     };
 
-       // 4. Voeg Maps & Waze helemaal rechts achteraan in de donkere wedstrijdbalk toe
+     // 4. Rustige weergave: één strakke lijn met Live-knop & route-iconen helemaal rechts
     var origRender18 = window.render;
     window.render = function () {
       if (typeof origRender18 === "function") origRender18();
 
       var banner = document.getElementById("activeMatchContextBar");
       var opp = (state.settings.oppTeam || "").trim();
-      if (banner && opp && opp !== "Tegenstander" && state.settings.homeAway === "Uit" && !banner.querySelector(".banner-nav-btns")) {
-        var rightBox = banner.lastElementChild;
-        if (rightBox) {
+      if (!banner || !opp || opp === "Tegenstander") return;
+
+      // Verberg de drukke teller (👥 0 · 🔄 0) voor meer rust
+      var tellerBadge = banner.querySelector("div > span[style*='rgba(255,255,255,0.14)']");
+      if (tellerBadge) tellerBadge.style.display = "none";
+
+      var rightBox = banner.lastElementChild;
+      if (rightBox) {
+        rightBox.style.marginLeft = "auto";
+        if (state.settings.homeAway === "Uit" && !banner.querySelector(".banner-nav-btns")) {
           var navWrap = document.createElement("span");
           navWrap.className = "banner-nav-btns";
           navWrap.style.cssText = "display:inline-flex; gap:5px; margin-left:4px;";
           navWrap.innerHTML =
-            '<button type="button" onclick="openNavigatieActieveMatch(\'maps\', event)" title="Route via Google Maps" style="min-height:28px; padding:2px 8px; font-size:0.8rem; border-radius:7px; background:#2563eb; color:#fff; border:1px solid rgba(255,255,255,0.4);">🗺️</button>' +
-            '<button type="button" onclick="openNavigatieActieveMatch(\'waze\', event)" title="Route via Waze" style="min-height:28px; padding:2px 8px; font-size:0.8rem; border-radius:7px; background:#0284c7; color:#fff; border:1px solid rgba(255,255,255,0.4);">🚗</button>';
+            '<button type="button" onclick="openNavigatieActieveMatch(\'maps\', event)" title="Route via Google Maps" style="min-height:28px; padding:2px 8px; font-size:0.82rem; border-radius:7px; background:#2563eb; color:#fff; border:1px solid rgba(255,255,255,0.35);">🗺️</button>' +
+            '<button type="button" onclick="openNavigatieActieveMatch(\'waze\', event)" title="Route via Waze" style="min-height:28px; padding:2px 8px; font-size:0.82rem; border-radius:7px; background:#0284c7; color:#fff; border:1px solid rgba(255,255,255,0.35);">🚗</button>';
           rightBox.appendChild(navWrap);
         }
       }
     };
+
 
 
     // 5. Stuur route-links ook mee in WhatsApp wanneer opstelling voor een Uitwedstrijd wordt gedeeld
