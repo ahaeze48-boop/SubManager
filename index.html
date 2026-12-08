@@ -5682,24 +5682,38 @@
       if (typeof origAddTeam17 === "function") origAddTeam17();
     };
 
-    async function controleerEenmaligeDemoCode(code) {
+      async function controleerEenmaligeDemoCode(code) {
       try {
         var url = FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json";
         var r = await fetch(url + "?t=" + Date.now());
         if (!r.ok) return false;
         var info = await r.json();
-        if (!info || info.used !== false) return false;
+        if (!info) return false;
 
-        var putRes = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ used: true, usedAt: Date.now() })
-        });
-        return putRes.ok;
+        var nu = Date.now();
+        var kwartier = 15 * 60 * 1000;
+
+        // 1e keer openen (bv. in WhatsApp): zet 'used: true' en bewaar starttijd
+        if (info.used === false) {
+          var putRes = await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ used: true, usedAt: nu })
+          });
+          return putRes.ok;
+        }
+
+        // 2e browser op hetzelfde toestel (Safari/Chrome) binnen 15 minuten nog toestaan
+        if (info.used === true && info.usedAt && (nu - info.usedAt) <= kwartier) {
+          return true;
+        }
+
+        return false;
       } catch (e) {
         return false;
       }
     }
+
 
     async function controleerAutoLoginLinks() {
       var hash = window.location.hash || "";
@@ -5785,7 +5799,7 @@
       if (typeof origCheckPin17 === "function") await origCheckPin17();
     };
 
-    window.deelEenmaligeTestLinkAlsAdmin = async function () {
+        window.deelEenmaligeTestLinkAlsAdmin = async function () {
       if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
       var uniekeCode = "ONCE-" + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
 
@@ -5799,15 +5813,18 @@
 
         var baseUrl = window.location.href.split("#")[0].split("?")[0];
         var tekst =
-          "⚽ *Submanager — Persoonlijke testlink (1 toestel)*\n\n" +
-          "Tik op jouw persoonlijke link om de opstellingen- en wisselapp gratis te testen voor 1 ploeg:\n\n" +
+          "⚽ *Submanager — Persoonlijke testlink (1 persoon)*\n\n" +
+          "1️⃣ Tik op jouw persoonlijke link:\n" +
           "👉 " + baseUrl + "#demo=" + encodeURIComponent(uniekeCode) + "\n\n" +
-          "🔒 _(Deze link werkt eenmalig op jouw toestel en kan niet worden doorgestuurd.)_";
+          "📱 *Tip (op je startscherm zetten):*\n" +
+          "Open de pagina via de 3 puntjes / deelknop eerst in *Chrome* of *Safari* (binnen 15 min) en kies *'Zet op startscherm'*.\n" +
+          "Vraagt hij daar opnieuw om een code? Vul dan jouw persoonlijke code in: *" + uniekeCode + "*";
         if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
       } catch (e) {
         alert("⚠️ Kon geen eenmalige link aanmaken: " + e.message);
       }
     };
+
 
     window.deelClubLinkAlsAdmin = function () {
       if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
