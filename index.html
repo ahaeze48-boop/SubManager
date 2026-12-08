@@ -5919,9 +5919,9 @@
   })();
 </script>
 <script>
-  // === 18. NAVIGATIE NAAR UITWEDSTRIJD (GOOGLE MAPS & WAZE + LOCATION UIT ICS) ===
+  // === 18. NAVIGATIE (MAPS & WAZE) IN AGENDA, ZWARTE BALK & WHATSAPP ===
   (function () {
-    // 1. Lees voortaan ook het adres (LOCATION) uit bij het importeren van een ProSoccerData / .ics agenda
+    // 1. Lees adres (LOCATION) uit bij importeren van ProSoccerData / .ics
     var origParseICS = window.parseAndImportICS;
     window.parseAndImportICS = function (icsText) {
       var adresPerDatum = {};
@@ -5935,7 +5935,6 @@
             var m = cur.dtstart.match(/^(\d{4})(\d{2})(\d{2})/);
             if (m) {
               var iso = m[1] + "-" + m[2] + "-" + m[3];
-              adresPerDatum[iso + "|" + (cur.summary || "").toLowerCase()] = cur.location;
               if (!adresPerDatum[iso]) adresPerDatum[iso] = cur.location;
             }
           }
@@ -5946,45 +5945,57 @@
           var k = line.slice(0, idx).toUpperCase();
           var v = line.slice(idx + 1).trim().replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, ", ");
           if (k.indexOf("DTSTART") === 0) cur.dtstart = v;
-          if (k.indexOf("SUMMARY") === 0) cur.summary = v;
           if (k.indexOf("LOCATION") === 0) cur.location = v;
         }
       });
 
       if (typeof origParseICS === "function") origParseICS(icsText);
 
-      // Koppel de gevonden adressen aan de geïmporteerde wedstrijden in state.schedule
       var bijgewerkt = false;
       (state.schedule || []).forEach(function (match) {
-        if (!match.location) {
-          var gev = adresPerDatum[match.date] || "";
-          if (gev) {
-            match.location = gev;
-            bijgewerkt = true;
-          }
+        if (!match.location && adresPerDatum[match.date]) {
+          match.location = adresPerDatum[match.date];
+          bijgewerkt = true;
         }
       });
       if (bijgewerkt && typeof save === "function") save();
     };
 
-    // 2. Open Google Maps of Waze voor een specifieke wedstrijd
+    // 2. Bouw werkende URL's voor Google Maps en Waze
+    function maakNavigatieUrls(bestemmingTekst) {
+      var q = encodeURIComponent(bestemmingTekst);
+      var mapsUrl = ["https://", "www.google", ".com/maps/search/?api=1&query="].join("") + q;
+      var wazeUrl = ["https://", "www.waze", ".com/ul?q="].join("") + q + "&navigate=yes";
+      return { maps: mapsUrl, waze: wazeUrl };
+    }
+
+    function bepaalBestemmingVoorMatch(matchObj, fallbackOpp) {
+      if (matchObj && matchObj.location && matchObj.location.trim()) {
+        return matchObj.location.trim();
+      }
+      var oppNaam = (matchObj && matchObj.opponent) ? matchObj.opponent : (fallbackOpp || "");
+      return "Voetbalveld " + oppNaam.replace(/\bu\d{1,2}\s*[a-z0-9]?\b/gi, "").trim();
+    }
+
     window.openNavigatieNaarMatch = function (matchIdx, appType) {
       var m = state.schedule && state.schedule[matchIdx];
       if (!m) return;
-
-      var bestemming = (m.location && m.location.trim())
-        ? m.location.trim()
-        : ("Voetbalveld " + (m.opponent || "").replace(/\bu\d{1,2}\s*[a-z0-9]?\b/gi, "").trim());
-
-      var q = encodeURIComponent(bestemming);
-      var url = (appType === "waze")
-        ? "https://waze.com" + q + "&navigate=yes"
-        : "https://google.com" + q;
-
-      window.open(url, "_blank");
+      var urls = maakNavigatieUrls(bepaalBestemmingVoorMatch(m));
+      window.open(appType === "waze" ? urls.waze : urls.maps, "_blank");
     };
 
-    // 3. Voeg de knoppen '🗺️ Maps' en '🚗 Waze' toe bij elke Uitwedstrijd in de agenda
+    window.openNavigatieActieveMatch = function (appType, event) {
+      if (event) event.stopPropagation();
+      var opp = (state.settings.oppTeam || "").trim();
+      var datum = state.settings.matchDate || "";
+      var gevonden = (state.schedule || []).find(function (m) {
+        return m.opponent.toLowerCase() === opp.toLowerCase() && (!datum || m.date === datum);
+      });
+      var urls = maakNavigatieUrls(bepaalBestemmingVoorMatch(gevonden, opp));
+      window.open(appType === "waze" ? urls.waze : urls.maps, "_blank");
+    };
+
+    // 3. Voeg Maps & Waze toe in de Agenda
     var origRenderSched18 = window.renderScheduleUI;
     window.renderScheduleUI = function () {
       if (typeof origRenderSched18 === "function") origRenderSched18();
@@ -5994,7 +6005,6 @@
       var nextIdx = list.findIndex(function (m) { return m.date >= todayIso; });
       if (nextIdx === -1 && list.length > 0) nextIdx = 0;
 
-      // A. Eerstvolgende wedstrijd bovenaan in de agenda
       var nextBox = document.getElementById("nextMatchHighlight");
       if (nextBox && nextIdx > -1 && list[nextIdx] && list[nextIdx].homeAway === "Uit" && !nextBox.querySelector(".nav-route-bar")) {
         var nm = list[nextIdx];
@@ -6010,7 +6020,6 @@
         nextBox.appendChild(navBar);
       }
 
-      // B. Alle wedstrijden in de uitgeklapte wedstrijdenlijst
       var rows = document.querySelectorAll("#scheduledMatchesList .player-row");
       rows.forEach(function (row, idx) {
         var m = list[idx];
@@ -6026,6 +6035,62 @@
           btnGroup.insertBefore(wrap, btnGroup.firstChild);
         }
       });
+    };
+
+    // 4. Voeg Maps & Waze ook toe in de zwarte wedstrijdbalk bovenaan bij een Uitwedstrijd
+    var origRender18 = window.render;
+    window.render = function () {
+      if (typeof origRender18 === "function") origRender18();
+
+      var banner = document.getElementById("activeMatchContextBar");
+      var opp = (state.settings.oppTeam || "").trim();
+      if (banner && opp && opp !== "Tegenstander" && state.settings.homeAway === "Uit" && !banner.querySelector(".banner-nav-btns")) {
+        var rightBox = banner.lastElementChild;
+        if (rightBox) {
+          var navWrap = document.createElement("span");
+          navWrap.className = "banner-nav-btns";
+          navWrap.style.cssText = "display:inline-flex; gap:4px;";
+          navWrap.innerHTML =
+            '<button type="button" onclick="openNavigatieActieveMatch(\'maps\', event)" title="Route via Google Maps" style="min-height:28px; padding:2px 7px; font-size:0.78rem; border-radius:7px; background:#2563eb; color:#fff; border:1px solid rgba(255,255,255,0.4);">🗺️</button>' +
+            '<button type="button" onclick="openNavigatieActieveMatch(\'waze\', event)" title="Route via Waze" style="min-height:28px; padding:2px 7px; font-size:0.78rem; border-radius:7px; background:#0284c7; color:#fff; border:1px solid rgba(255,255,255,0.4);">🚗</button>';
+          rightBox.insertBefore(navWrap, rightBox.firstChild);
+        }
+      }
+    };
+
+    // 5. Stuur route-links ook mee in WhatsApp wanneer opstelling voor een Uitwedstrijd wordt gedeeld
+    var origDeelOpst = window.deelOpstellingMetAfgevaardigde;
+    window.deelOpstellingMetAfgevaardigde = function () {
+      if (state.settings.homeAway !== "Uit") {
+        if (typeof origDeelOpst === "function") origDeelOpst();
+        return;
+      }
+      if (!state.matchPlayers || state.matchPlayers.length === 0) {
+        alert("Selecteer eerst je spelers en zet je opstelling klaar.");
+        return;
+      }
+
+      var slots = getActiveSlots();
+      var meta = [state.settings.ourTeam || "Wij", state.settings.oppTeam || "Tegenstander", state.settings.homeAway || "Thuis", state.settings.format || "8v8", state.settings.formation || "1-3-3-1", state.settings.fieldCount || 8, state.settings.periods || 4, state.settings.minsPerPeriod || 15, Date.now()].map(encodeURIComponent).join("~");
+      var slotStr = slots.map(function (s) { return [encodeURIComponent(s.pos), s.x, s.y].join("."); }).join("_");
+      var plStr = state.matchPlayers.map(function (p) { return [encodeURIComponent(p.num || ""), encodeURIComponent(p.name), p.onField ? 1 : 0, p.slotIdx].join("."); }).join("_");
+      var subStr = (state.plannedSubs || []).map(function (s) { return [s.minute, encodeURIComponent(s.out), encodeURIComponent(s.in)].join("."); }).join("_");
+      var baseUrl = window.location.href.split("#")[0].split("?")[0];
+
+      var gevonden = (state.schedule || []).find(function (m) {
+        return m.opponent.toLowerCase() === (state.settings.oppTeam || "").toLowerCase();
+      });
+      var bestemming = bepaalBestemmingVoorMatch(gevonden, state.settings.oppTeam);
+      var navUrls = maakNavigatieUrls(bestemming);
+
+      var tekst =
+        "⚽ *Wedstrijdselectie " + (state.settings.ourTeam || "") + " vs " + (state.settings.oppTeam || "Tegenstander") + " (Uit)*\n" +
+        "📍 *Locatie:* " + bestemming + "\n" +
+        "🗺️ Google Maps: " + navUrls.maps + "\n" +
+        "🚗 Waze: " + navUrls.waze + "\n\n" +
+        "🔒 Beveiligde opstelling (24u geldig):\n" + baseUrl + "#opst=" + [meta, slotStr, plStr, subStr].join("|");
+
+      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
     };
   })();
 </script>
