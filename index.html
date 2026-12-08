@@ -5376,84 +5376,7 @@
   })();
 </script>
 <script>
-  // === 15. STRIKTE SCHEIDING VAN WEDSTRIJDEN PER PLOEG IN ZWARTE BALK ===
-  (function () {
-    // 1. Zorg dat bij elke ploegwisseling de juiste actieve match van die ploeg wordt getoond
-    var origSwitch = window.switchTeamProfile;
-    window.switchTeamProfile = function (newId) {
-      if (typeof origSwitch === "function") origSwitch(newId);
-
-      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
-      if (!prof) return;
-
-      // Als deze ploeg nog geen actieve tegenstander heeft ingesteld, pak automatisch zijn eerstvolgende agendamatch
-      var huidigeOpp = (state.settings.oppTeam || "").trim();
-      if (!huidigeOpp || huidigeOpp === "Tegenstander") {
-        var todayIso = new Date().toISOString().slice(0, 10);
-        var lijst = state.schedule || [];
-        var volgende = lijst.find(function (m) { return m.date >= todayIso; }) || lijst[0];
-
-        if (volgende) {
-          state.settings.oppTeam = volgende.opponent;
-          state.settings.homeAway = volgende.homeAway || "Thuis";
-          state.settings.matchDate = volgende.date || "";
-          state.settings.matchTime = volgende.time || "";
-          save(true);
-          render();
-        }
-      }
-    };
-
-    // 2. Verbeter de zwarte wedstrijdbalk zodat die altijd exact de actieve ploeg + zijn eigen match toont
-    var origRender15 = window.render;
-    window.render = function () {
-      if (typeof origRender15 === "function") origRender15();
-
-      var banner = document.getElementById("activeMatchContextBar");
-      if (!banner) return;
-
-      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
-      var ploegNaam = (prof && prof.name) || state.settings.ourTeam || "Onze ploeg";
-      var tegenstander = (state.settings.oppTeam || "").trim();
-      var heeftMatch = tegenstander && tegenstander !== "Tegenstander";
-
-      var thuisUit = state.settings.homeAway === "Uit" ? "🚌 Uit" : "🏠 Thuis";
-      var datumStr = state.settings.matchDate
-        ? " · 📅 " + formatBelgianDate(state.settings.matchDate) + (state.settings.matchTime ? " (" + state.settings.matchTime + ")" : "")
-        : "";
-      var aantalOpgeroepen = (state.matchPlayers || []).length;
-      var aantalWissels = (state.plannedSubs || []).length;
-      var isLiveNu = (typeof currentRoute !== "undefined" && currentRoute === "live");
-
-      if (!heeftMatch) {
-        banner.innerHTML =
-          '<div><b>🏆 ' + ploegNaam + '</b> · <span style="opacity:0.85;">Nog geen wedstrijd geselecteerd</span></div>' +
-          '<span style="font-size:0.8rem; font-weight:900; background:#f97316; color:#fff; padding:4px 10px; border-radius:8px;">📅 Kies in agenda ➔</span>';
-        banner.onclick = function () {
-          if (typeof openDashboardRoute === "function") {
-            openDashboardRoute("agenda");
-            render();
-          }
-        };
-      } else {
-        banner.innerHTML =
-          '<div><b>🏆 ' + ploegNaam + '</b> vs <b>' + tegenstander + '</b> <span style="opacity:0.85;">(' + thuisUit + datumStr + ')</span></div>' +
-          '<div style="display:flex; align-items:center; gap:6px;">' +
-            '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' · 🔄 ' + aantalWissels + '</span>' +
-            (!isLiveNu ? '<span style="font-size:0.8rem; font-weight:900; background:var(--primary); color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">⏱️ Live ➔</span>' : '') +
-          '</div>';
-        banner.onclick = function () {
-          if (!isLiveNu && typeof openDashboardRoute === "function") {
-            openDashboardRoute("live");
-            render();
-          }
-        };
-      }
-    };
-  })();
-</script>
-<script>
-  // === 15. EXACTE MATCH PER PLOEG (U11A / U11B / U11) IN ZWARTE BALK ===
+  // === 15. EXACTE MATCH PER PLOEG IN DE ZWARTE BALK ===
   (function () {
     function synchroniseerZwarteBalkMetAgenda() {
       var todayIso = new Date().toISOString().slice(0, 10);
@@ -5461,7 +5384,6 @@
         return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
       });
 
-      // Als deze ploeg GEEN wedstrijden in zijn agenda heeft -> maak zwarte balk leeg
       if (lijst.length === 0) {
         state.settings.oppTeam = "";
         state.settings.matchDate = "";
@@ -5469,14 +5391,12 @@
         return;
       }
 
-      // Controleer of de huidige wedstrijd in de zwarte balk nog in de agenda van DEZE ploeg staat
       var huidigeOpp = (state.settings.oppTeam || "").trim().toLowerCase();
       var huidigeDatum = state.settings.matchDate || "";
       var matchNogGeldig = lijst.some(function (m) {
         return m.opponent.trim().toLowerCase() === huidigeOpp && (!huidigeDatum || m.date === huidigeDatum);
       });
 
-      // Staat hij er niet in (of is hij leeg)? Pak dan automatisch de eerstvolgende match van DEZE ploeg
       if (!matchNogGeldig) {
         var volgende = lijst.find(function (m) { return m.date >= todayIso; }) || lijst[0];
         state.settings.oppTeam = volgende.opponent;
@@ -5486,7 +5406,6 @@
       }
     }
 
-    // 1. Overschrijf switchTeamProfile zodat bij elke wissel direct de agenda van die ploeg wordt gecontroleerd
     var origSwitch15 = window.switchTeamProfile;
     window.switchTeamProfile = function (newId) {
       if (typeof origSwitch15 === "function") origSwitch15(newId);
@@ -5495,30 +5414,23 @@
       render();
     };
 
-    // 2. Zorg ook bij het verplaatsen van een match ('🔄 Ploeg') dat de zwarte balk direct meeverandert
     var origVerplaats15 = window.verplaatsMatchNaarAnderePloeg;
     window.verplaatsMatchNaarAnderePloeg = function (matchIdx) {
-      var doelKnopHandler = function () {
-        synchroniseerZwarteBalkMetAgenda();
-        save();
-        render();
-      };
       if (typeof origVerplaats15 === "function") origVerplaats15(matchIdx);
-
-      // Zodra in het keuzemenu op een ploeg wordt geklikt, werk direct de zwarte balk bij
       var modal = document.getElementById("moveMatchTeamModal");
       if (modal) {
         modal.querySelectorAll("button[data-target-id]").forEach(function (btn) {
           var oudeKlik = btn.onclick;
           btn.onclick = function () {
             if (oudeKlik) oudeKlik.call(this);
-            doelKnopHandler();
+            synchroniseerZwarteBalkMetAgenda();
+            save();
+            render();
           };
         });
       }
     };
 
-    // 3. Teken de zwarte balk altijd op basis van de echte agenda van de gekozen ploeg
     var origRender15 = window.render;
     window.render = function () {
       synchroniseerZwarteBalkMetAgenda();
@@ -5535,12 +5447,7 @@
 
       if (!heeftMatch) {
         banner.style.cursor = "pointer";
-        banner.onclick = function () {
-          if (typeof openDashboardRoute === "function") {
-            openDashboardRoute("agenda");
-            render();
-          }
-        };
+        banner.onclick = function () { if (typeof openDashboardRoute === "function") { openDashboardRoute("agenda"); render(); } };
         banner.innerHTML =
           '<div><b>🏆 ' + ploegNaam + '</b> · <span style="opacity:0.85;">Geen wedstrijd gepland</span></div>' +
           '<span style="font-size:0.8rem; font-weight:900; background:#f97316; color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">📅 Naar agenda ➔</span>';
@@ -5549,38 +5456,28 @@
         var datumStr = state.settings.matchDate
           ? " · 📅 " + formatBelgianDate(state.settings.matchDate) + (state.settings.matchTime ? " (" + state.settings.matchTime + ")" : "")
           : "";
-        var aantalOpgeroepen = (state.matchPlayers || []).length;
-        var aantalWissels = (state.plannedSubs || []).length;
-
         banner.style.cursor = isLiveNu ? "default" : "pointer";
-        banner.onclick = function () {
-          if (!isLiveNu && typeof openDashboardRoute === "function") {
-            openDashboardRoute("live");
-            render();
-          }
-        };
+        banner.onclick = function () { if (!isLiveNu && typeof openDashboardRoute === "function") { openDashboardRoute("live"); render(); } };
         banner.innerHTML =
           '<div><b>🏆 ' + ploegNaam + '</b> vs <b>' + tegenstander + '</b> <span style="opacity:0.85;">(' + thuisUit + datumStr + ')</span></div>' +
           '<div style="display:flex; align-items:center; gap:6px;">' +
-            '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' · 🔄 ' + aantalWissels + '</span>' +
+            '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + (state.matchPlayers || []).length + ' · 🔄 ' + (state.plannedSubs || []).length + '</span>' +
             (!isLiveNu ? '<span style="font-size:0.8rem; font-weight:900; background:var(--primary); color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">⏱️ Live ➔</span>' : '') +
           '</div>';
       }
     };
 
-    // Voer direct één keer uit bij het laden van de pagina
     synchroniseerZwarteBalkMetAgenda();
     if (typeof render === "function") render();
   })();
 </script>
 <script>
-  // === 16. TOON DUIDELIJK BIJ WELKE GEKOPPELDE PLOEG EEN SPELER AL OPGEROEPEN IS ===
+  // === 16. GASTSPELERS ZOEKEN, LABELEN & GEKOPPELDE SELECTIE TONEN ===
   (function () {
     function getPloegWaarSpelerAlSpeelt(playerName) {
       var actief = state.teamProfiles && state.teamProfiles[state.activeTeamId];
       var gekoppeld = (actief && actief.linkedTeams) || [];
       var targetLower = (playerName || "").trim().toLowerCase();
-
       for (var i = 0; i < gekoppeld.length; i++) {
         var prof = state.teamProfiles[gekoppeld[i]];
         if (prof && (prof.matchPlayers || []).some(function (mp) {
@@ -5592,44 +5489,12 @@
       return null;
     }
 
-    var origRender16 = window.render;
-    window.render = function () {
-      if (typeof origRender16 === "function") origRender16();
-
-      var dropdown = document.getElementById("squadDropdown");
-      if (!dropdown) return;
-
-      var vrijHtml = "";
-      var bezetHtml = "";
-
-      (state.squad || []).forEach(function (s) {
-        // Al opgeroepen in DEZE ploeg -> niet meer in dropdown tonen
-        if ((state.matchPlayers || []).some(function (m) { return m.name === s.name; })) return;
-
-        var anderePloeg = getPloegWaarSpelerAlSpeelt(s.name);
-        var label = (s.num ? "#" + s.num + " " : "") + s.name;
-
-        if (anderePloeg) {
-          bezetHtml += '<option value="" disabled style="color:#9ca3af;">🚫 ' + label + ' (al bij ' + anderePloeg + ')</option>';
-        } else {
-          vrijHtml += '<option value="' + s.name.replace(/"/g, "&quot;") + '">' + label + '</option>';
-        }
-      });
-
-      dropdown.innerHTML = '<option value="">-- Selecteer speler --</option>' + vrijHtml + bezetHtml;
-    };
-  })();
-</script>
-<script>
-  // === 17. CLUBBREDE SPELERZOEKER + GASTSPELER-LABEL (OPSTELLING & VERSLAG) ===
-  (function () {
     window.roepGastspelerOpUitAnderePloeg = function (naam, fotoData, herkomstPloeg) {
       if (!naam) return;
       if ((state.matchPlayers || []).some(function (p) { return p.name.toLowerCase() === naam.toLowerCase(); })) {
         alert(naam + " staat al in jouw wedstrijdselectie.");
         return;
       }
-
       var fieldCount = (state.matchPlayers || []).filter(function (p) { return p.onField; }).length;
       var canStart = fieldCount < (state.settings.fieldCount || 8);
 
@@ -5652,7 +5517,6 @@
       var resBox = document.getElementById("clubWideSearchResults");
       if (zoekIn) zoekIn.value = "";
       if (resBox) resBox.innerHTML = "";
-
       save();
       render();
     };
@@ -5660,16 +5524,10 @@
     window.zoekSpelerInAllePloegen = function (zoekterm) {
       var resBox = document.getElementById("clubWideSearchResults");
       if (!resBox) return;
-
       var term = (zoekterm || "").trim().toLowerCase();
-      if (term.length < 2) {
-        resBox.innerHTML = "";
-        return;
-      }
+      if (term.length < 2) { resBox.innerHTML = ""; return; }
 
-      var gevonden = [];
-      var gezieneNamen = {};
-
+      var gevonden = [], gezieneNamen = {};
       Object.keys(state.teamProfiles || {}).forEach(function (teamId) {
         if (teamId === state.activeTeamId) return;
         var prof = state.teamProfiles[teamId];
@@ -5679,30 +5537,22 @@
           var spNaam = (sp.name || "").trim();
           var key = spNaam.toLowerCase();
           if (spNaam && key.indexOf(term) > -1 && !gezieneNamen[key]) {
-            var alInEigenPloeg = (state.squad || []).some(function (own) {
-              return own.name.toLowerCase() === key;
-            });
-            if (!alInEigenPloeg) {
+            var alInEigen = (state.squad || []).some(function (own) { return own.name.toLowerCase() === key; });
+            if (!alInEigen) {
               gezieneNamen[key] = true;
-              gevonden.push({
-                name: spNaam,
-                photo: sp.photo || "",
-                teamName: ploegNaam
-              });
+              gevonden.push({ name: spNaam, photo: sp.photo || "", teamName: ploegNaam });
             }
           }
         });
       });
 
       if (gevonden.length === 0) {
-        resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--muted); padding:4px 2px;">Geen spelers gevonden in andere ploegen voor "' + zoekterm + '".</div>';
+        resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--muted); padding:4px 2px;">Geen spelers gevonden in andere ploegen.</div>';
         return;
       }
 
       resBox.innerHTML = gevonden.slice(0, 8).map(function (item) {
-        var alInMatch = (state.matchPlayers || []).some(function (mp) {
-          return mp.name.toLowerCase() === item.name.toLowerCase();
-        });
+        var alInMatch = (state.matchPlayers || []).some(function (mp) { return mp.name.toLowerCase() === item.name.toLowerCase(); });
         var safeName = item.name.replace(/'/g, "\\'").replace(/"/g, "&quot;");
         var safePhoto = (item.photo || "").replace(/'/g, "\\'");
         var safeTeam = item.teamName.replace(/'/g, "\\'").replace(/"/g, "&quot;");
@@ -5719,15 +5569,12 @@
       }).join("");
     };
 
-    // Voeg het Gast-label ook toe in de speeltijdtabel (Stap 5 & PDF)
-    var origRenderStats17 = window.renderStatsTableOnly;
+    var origRenderStats16 = window.renderStatsTableOnly;
     window.renderStatsTableOnly = function () {
-      if (typeof origRenderStats17 === "function") origRenderStats17();
-
+      if (typeof origRenderStats16 === "function") origRenderStats16();
       var tbody = document.getElementById("statsTableBody");
       if (!tbody) return;
       var rijen = tbody.querySelectorAll("tr");
-
       (state.matchPlayers || []).forEach(function (sp, idx) {
         if (!sp.guestFrom || !rijen[idx]) return;
         var naamCel = rijen[idx].children[1];
@@ -5741,23 +5588,30 @@
       });
     };
 
-    // Voeg zoekvak én Gast-label toe in Stap 3 (Opstelling)
-    var origRender17 = window.render;
+    var origRender16 = window.render;
     window.render = function () {
-      if (typeof origRender17 === "function") origRender17();
+      if (typeof origRender16 === "function") origRender16();
 
-      // 1. Zoekvak tonen zodra er minstens 2 ploegen zijn
       var dropdown = document.getElementById("squadDropdown");
       if (dropdown && dropdown.parentNode) {
+        var vrijHtml = "", bezetHtml = "";
+        (state.squad || []).forEach(function (s) {
+          if ((state.matchPlayers || []).some(function (m) { return m.name === s.name; })) return;
+          var anderePloeg = getPloegWaarSpelerAlSpeelt(s.name);
+          var label = (s.num ? "#" + s.num + " " : "") + s.name;
+          if (anderePloeg) bezetHtml += '<option value="" disabled style="color:#9ca3af;">🚫 ' + label + ' (al bij ' + anderePloeg + ')</option>';
+          else vrijHtml += '<option value="' + s.name.replace(/"/g, "&quot;") + '">' + label + '</option>';
+        });
+        dropdown.innerHTML = '<option value="">-- Selecteer speler --</option>' + vrijHtml + bezetHtml;
+
         var profKeysCount = Object.keys(state.teamProfiles || {}).length;
         var bestaandeBox = document.getElementById("clubWidePlayerSearchBox");
-
         if (profKeysCount > 1 && !bestaandeBox) {
           var box = document.createElement("div");
           box.id = "clubWidePlayerSearchBox";
           box.style.cssText = "margin-top:8px; padding:8px 10px; background:var(--bg); border:1px dashed var(--border); border-radius:10px;";
           box.innerHTML =
-            '<div style="font-size:0.78rem; font-weight:800; color:var(--muted); margin-bottom:4px;">🔍 Gastspeler uit andere ploeg (bv. U11 ➔ U12) zoeken:</div>' +
+            '<div style="font-size:0.78rem; font-weight:800; color:var(--muted); margin-bottom:4px;">🔍 Gastspeler uit andere ploeg zoeken:</div>' +
             '<input type="text" id="clubWidePlayerSearchInput" placeholder="Typ naam van speler uit andere ploeg..." oninput="zoekSpelerInAllePloegen(this.value)" style="padding:7px 10px; font-size:0.88rem;">' +
             '<div id="clubWideSearchResults"></div>';
           dropdown.parentNode.parentNode.insertBefore(box, dropdown.parentNode.nextSibling);
@@ -5766,7 +5620,6 @@
         }
       }
 
-      // 2. Gast-badge tonen achter de naam in de opstellingslijst
       var matchRows = document.querySelectorAll("#matchPlayersList .player-row");
       (state.matchPlayers || []).forEach(function (mp, idx) {
         if (!mp.guestFrom || !matchRows[idx]) return;
@@ -5785,82 +5638,286 @@
   })();
 </script>
 <script>
-  // === 18. APARTE TEST- / DEMOCODE + ADMIN WHATSAPP-UITNODIGING ===
+  // === 17A. 1-KLIK LOGIN & 1-PLOEG LIMIET VOOR TESTERS ===
   (function () {
-    var DEMO_CODE = "TEST2026"; // Hoofdcode voor externe testers (hoofdletters)
-    var DEMO_CODES = ["DEMO", DEMO_CODE];
+    var STANDAARD_TEST_CODE = "TEST2026";
 
-    // 1. Inloggen met testcode toestaan op een schone, lege omgeving
-    var origCheckPin = window.checkKsvoPin;
+    window.isDemoSessie = function () {
+      return localStorage.getItem("submanager_is_demo_user") === "true";
+    };
+
+    window.getActieveTestCode = function () {
+      return (localStorage.getItem("submanager_server_test_pin") || STANDAARD_TEST_CODE).trim().toUpperCase();
+    };
+
+    window.syncTestCodeMetFirebase = async function () {
+      try {
+        var r = await fetch(FIREBASE_DB_URL + "/testPin.json?t=" + Date.now());
+        if (r.ok) {
+          var val = await r.json();
+          if (val !== null) localStorage.setItem("submanager_server_test_pin", String(val).trim().toUpperCase());
+        }
+      } catch (e) {}
+    };
+
+    function activeerSessieAlsTrainer(isDemo) {
+      localStorage.setItem("ksvo_submanager_unlocked", "true");
+      localStorage.setItem("submanager_is_trainer_device", "true");
+      if (isDemo) localStorage.setItem("submanager_is_demo_user", "true");
+      else localStorage.removeItem("submanager_is_demo_user");
+      localStorage.removeItem("submanager_admin_secret");
+      localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+
+      if (typeof unlockScreen === "function") unlockScreen();
+      if (typeof render === "function") render();
+      if (typeof showHomeDashboard === "function") showHomeDashboard();
+    }
+
+    var origAddTeam17 = window.addTeamProfile;
+    window.addTeamProfile = function () {
+      if (window.isDemoSessie()) {
+        alert("🔒 In de testversie kun je maximaal 1 ploeg gebruiken.\n\nJe kunt wel de naam van deze ploeg wijzigen met ✏️ en alle functies testen!");
+        return;
+      }
+      if (typeof origAddTeam17 === "function") origAddTeam17();
+    };
+
+    async function controleerAutoLoginLinks() {
+      var hash = window.location.hash || "";
+      if (!hash) return;
+
+      if (hash.indexOf("#demo=") === 0) {
+        var linkCode = decodeURIComponent(hash.replace("#demo=", "")).trim().toUpperCase();
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        await window.syncTestCodeMetFirebase();
+        var huidigeTestCode = window.getActieveTestCode();
+        if (huidigeTestCode && huidigeTestCode !== "UIT" && linkCode === huidigeTestCode) {
+          activeerSessieAlsTrainer(true);
+        } else {
+          var errEl = document.getElementById("pinError");
+          if (errEl) errEl.textContent = "⛔ Deze testlink is niet meer geldig.";
+        }
+        return;
+      }
+
+      if (hash.indexOf("#club=") === 0) {
+        var clubCodeLink = decodeURIComponent(hash.replace("#club=", "")).trim().toUpperCase();
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        if (typeof checkSessionValidity === "function") await checkSessionValidity();
+        var echteClubCode = (typeof getClubCode === "function") ? getClubCode() : "KSVO2026";
+        if (clubCodeLink === echteClubCode) {
+          activeerSessieAlsTrainer(false);
+        } else {
+          var errEl2 = document.getElementById("pinError");
+          if (errEl2) errEl2.textContent = "⛔ Ongeldige clublink.";
+        }
+        return;
+      }
+
+      if (hash.indexOf("#team=") === 0) {
+        localStorage.removeItem("submanager_is_demo_user");
+        var teamCode = decodeURIComponent(hash.replace("#team=", "")).trim();
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        var field = document.getElementById("pinField");
+        if (field && teamCode && typeof checkKsvoPin === "function") {
+          field.value = teamCode;
+          await checkKsvoPin();
+        }
+      }
+    }
+
+    var origCheckPin17 = window.checkKsvoPin;
     window.checkKsvoPin = async function () {
       var field = document.getElementById("pinField");
       var val = field ? field.value.trim().toUpperCase() : "";
 
-      if (DEMO_CODES.indexOf(val) > -1) {
-        localStorage.setItem("ksvo_submanager_unlocked", "true");
-        localStorage.setItem("submanager_is_trainer_device", "true");
-        localStorage.removeItem("submanager_admin_secret");
-
-        if (typeof unlockScreen === "function") unlockScreen();
-        if (typeof render === "function") render();
-        if (typeof showHomeDashboard === "function") showHomeDashboard();
+      await window.syncTestCodeMetFirebase();
+      var huidigeTestCode = window.getActieveTestCode();
+      if (huidigeTestCode && huidigeTestCode !== "UIT" && val === huidigeTestCode) {
+        activeerSessieAlsTrainer(true);
         return;
       }
 
-      if (typeof origCheckPin === "function") {
-        await origCheckPin();
+      localStorage.removeItem("submanager_is_demo_user");
+      var echteClubCode = (typeof getClubCode === "function") ? getClubCode() : "KSVO2026";
+      if (val === echteClubCode) {
+        activeerSessieAlsTrainer(false);
+        return;
+      }
+
+      if (typeof origCheckPin17 === "function") await origCheckPin17();
+    };
+
+    controleerAutoLoginLinks();
+  })();
+</script>
+<script>
+  // === 17B. WHATSAPP DEELKNOPPEN & ADMIN TESTCODE-BEHEER ===
+  (function () {
+    window.wijzigTestCodeAlsAdmin = async function () {
+      var adminCheck = prompt("Voer jouw persoonlijke Admin-code in om de testcode te beheren:");
+      if (!adminCheck) return;
+      if (!(await checkAdminFirebase(adminCheck.trim()))) {
+        alert("⛔ Toegang geweigerd: onjuiste Admin-code.");
+        return;
+      }
+
+      await window.syncTestCodeMetFirebase();
+      var huidig = window.getActieveTestCode();
+      var nieuw = prompt(
+        "Huidige testcode: " + (huidig === "UIT" ? "(Uitgeschakeld)" : huidig) + "\n\n" +
+        "Typ een nieuwe testcode (4-12 tekens) of typ 'UIT' om alle testlinks te blokkeren:",
+        huidig === "UIT" ? "TEST2026" : huidig
+      );
+      if (!nieuw) return;
+      nieuw = nieuw.trim().toUpperCase();
+
+      if (nieuw !== "UIT" && !/^[A-Z0-9]{4,12}$/.test(nieuw)) {
+        alert("Gebruik 4 tot 12 letters/cijfers (of typ UIT).");
+        return;
+      }
+
+      var nieuwEpoch = String(Date.now());
+      try {
+        await fetch(FIREBASE_DB_URL + "/testPin.json", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuw)
+        });
+        await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nieuwEpoch)
+        });
+        localStorage.setItem("submanager_server_test_pin", nieuw);
+        localStorage.setItem("ksvo_server_epoch", nieuwEpoch);
+        localStorage.setItem("ksvo_local_epoch", nieuwEpoch);
+
+        alert(nieuw === "UIT"
+          ? "🔒 Testmodus is UITGESCHAKELD. Oude testlinks werken niet meer."
+          : "✅ Testcode gewijzigd naar: " + nieuw + "\nOude testlinks zijn ongeldig.");
+      } catch (e) {
+        alert("⚠️ Verbindingsfout met Firebase.");
       }
     };
 
-    // 2. Functie om de schone testlink via WhatsApp te delen (alleen Admin)
-    window.deelTestLinkAlsAdmin = function () {
-      if (typeof isAdminDevice !== "function" || !isAdminDevice()) {
-        alert("⛔ Alleen beschikbaar in Administrator-modus.");
-        return;
-      }
-      var appUrl = window.location.href.split("#")[0].split("?")[0];
+    window.deelClubLinkAlsAdmin = function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
+      var clubCode = (typeof getClubCode === "function") ? getClubCode() : "KSVO2026";
+      var baseUrl = window.location.href.split("#")[0].split("?")[0];
       var tekst =
-        "⚽ *Submanager — App uitproberen*\n\n" +
-        "Hier is de link om de opstellingen- en wisselapp gratis te testen voor jouw eigen club/ploeg:\n\n" +
-        "1️⃣ Open de app:\n" + appUrl + "\n\n" +
-        "2️⃣ Log in met de testcode:\n" +
-        "🔑 *" + DEMO_CODE + "*\n\n" +
-        "💡 *Tip:* Zet de app daarna op je startscherm (via je browsermenu 'App installeren' of 'Zet op beginscherm') voor het beste gebruik langs de lijn!";
+        "⚽ *Submanager — Toegang voor trainers van onze club*\n\n" +
+        "Tik op onderstaande link om de app te openen voor jouw ploeg (geen code nodig):\n\n" +
+        "👉 " + baseUrl + "#club=" + encodeURIComponent(clubCode) + "\n\n" +
+        "📋 Maak bij '1. Ploeg & Wedstrijdgegevens' jouw ploeg aan (bv. U13A) en klik daarna op *'🚀 Deze ploeg delen'* voor je mede-trainer en afgevaardigde.";
+      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
+    };
 
-      if (typeof openWhatsappTekst === "function") {
-        openWhatsappTekst(tekst);
-      } else {
-        var waUrl = ["https://", "api.whatsapp", ".com/send?text="].join("") + encodeURIComponent(tekst);
-        window.open(waUrl, "_blank");
+    window.deelTestLinkAlsAdmin = async function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
+      await window.syncTestCodeMetFirebase();
+      var codeNu = window.getActieveTestCode();
+      if (!codeNu || codeNu === "UIT") {
+        alert("⚠️ De testmodus staat momenteel op UIT. Stel eerst een actieve testcode in.");
+        return;
+      }
+      var baseUrl = window.location.href.split("#")[0].split("?")[0];
+      var tekst =
+        "⚽ *Submanager — App uitproberen (Testversie 1 ploeg)*\n\n" +
+        "Tik op onderstaande link om de opstellingen- en wisselapp gratis te testen voor 1 ploeg:\n\n" +
+        "👉 " + baseUrl + "#demo=" + encodeURIComponent(codeNu);
+      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
+    };
+
+    window.deelEnkelTrainerLink = function () {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      var baseUrl = window.location.href.split("#")[0].split("?")[0];
+      var tekst =
+        "⚽ *Submanager — " + prof.name + " (Mede-trainer)*\n\n" +
+        "Tik op deze link om in te loggen als *mede-trainer* van " + prof.name + ":\n\n" +
+        "👑 " + baseUrl + "#team=" + encodeURIComponent(prof.cloudSync.trainerCode);
+      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
+    };
+
+    window.deelEnkelAfgevaardigdeLink = function () {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync) return;
+      var baseUrl = window.location.href.split("#")[0].split("?")[0];
+      var tekst =
+        "⚽ *Submanager — " + prof.name + " (Afgevaardigde)*\n\n" +
+        "Tik op deze link om in te loggen als *afgevaardigde* van " + prof.name + " (voor klok, wissels & score):\n\n" +
+        "⏱️ " + baseUrl + "#team=" + encodeURIComponent(prof.cloudSync.delegateCode);
+      if (typeof openWhatsappTekst === "function") openWhatsappTekst(tekst);
+    };
+
+    var origRender17B = window.render;
+    window.render = function () {
+      if (typeof origRender17B === "function") origRender17B();
+
+      var demo = window.isDemoSessie();
+      var plusPloegBtn = document.querySelector("#matchDetails button[onclick='addTeamProfile()']");
+      var shareRosterBox = document.getElementById("shareRosterBox");
+      if (plusPloegBtn) plusPloegBtn.style.display = demo ? "none" : "";
+      if (shareRosterBox && demo) shareRosterBox.style.display = "none";
+
+      var oudeDeelKnop = document.querySelector("#cloudSyncBox button[onclick='deelSyncCodesViaWhatsapp()']");
+      if (oudeDeelKnop && oudeDeelKnop.parentNode) {
+        var btnTr = document.createElement("button");
+        btnTr.type = "button";
+        btnTr.className = "btn-outline btn-sm";
+        btnTr.style.cssText = "border-color:#2563eb; color:#1d4ed8;";
+        btnTr.innerHTML = "👑 Link Mede-trainer";
+        btnTr.onclick = deelEnkelTrainerLink;
+
+        var btnAf = document.createElement("button");
+        btnAf.type = "button";
+        btnAf.className = "btn-outline btn-sm";
+        btnAf.style.cssText = "border-color:#16a34a; color:#15803d;";
+        btnAf.innerHTML = "⏱️ Link Afgevaardigde";
+        btnAf.onclick = deelEnkelAfgevaardigdeLink;
+
+        oudeDeelKnop.parentNode.insertBefore(btnTr, oudeDeelKnop);
+        oudeDeelKnop.parentNode.insertBefore(btnAf, oudeDeelKnop);
+        oudeDeelKnop.remove();
       }
     };
 
-    // 3. Voeg de knop automatisch toe in het hamburgermenu (enkel zichtbaar in Admin-modus)
-    var origToggleMenu = window.toggleHamburgerMenu;
+    var origToggleMenu17B = window.toggleHamburgerMenu;
     window.toggleHamburgerMenu = function () {
       var dropdown = document.getElementById("hamburgerDropdown");
-      if (dropdown && !document.getElementById("adminShareTestLinkBtn")) {
+      if (dropdown && !document.getElementById("adminShareClubLinkBtn")) {
         var listBox = dropdown.querySelector("div[style*='flex-direction:column']");
         if (listBox) {
-          var btn = document.createElement("button");
-          btn.id = "adminShareTestLinkBtn";
-          btn.type = "button";
-          btn.className = "btn-outline btn-sm admin-only-btn";
-          btn.style.cssText = "width:100%; text-align:left; color:#0369a1; border-color:#7dd3fc;";
-          btn.innerHTML = "📤 App-link delen om te testen (Admin)";
-          btn.onclick = function () {
-            toggleHamburgerMenu();
-            deelTestLinkAlsAdmin();
-          };
-          listBox.insertBefore(btn, listBox.firstChild);
+          var clubBtn = document.createElement("button");
+          clubBtn.id = "adminShareClubLinkBtn";
+          clubBtn.type = "button";
+          clubBtn.className = "btn-outline btn-sm admin-only-btn";
+          clubBtn.style.cssText = "width:100%; text-align:left; color:#15803d; border-color:#86efac;";
+          clubBtn.innerHTML = "📤 1-klik link voor Clubtrainers";
+          clubBtn.onclick = function () { toggleHamburgerMenu(); deelClubLinkAlsAdmin(); };
+
+          var shareBtn = document.createElement("button");
+          shareBtn.id = "adminShareTestLinkBtn";
+          shareBtn.type = "button";
+          shareBtn.className = "btn-outline btn-sm admin-only-btn";
+          shareBtn.style.cssText = "width:100%; text-align:left; color:#0369a1; border-color:#7dd3fc;";
+          shareBtn.innerHTML = "📤 1-klik testlink (max 1 ploeg)";
+          shareBtn.onclick = function () { toggleHamburgerMenu(); deelTestLinkAlsAdmin(); };
+
+          var editTestBtn = document.createElement("button");
+          editTestBtn.id = "adminEditTestCodeBtn";
+          editTestBtn.type = "button";
+          editTestBtn.className = "btn-outline btn-sm admin-only-btn";
+          editTestBtn.style.cssText = "width:100%; text-align:left; color:#0369a1;";
+          editTestBtn.innerHTML = "🧪 Testlink stoppen / code wijzigen";
+          editTestBtn.onclick = function () { toggleHamburgerMenu(); wijzigTestCodeAlsAdmin(); };
+
+          listBox.insertBefore(editTestBtn, listBox.firstChild);
+          listBox.insertBefore(shareBtn, listBox.firstChild);
+          listBox.insertBefore(clubBtn, listBox.firstChild);
         }
       }
-      if (typeof origToggleMenu === "function") origToggleMenu();
+      if (typeof origToggleMenu17B === "function") origToggleMenu17B();
     };
   })();
 </script>
-
-
 
 </body>
 </html>
