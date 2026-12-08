@@ -1557,24 +1557,36 @@
     var sync = prof && prof.cloudSync ? prof.cloudSync : null;
     var clubCode = getClubCode();
 
-    document.getElementById("helpModalBody").innerHTML =
+        document.getElementById("helpModalBody").innerHTML =
       '<div style="background:var(--primary-soft); color:var(--primary-ink); padding:10px 12px; border-radius:10px; border:1px solid var(--primary); font-size:0.86rem;">' +
         '<b>👤 Jouw status:</b> ' + (isTrainer ? '👑 Trainer / Administrator' : '⏱️ Afgevaardigde (Beperkte modus)') + '<br>' +
         '<b>🏆 Actieve ploeg:</b> ' + ploegNaam +
         (sync && isTrainer ? '<br><b>☁️ Codes:</b> Trainer <code>' + sync.trainerCode + '</code> · Afgevaardigde <code>' + sync.delegateCode + '</code>' : '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>') +
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;">' +
-        '<b>📱 1. Installeren & Inloggen</b><br>• Zet de app op je startscherm via Chrome (<b>⋮ ➔ App installeren</b>) of Safari (<b>Deel ➔ Zet op beginscherm</b>).<br>• Log in met je eigen code (Admin, <code>TR-...</code>, <code>AF-...</code> of clubcode).' +
+        '<b>📱 1. Installeren & Live Synchronisatie</b><br>' +
+        '• Zet de app op je startscherm via Chrome (<b>⋮ ➔ App installeren</b>) of Safari (<b>Deel ➔ Zet op beginscherm</b>).<br>' +
+        '• Gedeelde ploegen synchroniseren automatisch om de 10 seconden tussen trainer en afgevaardigde.' +
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #16a34a;">' +
-        '<b>📋 2. Voor Trainers (Ploegen, Scanner & Agenda)</b><br>• Maak ploegen aan en vink aan met welke ploegen de spelerslijst gedeeld mag worden.<br>• Scan spelers/staf via foto, PDF of CSV, of importeer je kalender uit ProSoccerData/Google Agenda (<code>.ics</code>).' +
+        '<b>📋 2. Spelerslijst, Staf & Agenda (Trainers)</b><br>' +
+        '• Scan spelers en staf via <b>foto, PDF of CSV</b>, of koppel de spelerslijst met een andere ploeg (bijv. U11A & U11B).<br>' +
+        '• Importeer wedstrijden uit <b>ProSoccerData / Google Agenda (.ics)</b> en verplaats matchen met <b>🔄 Ploeg</b> eenvoudig tussen ploegen.' +
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #9333ea;">' +
-        '<b>🔄 3. Opstelling, Eigen Formaties & Wisselplan</b><br>• Kies <b>➕ Eigen formatie maken...</b> (typ bijv. <code>1-2-4-1</code>) of versleep posities vrij over het veld.<br>• Plan wissels met halve minuten (bijv. <b>7,5</b>) en controleer meteen de geplande speeltijd per speler.' +
+        '<b>🔄 3. Opstelling, Tijdlijn & Eerlijk Wisselplan</b><br>' +
+        '• Gebruik de tijdlijn links naast het veld (<b>START, 7,5\', 15\'...</b>) om per wisselmoment te bekijken wie er speelt.<br>' +
+        '• Open bovenaan de <b>🪑 Wisselbank</b> en sleep (of tik) een bankspeler op een veldspeler. Tik op 2 veldspelers om ze onderling van positie te wisselen.<br>' +
+        '• Gebruik <b>⚖️ Automatisch voorstellen</b> voor een gelijke verdeling van de speelminuten of pas wissels handmatig aan.' +
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #dc2626;">' +
-        '<b>⏱️ 4. Voor de Afgevaardigde (Langs de lijn)</b><br>• Je krijgt 30 seconden vooraf een trilsignaal/melding (bijv. om 07:00 voor een wissel op 7,5\').<br>• Voer een hele wisselronde met 1 tik uit; de invaller neemt automatisch de veldpositie over.' +
+        '<b>⏱️ 4. Live Wedstrijd (Langs de lijn)</b><br>' +
+        '• Tik bovenaan op de donkere wedstrijdbalk (<b>⏱️ Live ➔</b>) om direct naar het wedstrijdscherm te gaan.<br>' +
+        '• Je krijgt 30 seconden vóór een geplande wissel een trilsignaal/melding en voert de hele wisselronde met 1 tik uit.<br>' +
+        '• <b>Snelle veldwissel:</b> Tik tijdens de match op een speler op het veld om meteen een invaller te kiezen (gesorteerd op minste speeltijd) of onderling van positie te ruilen.<br>' +
+        '• Versleep de blokken op het live-scherm via het <b>⇅</b>-icoon rechtsboven naar jouw ideale volgorde.' +
       '</div>';
+
     document.getElementById("helpModal").style.display = "flex";
   }
 
@@ -2226,8 +2238,8 @@
         var b = s.done ? '<span style="color:#16a34a;font-weight:800;">✅ Gedaan</span>' : (Number(s.minute) === volgend ? '<span style="color:#d97706;font-weight:800;">👉 Nu</span>' : '<span style="color:#6b7280;">⏳ Gepland</span>');
         return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.83rem;' + (s.done ? 'opacity:0.55;' : '') + '"><span><b>' + formatKommaMinuut(s.minute) + '\'</b> · ' + s.out + ' ➔ ' + s.in + '</span>' + b + '</div>';
       }).join("");
-      html += '<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);">' +
-        '<button type="button" onclick="window._subSchemaOpen=!window._subSchemaOpen;renderLiveWisselBlok();" style="width:100%;display:flex;justify-content:space-between;background:none;padding:0;min-height:28px;font-size:0.88rem;font-weight:800;color:var(--ink);"><span>📋 Volledig wisselschema (' + plan.length + ')</span><span>' + (window._subSchemaOpen ? '▲' : '▼') + '</span></button>' +
+           html += '<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);">' +
+        '<button type="button" onclick="window._subSchemaOpen=!window._subSchemaOpen;renderLiveWisselBlok();" style="width:100%;display:flex;justify-content:space-between;align-items:center;background:none;padding:0 42px 0 0;min-height:32px;font-size:0.88rem;font-weight:800;color:var(--ink);"><span>📋 Volledig wisselschema (' + plan.length + ')</span><span style="font-size:1.1rem;padding:2px 8px;">' + (window._subSchemaOpen ? '▲' : '▼') + '</span></button>' +
         '<div style="display:' + (window._subSchemaOpen ? 'block' : 'none') + ';margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">' + rijen + '</div></div>' +
         '<button type="button" onclick="window._freeSubOpen=!window._freeSubOpen;renderLiveWisselBlok();" class="btn-outline btn-sm" style="width:100%;font-weight:700;margin-bottom:8px;">' + (window._freeSubOpen ? '🔼 Vrije wissel verbergen' : '➕ Extra / vrije wissel tussendoor') + '</button>';
     }
@@ -3247,22 +3259,66 @@
     applyTranslations();
   })();
 
-  // === 4. AUTOMATISCHE GITHUB-UPDATE CHECK (DIRECT BIJ OPENEN & OP ACHTERGROND) ===
+   // === 4. AUTOMATISCHE GITHUB-UPDATE CHECK & VERSIEWEERGAVE IN MENU/HELP ===
   (function() {
     var huidigeVersieTijd = "";
-    var nieuwVersieNr = localStorage.getItem("submanager_auto_version") || "1.0";
+
+    window.maakVersieCodeVanDatum = function(lastModStr) {
+      if (!lastModStr) return "Lokaal / Onbekend";
+      var d = new Date(lastModStr);
+      if (isNaN(d.getTime())) return lastModStr;
+      var jaar = d.getFullYear();
+      var maand = String(d.getMonth() + 1).padStart(2, "0");
+      var dag = String(d.getDate()).padStart(2, "0");
+      var uur = String(d.getHours()).padStart(2, "0");
+      var min = String(d.getMinutes()).padStart(2, "0");
+      return jaar + "." + maand + "." + dag + "-" + uur + ":" + min;
+    };
+
+    window.getHuidigeAppVersie = function() {
+      var opgeslagen = huidigeVersieTijd || localStorage.getItem("submanager_last_modified") || document.lastModified;
+      return window.maakVersieCodeVanDatum(opgeslagen);
+    };
+
+    function werkVersieLabelsBij() {
+      var versieTekst = "📱 App-versie: " + window.getHuidigeAppVersie();
+      var dropdown = document.getElementById("hamburgerDropdown");
+      if (dropdown) {
+        var footer = document.getElementById("menuVersionFooter");
+        if (!footer) {
+          footer = document.createElement("div");
+          footer.id = "menuVersionFooter";
+          footer.style.cssText = "margin-top:10px; padding-top:8px; border-top:1px solid var(--border); text-align:center; font-size:0.78rem; font-weight:700; color:var(--muted);";
+          dropdown.appendChild(footer);
+        }
+        footer.textContent = versieTekst;
+      }
+    }
+
+    // Voeg versienummer ook automatisch toe aan het Help-scherm
+    var origOpenHelp = window.openHelpModal;
+    window.openHelpModal = function() {
+      if (typeof origOpenHelp === "function") origOpenHelp();
+      var helpBody = document.getElementById("helpModalBody");
+      var eersteBlok = helpBody ? helpBody.firstElementChild : null;
+      if (eersteBlok && !eersteBlok.querySelector(".help-version-line")) {
+        var vLine = document.createElement("div");
+        vLine.className = "help-version-line";
+        vLine.style.marginTop = "4px";
+        vLine.innerHTML = "<b>📱 App-versie:</b> <code>" + window.getHuidigeAppVersie() + "</code>";
+        eersteBlok.appendChild(vLine);
+      }
+    };
 
     window.closeUpdateModal = function() {
       if (huidigeVersieTijd) localStorage.setItem("submanager_last_modified", huidigeVersieTijd);
       localStorage.removeItem("submanager_just_updated");
       var m = document.getElementById("updateModal");
       if (m) m.style.display = "none";
+      werkVersieLabelsBij();
     };
 
     function voerUpdateUit(lastMod) {
-      var opgeslagenVersie = parseFloat(localStorage.getItem("submanager_auto_version") || "1.0");
-      nieuwVersieNr = (opgeslagenVersie + 0.1).toFixed(1);
-      localStorage.setItem("submanager_auto_version", nieuwVersieNr);
       localStorage.setItem("submanager_last_modified", lastMod);
       localStorage.setItem("submanager_pending_time", lastMod);
       localStorage.setItem("submanager_just_updated", "true");
@@ -3275,7 +3331,7 @@
       banner.id = "liveUpdateBanner";
       banner.className = "no-print";
       banner.style.cssText = "background:#2563eb; color:#fff; padding:10px 14px; border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:800; font-size:0.88rem; box-shadow:0 4px 12px rgba(37,99,235,0.35); cursor:pointer;";
-      banner.innerHTML = '<span>🚀 Nieuwe versie beschikbaar!</span><span style="background:#fff; color:#1d4ed8; padding:4px 10px; border-radius:8px; font-size:0.8rem;">Nu bijwerken</span>';
+      banner.innerHTML = '<span>🚀 Nieuwe versie beschikbaar (' + window.maakVersieCodeVanDatum(lastMod) + ')!</span><span style="background:#fff; color:#1d4ed8; padding:4px 10px; border-radius:8px; font-size:0.8rem;">Nu bijwerken</span>';
       banner.onclick = function() { voerUpdateUit(lastMod); };
       var header = document.querySelector(".header-bar");
       if (header && header.parentNode) header.parentNode.insertBefore(banner, header.nextSibling);
@@ -3298,18 +3354,19 @@
             }
           } else if (!vorigeTijd) {
             localStorage.setItem("submanager_last_modified", lastMod);
-            localStorage.setItem("submanager_auto_version", "1.0");
           }
+          werkVersieLabelsBij();
         }).catch(function() {});
     }
 
     window.addEventListener("load", function() {
+      werkVersieLabelsBij();
       if (localStorage.getItem("submanager_just_updated") === "true") {
-        huidigeVersieTijd = localStorage.getItem("submanager_pending_time") || "";
+        huidigeVersieTijd = localStorage.getItem("submanager_pending_time") || localStorage.getItem("submanager_last_modified") || "";
         setTimeout(function() {
           var badge = document.getElementById("updateVersionBadge");
           var modal = document.getElementById("updateModal");
-          if (badge) badge.textContent = "Versie " + nieuwVersieNr;
+          if (badge) badge.textContent = "Versie " + window.getHuidigeAppVersie();
           if (modal) modal.style.display = "flex";
         }, 1500);
       }
@@ -4046,9 +4103,24 @@
       var aantalOpgeroepen = (state.matchPlayers || []).length;
       var aantalWissels = (state.plannedSubs || []).length;
 
+            var isLiveNu = (typeof currentRoute !== "undefined" && currentRoute === "live");
+      banner.style.cursor = isLiveNu ? "default" : "pointer";
+      banner.title = isLiveNu ? "" : "Tik om direct naar de Live Wedstrijd te gaan";
+           banner.onclick = function () {
+        if (!isLiveNu && typeof openDashboardRoute === "function") {
+          openDashboardRoute("live");
+          render();
+        }
+      };
+
+
       banner.innerHTML =
         '<div><b>🏆 ' + ploegNaam + '</b> vs <b>' + tegenstander + '</b> <span style="opacity:0.85;">(' + thuisUit + datumStr + ')</span></div>' +
-        '<div style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:2px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' spelers · 🔄 ' + aantalWissels + ' wissels</div>';
+        '<div style="display:flex; align-items:center; gap:6px;">' +
+          '<span style="font-size:0.78rem; background:rgba(255,255,255,0.14); padding:3px 8px; border-radius:10px;">👥 ' + aantalOpgeroepen + ' · 🔄 ' + aantalWissels + '</span>' +
+          (!isLiveNu ? '<span style="font-size:0.8rem; font-weight:900; background:var(--primary); color:#fff; padding:4px 10px; border-radius:8px; white-space:nowrap;">⏱️ Live ➔</span>' : '') +
+        '</div>';
+
 
       // 3. Voeg ploegkiezer toe in de agenda (bijv. kiezen tussen U11A en U11B)
       var agendaCard = document.getElementById("agendaCard");
