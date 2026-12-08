@@ -6384,6 +6384,31 @@ if (document.readyState === "loading") {
     if (s) s.classList.add("hidden");
   }, 1500);
 </script>
+<script>
+  (function () {
+    function verbergAdminVoorNietAdmins() {
+      var admin = (typeof isAdminDevice === "function" && isAdminDevice());
+      document.querySelectorAll(".admin-only-btn").forEach(function (el) {
+        el.style.setProperty("display", admin ? "" : "none", "important");
+      });
+    }
+
+    var origMenu = window.toggleHamburgerMenu;
+    window.toggleHamburgerMenu = function () {
+      if (typeof origMenu === "function") origMenu();
+      verbergAdminVoorNietAdmins();
+    };
+
+    var origRender = window.render;
+    window.render = function () {
+      if (typeof origRender === "function") origRender();
+      verbergAdminVoorNietAdmins();
+    };
+
+    verbergAdminVoorNietAdmins();
+    setInterval(verbergAdminVoorNietAdmins, 1500);
+  })();
+</script>
 
 </body>
 </html>
