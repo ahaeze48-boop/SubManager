@@ -1577,7 +1577,10 @@
       '<div style="background:var(--primary-soft); color:var(--primary-ink); padding:10px 12px; border-radius:10px; border:1px solid var(--primary); font-size:0.86rem;">' +
         '<b>👤 Jouw status:</b> ' + (isAdminDevice() ? '👑 Administrator' : (isTrainer ? '📋 Trainer' : '⏱️ Afgevaardigde (Beperkte modus)')) + '<br>' +
         '<b>🏆 Actieve ploeg:</b> ' + ploegNaam +
-        (sync ? '<br><b>☁️ Jouw code:</b> <code>' + (isTrainer ? sync.trainerCode : sync.delegateCode) + '</code>' : (isTrainer ? '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>' : '')) +
+                (isAdminDevice()
+          ? (sync ? '<br><b>☁️ Ploegcodes:</b> Trainer <code>' + sync.trainerCode + '</code> · Afgevaardigde <code>' + sync.delegateCode + '</code>' : '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>')
+          : (sync && isTrainer ? '<br><b>☁️ Jouw code:</b> <code>' + sync.trainerCode + '</code>' : (isTrainer ? '<br><b>🔑 Clubcode:</b> <code>' + clubCode + '</code>' : ''))) +
+
       '</div>' +
       '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;">' +
         '<b>📱 1. Installeren & Live Synchronisatie</b><br>' +
