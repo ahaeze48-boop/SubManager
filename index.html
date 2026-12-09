@@ -2345,6 +2345,17 @@
     }
   })();
 </script>
+<script>
+  // === 19. AUTOMATISCH OUDE ADMIN-DATA WISSEN BIJ GEDWONGEN UITLOG (sessionEpoch) ===
+  (function () {
+    var origLock19 = window.lockKsvoApp;
+    window.lockKsvoApp = function () {
+      // Wis ook oude lokale resten uit eerdere app-versies
+      localStorage.removeItem("submanager_v7");
+      if (typeof origLock19 === "function") origLock19();
+    };
+  })();
+</script>
 
 </body>
 </html>
