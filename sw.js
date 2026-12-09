@@ -1,16 +1,10 @@
-var CACHE_NAME = 'submanager-offline-v3';
+var CACHE_NAME = 'submanager-offline-v4';
 var APP_FILES = [
   './',
   './index.html',
-  './style.css',
-  './state.js',
-  './auth.js',
-  './cloud.js',
-  './squad-agenda.js',
-  './pitch-subs.js',
-  './live-match.js',
-  './app.js',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
   './startscherm.jpg'
 ];
 
@@ -53,7 +47,9 @@ self.addEventListener('fetch', function(event) {
         return response;
       })
       .catch(function() {
-        return caches.match(event.request);
+        return caches.match(event.request).then(function(cached) {
+          return cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined);
+        });
       })
   );
 });
