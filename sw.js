@@ -1,7 +1,26 @@
-var CACHE_NAME = 'submanager-offline-v2';
+var CACHE_NAME = 'submanager-offline-v3';
+var APP_FILES = [
+  './',
+  './index.html',
+  './style.css',
+  './state.js',
+  './auth.js',
+  './cloud.js',
+  './squad-agenda.js',
+  './pitch-subs.js',
+  './live-match.js',
+  './app.js',
+  './manifest.json',
+  './startscherm.jpg'
+];
 
-self.addEventListener('install', function() {
+self.addEventListener('install', function(event) {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function(cache) {
+      return cache.addAll(APP_FILES).catch(function() {});
+    })
+  );
 });
 
 self.addEventListener('activate', function(event) {
