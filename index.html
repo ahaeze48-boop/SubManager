@@ -2326,19 +2326,55 @@
   })();
 </script>
 <script>
-  // === 17. WATERDICHTE UPDATE-DETECTIE OP VERSIENUMMER ===
-  var APP_BUILD = "2026.12.09.1"; // <-- Verhoog dit getal bij elke update op GitHub (bijv. .2, .3)
+  // === 17. VOLLEDIG AUTOMATISCHE UPDATE-DETECTIE MET DATUM & UUR ===
   (function () {
+    function maakVingerafdruk(tekst) {
+      var hash = 0;
+      for (var i = 0; i < tekst.length; i++) {
+        hash = ((hash << 5) - hash) + tekst.charCodeAt(i);
+        hash |= 0;
+      }
+      return tekst.length + "_" + hash;
+    }
+
+    function maakDatumUurLabel() {
+      var nu = new Date();
+      return nu.getFullYear() + "." + String(nu.getMonth() + 1).padStart(2, "0") + "." + String(nu.getDate()).padStart(2, "0") +
+        " · " + String(nu.getHours()).padStart(2, "0") + ":" + String(nu.getMinutes()).padStart(2, "0");
+    }
+
+    var huidigeVingerafdruk = maakVingerafdruk(document.documentElement.outerHTML);
+    if (!localStorage.getItem("submanager_versie_label")) {
+      localStorage.setItem("submanager_versie_label", maakDatumUurLabel());
+    }
+
+    window.getHuidigeAppVersie = function () {
+      return localStorage.getItem("submanager_versie_label") || maakDatumUurLabel();
+    };
+
     async function controleerOpAppUpdate() {
       if (!navigator.onLine || document.hidden || (typeof state !== "undefined" && state.clock && state.clock.running)) return;
       try {
         var r = await fetch("./index.html?nocache=" + Date.now(), { cache: "no-store" });
         if (!r.ok) return;
-        var html = await r.text();
-        var m = html.match(/var APP_BUILD\s*=\s*"([^"]+)"/);
-        if (m && m[1] && m[1] !== APP_BUILD) {
+        var nieuwHtml = await r.text();
+        if (!nieuwHtml || nieuwHtml.indexOf("Submanager") === -1) return;
+
+        var doc = new DOMParser().parseFromString(nieuwHtml, "text/html");
+        var nieuweVingerafdruk = maakVingerafdruk(doc.documentElement.outerHTML);
+
+        var opgeslagen = localStorage.getItem("submanager_code_fp");
+        if (!opgeslagen) {
+          localStorage.setItem("submanager_code_fp", huidigeVingerafdruk);
+          opgeslagen = huidigeVingerafdruk;
+        }
+
+        if (nieuweVingerafdruk !== opgeslagen) {
+          var nieuwLabel = maakDatumUurLabel();
+          localStorage.setItem("submanager_code_fp", nieuweVingerafdruk);
+          localStorage.setItem("submanager_versie_label", nieuwLabel);
           var badge = document.getElementById("updateVersionBadge");
-          if (badge) badge.textContent = "Versie " + m[1];
+          if (badge) badge.textContent = "Versie " + nieuwLabel;
           var modal = document.getElementById("updateModal");
           if (modal) modal.style.display = "flex";
         }
@@ -2346,10 +2382,10 @@
     }
 
     var footer = document.getElementById("menuVersionFooter");
-    if (footer) footer.textContent = "📱 App-versie: " + APP_BUILD;
+    if (footer) footer.textContent = "📱 App-versie: " + getHuidigeAppVersie();
 
     setTimeout(controleerOpAppUpdate, 3000);
-    setInterval(controleerOpAppUpdate, 60 * 1000); // Controleert elke minuut terwijl de app openstaat
+    setInterval(controleerOpAppUpdate, 60 * 1000);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) controleerOpAppUpdate();
     });
