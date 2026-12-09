@@ -2546,6 +2546,17 @@
     }
   })();
 </script>
+<script>
+  // === 24. AUTOMATISCH HERLADEN NA UPDATE (OOK OP STARTSCHERM-APP) ===
+  (function () {
+    window.closeUpdateModal = function () {
+      localStorage.removeItem("submanager_just_updated");
+      var m = document.getElementById("updateModal");
+      if (m) m.style.display = "none";
+      window.location.reload();
+    };
+  })();
+</script>
 
 </body>
 </html>
