@@ -1179,9 +1179,9 @@
   function renderPitch() {
     var pitch = document.getElementById("footballPitch"); if (!pitch) return;
     pitch.querySelectorAll(".pitch-slot").forEach(function (n) { n.remove(); });
-    var slots = getActiveSlots(), isLive = currentRoute === "live", stand = berekenOpstellingOpTijdstip(isLive ? "START" : actiefTijdstip);
-    var wm = document.getElementById("pitchWatermark"); if (wm) wm.innerHTML = (state.settings.ourTeam || "Submanager") + "<br>" + new Date().toLocaleDateString("nl-BE");
-    if (!isLive && pitch.parentNode) {
+            var slots = getActiveSlots(), isLive = currentRoute === "live", stand = berekenOpstellingOpTijdstip(actiefTijdstip);
+   var wm = document.getElementById("pitchWatermark"); if (wm) wm.innerHTML = (state.settings.ourTeam || "Submanager") + "<br>" + new Date().toLocaleDateString("nl-BE");
+    if (pitch.parentNode) {
       var shell = document.getElementById("psdTimelineShell");
       if (!shell) {
         shell = document.createElement("div"); shell.id = "psdTimelineShell"; shell.style.cssText = "display:flex; align-items:stretch; gap:8px; max-width:490px; margin:10px auto;"; pitch.parentNode.insertBefore(shell, pitch);
@@ -2401,6 +2401,98 @@
     window.openDashboardRoute = function (r) { if (typeof origRoute20 === "function") origRoute20(r); updateWakeLock(); };
     var origClock20 = window.toggleClock;
     window.toggleClock = function () { if (typeof origClock20 === "function") origClock20(); updateWakeLock(); };
+  })();
+</script>
+<script>
+  // === 21. GSM-BREED VELD-BLOK, HORIZONTALE LIVE-TIJDLIJN & VLOEIENDE TOUCH-SLEEP ===
+  (function () {
+    var pitchEl = document.getElementById("footballPitch");
+    var detailsEl = document.getElementById("pitchDetails");
+    if (pitchEl && detailsEl && !document.getElementById("pitchFieldCard")) {
+      var fieldCard = document.createElement("div");
+      fieldCard.id = "pitchFieldCard";
+      fieldCard.style.cssText = "background:var(--bg);border:2px solid var(--primary);border-radius:14px;padding:8px 4px;margin:10px -10px;box-shadow:0 4px 12px rgba(0,0,0,0.08);";
+
+      var topHdr = document.createElement("div");
+      topHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 6px;";
+      topHdr.innerHTML = '<span style="font-weight:900;font-size:0.95rem;color:var(--primary-ink);">⚽ Tactisch Veld</span>' +
+        '<button type="button" id="toggleBigPitchBtn" class="btn-outline btn-sm" style="min-height:32px;padding:3px 10px;font-size:0.8rem;" onclick="toggleGrootVeldModus()">⛶ Groot veld</button>';
+      fieldCard.appendChild(topHdr);
+
+      var shell = document.getElementById("psdTimelineShell") || pitchEl;
+      shell.parentNode.insertBefore(fieldCard, shell);
+      fieldCard.appendChild(shell);
+    }
+
+    window.toggleGrootVeldModus = function () {
+      var p = document.getElementById("footballPitch"), btn = document.getElementById("toggleBigPitchBtn");
+      if (!p) return;
+      var groot = p.getAttribute("data-big") === "1";
+      p.setAttribute("data-big", groot ? "0" : "1");
+      if (btn) btn.textContent = groot ? "⛶ Groot veld" : "🗗 Normaal veld";
+      renderPitch();
+    };
+
+    var origRenderPitch21 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch21 === "function") origRenderPitch21();
+      var p = document.getElementById("footballPitch"), isLive = (currentRoute === "live");
+      var groot = p && p.getAttribute("data-big") === "1";
+      if (p) { p.style.width = "100%"; p.style.maxWidth = "100%"; p.style.aspectRatio = "3 / 3.8"; }
+
+      var shell = document.getElementById("psdTimelineShell"), rail = document.getElementById("psdTimeRail");
+      if (shell) { shell.style.maxWidth = "100%"; shell.style.gap = "6px"; shell.style.flexDirection = (groot || isLive) ? "column" : "row"; }
+      if (rail) {
+        rail.style.display = "flex"; rail.style.flexDirection = (groot || isLive) ? "row" : "column";
+        rail.style.width = (groot || isLive) ? "100%" : "46px"; rail.style.overflowX = (groot || isLive) ? "auto" : "visible";
+        rail.querySelectorAll("button").forEach(function (b) {
+          b.style.padding = (groot || isLive) ? "6px 10px" : "6px 2px"; b.style.fontSize = "0.78rem"; b.style.whiteSpace = "nowrap";
+          if (isLive && b.textContent.trim() === "START") b.textContent = "🟢 LIVE (NU)";
+        });
+      }
+
+      var slots = getActiveSlots(), slotEls = Array.from(document.querySelectorAll("#footballPitch .pitch-slot"));
+      slotEls.forEach(function (wrap, idx) {
+        var c = wrap.querySelector(".slot-circle"), lbl = wrap.querySelector(".slot-name");
+        if (!c) return;
+        c.style.width = "48px"; c.style.height = "48px";
+        if (lbl) { lbl.style.fontSize = "0.74rem"; lbl.style.maxWidth = "105px"; }
+
+        c.ontouchstart = function (e) {
+          if (e.touches.length !== 1) return;
+          if (!berekenOpstellingOpTijdstip(actiefTijdstip).slotBezetting[idx] && !customPositionMode) return;
+          window._touchDragIdx = idx; window._touchMoved = false;
+        };
+        c.ontouchmove = function (e) {
+          if (window._touchDragIdx === undefined) return;
+          e.preventDefault(); window._touchMoved = true;
+          var t = e.touches[0];
+          if (customPositionMode && slots[idx]) {
+            var r = p.getBoundingClientRect();
+            slots[idx].x = Math.min(92, Math.max(8, Math.round(((t.clientX - r.left) / r.width) * 100)));
+            slots[idx].y = Math.min(94, Math.max(8, Math.round(((t.clientY - r.top) / r.height) * 100)));
+            wrap.style.left = slots[idx].x + "%"; wrap.style.top = slots[idx].y + "%"; return;
+          }
+          slotEls.forEach(function (other, oIdx) {
+            var oc = other.querySelector(".slot-circle"), r = other.getBoundingClientRect();
+            if (oc) oc.classList.toggle("drag-over", t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom && oIdx !== idx);
+          });
+        };
+        c.ontouchend = function (e) {
+          if (window._touchDragIdx === undefined) return;
+          var from = window._touchDragIdx; window._touchDragIdx = undefined;
+          if (customPositionMode) { save(); renderPitch(); return; }
+          if (!window._touchMoved) return;
+          var t = e.changedTouches[0];
+          slotEls.forEach(function (other, oIdx) {
+            var oc = other.querySelector(".slot-circle"); if (oc) oc.classList.remove("drag-over");
+            var r = other.getBoundingClientRect();
+            if (oIdx !== from && t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) swapPitchSlots(from, oIdx);
+          });
+        };
+      });
+    };
+    if (typeof renderPitch === "function") renderPitch();
   })();
 </script>
 
