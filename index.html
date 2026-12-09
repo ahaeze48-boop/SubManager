@@ -2531,6 +2531,21 @@
     if (typeof renderPitch === "function") renderPitch();
   })();
 </script>
+<script>
+  // === 23. DIRECT JUISTE ROL-OPSLAG LADEN BIJ OPSTARTEN (ZONDER OPNIEUW INLOGGEN) ===
+  (function () {
+    if (localStorage.getItem("ksvo_submanager_unlocked") === "true" && typeof window.load === "function") {
+      window.load();
+      if (typeof render === "function") render();
+      if (typeof showHomeDashboard === "function") showHomeDashboard();
+      if (typeof isAdminDevice === "function" && isAdminDevice() && typeof pullAdminVault === "function") {
+        pullAdminVault(false, false);
+      } else if (typeof pullPloegUitCloud === "function") {
+        pullPloegUitCloud(false);
+      }
+    }
+  })();
+</script>
 
 </body>
 </html>
