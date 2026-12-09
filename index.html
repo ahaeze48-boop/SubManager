@@ -2326,29 +2326,36 @@
   })();
 </script>
 <script>
-  // === 17. AUTOMATISCHE UPDATE-DETECTIE & MELDING ===
+  // === 17. WATERDICHTE UPDATE-DETECTIE OP VERSIENUMMER ===
+  var APP_BUILD = "2026.12.09.1"; // <-- Verhoog dit getal bij elke update op GitHub (bijv. .2, .3)
   (function () {
     async function controleerOpAppUpdate() {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || document.hidden || (typeof state !== "undefined" && state.clock && state.clock.running)) return;
       try {
-        var r = await fetch("./index.html?v=" + Date.now(), { cache: "no-store" });
+        var r = await fetch("./index.html?nocache=" + Date.now(), { cache: "no-store" });
         if (!r.ok) return;
-        var lm = r.headers.get("Last-Modified") || String(r.headers.get("ETag") || "");
-        var vorig = localStorage.getItem("submanager_last_modified");
-        if (lm) {
-          localStorage.setItem("submanager_last_modified", lm);
-          if (vorig && vorig !== lm) {
-            var badge = document.getElementById("updateVersionBadge");
-            if (badge) badge.textContent = "Versie " + getHuidigeAppVersie();
-            var modal = document.getElementById("updateModal");
-            if (modal) modal.style.display = "flex";
-          }
+        var html = await r.text();
+        var m = html.match(/var APP_BUILD\s*=\s*"([^"]+)"/);
+        if (m && m[1] && m[1] !== APP_BUILD) {
+          var badge = document.getElementById("updateVersionBadge");
+          if (badge) badge.textContent = "Versie " + m[1];
+          var modal = document.getElementById("updateModal");
+          if (modal) modal.style.display = "flex";
         }
       } catch (e) {}
     }
-    setTimeout(controleerOpAppUpdate, 2000);
+
+    var footer = document.getElementById("menuVersionFooter");
+    if (footer) footer.textContent = "📱 App-versie: " + APP_BUILD;
+
+    setTimeout(controleerOpAppUpdate, 3000);
+    setInterval(controleerOpAppUpdate, 60 * 1000); // Controleert elke minuut terwijl de app openstaat
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) controleerOpAppUpdate();
+    });
   })();
 </script>
+
 <script>
   // === 18. HARD RESET VAN OUDE ROL BIJ OPENEN VAN EEN WHATSAPP-LINK (#team / #club / #demo) ===
   (function () {
