@@ -439,7 +439,8 @@
     var f = document.getElementById("pinField"); if (f) f.value = "";
     var o = document.getElementById("pinOverlay"); if (o) o.style.display = "flex";
   }
-  async function checkAdminFirebase(code) { try { var r = await fetch(FIREBASE_DB_URL + "/adminCheck/" + encodeURIComponent(code) + ".json?t=" + Date.now()); return r.ok; } catch (e) { return false; } }
+  async function checkAdminFirebase(code) { try { var r = await fetch(FIREBASE_DB_URL + "/adminCheck/" + encodeURIComponent(code) + ".json?t=" + Date.now()); if (!r.ok) return false; var val = await r.json(); return val === true || val === "true"; } catch (e) { return false; } }
+
   async function activeerEenmaligeDemoSessie(code) {
     try {
       var url = FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json";
