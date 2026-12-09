@@ -797,10 +797,151 @@
   function movePrefSection(idx, dir) { var p = getUserPrefs(), t = idx + dir; if (t < 0 || t >= p.order.length) return; var tmp = p.order[idx]; p.order[idx] = p.order[t]; p.order[t] = tmp; saveUserPrefs(p); renderOrderList(); }
   function toggleCollapsibleBox(boxId, btn, showTxt, hideTxt) { var box = document.getElementById(boxId); if (!box) return; var hidden = box.style.display === "none"; box.style.display = hidden ? "block" : "none"; if (btn) btn.textContent = hidden ? hideTxt : showTxt; }
   function openHelpModal() {
-    var rol = getHuidigeRol(), rolNaam = rol === "admin" ? "👑 Administrator" : (rol === "demo" ? "🎟️ Tester (1 ploeg)" : (rol === "trainer" ? "📋 Trainer" : "⏱️ Afgevaardigde"));
-    document.getElementById("helpModalBody").innerHTML = '<div style="background:var(--primary-soft); color:var(--primary-ink); padding:10px 12px; border-radius:10px; border:1px solid var(--primary); font-size:0.86rem;"><b>👤 Jouw status:</b> ' + rolNaam + '<br><b>📱 App-versie:</b> <code>' + getHuidigeAppVersie() + '</code></div><div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;"><b>📱 1. Installeren &amp; Sync</b><br>• Zet de app op je startscherm via Chrome (<b>⋮ ➔ App installeren</b>) of Safari (<b>Deel ➔ Zet op beginscherm</b>).</div><div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #16a34a;"><b>📋 2. Spelers, Staf &amp; Agenda</b><br>• Scan spelers/staf via foto, PDF of CSV, of importeer je ProSoccerData-kalender (.ics).</div><div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #9333ea;"><b>🔄 3. Opstelling &amp; Eerlijk Wisselplan</b><br>• Gebruik de tijdlijn links naast het veld (<b>START, 7,5\', 15\'...</b>) of laat een eerlijk wisselplan voorstellen.</div>';
-    document.getElementById("helpModal").style.display = "flex";
+    var rol = getHuidigeRol();
+    var isTrainer = (rol === "admin" || rol === "trainer" || rol === "demo");
+    var pref = localStorage.getItem("ksvo_app_lang") || "auto";
+    var lang = (pref !== "auto" && ["nl", "fr", "en", "de"].indexOf(pref) > -1) ? pref : (navigator.language || "nl").slice(0, 2).toLowerCase();
+    if (["nl", "fr", "en", "de"].indexOf(lang) === -1) lang = "nl";
+
+    var T = {
+      nl: {
+        title: "❓ Help & Handleiding",
+        ok: "✓ Begrepen",
+        close: "✕ Sluiten",
+        status: "👤 Jouw status:",
+        version: "📱 App-versie:",
+        roles: { admin: "👑 Administrator", demo: "🎟️ Tester (1 ploeg)", trainer: "📋 Trainer", delegate: "⏱️ Afgevaardigde" },
+        b1t: "📱 1. Installeren & Live Sync",
+        b1a: "<b>App op startscherm:</b> Open via Chrome (<b>⋮ ➔ App installeren</b>) of Safari (<b>Deel ➔ Zet op beginscherm</b>).",
+        b1b: "<b>Automatisch synchroon:</b> Wijzigingen tussen trainer en afgevaardigde worden elke 10 sec automatisch bijgewerkt.",
+        b2t: "⚙️ 2. Ploeg, Spelers & Delen",
+        b2a: "<b>Snel vullen:</b> Scan je spelerslijst via foto/PDF/CSV of importeer je ProSoccerData-kalender (.ics).",
+        b2b: "<b>Samenwerken:</b> Deel bij <i>1. Ploeggegevens</i> de unieke WhatsApp-link voor je mede-trainer (<code>TR-</code>) en afgevaardigde (<code>AF-</code>).",
+        b3t: "👥 3. Opstelling & Eerlijk Wisselplan",
+        b3a: "<b>Veld & Tijdlijn:</b> Sleep spelers op het veld en klik links op de minuten (<b>START, 7,5', 15'...</b>) om wissels klaar te zetten.",
+        b3b: "<b>Eerlijke speeltijd:</b> Gebruik <i>⚖️ Automatisch voorstellen</i> om elke veldspeler evenveel minuten te geven.",
+        b4t: "Live Wedstrijd & Verslag",
+        b4a: "<b>Snel wisselen:</b> Voer geplande wisselrondes met 1 tik uit, of <b>tik op een speler op het veld</b> voor een directe wissel.",
+        b4b: "<b>Afsluiten:</b> Bekijk na afloop de speelminuten en bewaar het wedstrijdverslag als <b>PDF</b> of <b>CSV</b>.",
+        b5t: "👑 Admin-beheer (Menu ☰)",
+        b5a: "Gebruik <b>☁️ Alle ploegen ophalen/doorsturen</b> om je volledige clubkluis te back-uppen of over te zetten naar een ander toestel."
+      },
+      fr: {
+        title: "❓ Aide & Guide rapide",
+        ok: "✓ Compris",
+        close: "✕ Fermer",
+        status: "👤 Votre rôle :",
+        version: "📱 Version :",
+        roles: { admin: "👑 Administrateur", demo: "🎟️ Testeur (1 équipe)", trainer: "📋 Entraîneur", delegate: "⏱️ Délégué" },
+        b1t: "📱 1. Installation & Sync en direct",
+        b1a: "<b>Sur l'écran d'accueil :</b> Via Chrome (<b>⋮ ➔ Installer l'application</b>) ou Safari (<b>Partager ➔ Sur l'écran d'accueil</b>).",
+        b1b: "<b>Synchro auto :</b> Les modifications entre entraîneur et délégué se synchronisent toutes les 10 sec.",
+        b2t: "⚙️ 2. Équipe, Joueurs & Partage",
+        b2a: "<b>Import rapide :</b> Scannez votre liste via photo/PDF/CSV ou importez votre calendrier ProSoccerData (.ics).",
+        b2b: "<b>Collaborer :</b> Partagez dans <i>1. Équipe</i> le lien WhatsApp unique pour l'entraîneur (<code>TR-</code>) et le délégué (<code>AF-</code>).",
+        b3t: "👥 3. Composition & Changements équitables",
+        b3a: "<b>Terrain & Chronologie :</b> Glissez les joueurs sur le terrain et cliquez sur les minutes (<b>START, 7,5', 15'...</b>) pour prévoir les changements.",
+        b3b: "<b>Temps de jeu équitable :</b> Cliquez sur <i>⚖️ Proposer automatiquement</i> pour répartir le temps de jeu.",
+        b4t: "Match en direct & Rapport",
+        b4a: "<b>Changement rapide :</b> Validez les changements prévus en 1 clic, ou <b>touchez un joueur sur le terrain</b> pour le remplacer directement.",
+        b4b: "<b>Clôturer :</b> Consultez les minutes jouées et exportez le rapport en <b>PDF</b> ou <b>CSV</b>.",
+        b5t: "👑 Gestion Admin (Menu ☰)",
+        b5a: "Utilisez <b>☁️ Récupérer/Envoyer toutes les équipes</b> pour sauvegarder ou transférer votre club."
+      },
+      en: {
+        title: "❓ Help & Quick Guide",
+        ok: "✓ Got it",
+        close: "✕ Close",
+        status: "👤 Your role:",
+        version: "📱 App version:",
+        roles: { admin: "👑 Administrator", demo: "🎟️ Tester (1 team)", trainer: "📋 Coach", delegate: "⏱️ Team Delegate" },
+        b1t: "📱 1. Install & Live Sync",
+        b1a: "<b>Add to Home Screen:</b> Open in Chrome (<b>⋮ ➔ Install app</b>) or Safari (<b>Share ➔ Add to Home Screen</b>).",
+        b1b: "<b>Auto Sync:</b> Updates between coach and delegate sync automatically every 10 seconds.",
+        b2t: "⚙️ 2. Team, Squad & Sharing",
+        b2a: "<b>Quick Import:</b> Scan your squad via photo/PDF/CSV or import your ProSoccerData calendar (.ics).",
+        b2b: "<b>Teamwork:</b> Share the unique WhatsApp link in <i>1. Team & Match</i> for co-coaches (<code>TR-</code>) and delegates (<code>AF-</code>).",
+        b3t: "👥 3. Lineup & Fair Sub Plan",
+        b3a: "<b>Pitch & Timeline:</b> Drag players onto the pitch and tap the minute blocks (<b>START, 7.5', 15'...</b>) to schedule subs.",
+        b3b: "<b>Fair Playing Time:</b> Tap <i>⚖️ Auto-suggest</i> to give every outfield player equal minutes.",
+        b4t: "Live Match & Report",
+        b4a: "<b>Quick Subs:</b> Execute scheduled sub rounds in 1 tap, or <b>tap any player on the pitch</b> for an instant sub.",
+        b4b: "<b>Wrap Up:</b> Review playing minutes after the match and export the report as <b>PDF</b> or <b>CSV</b>.",
+        b5t: "👑 Admin Controls (Menu ☰)",
+        b5a: "Use <b>☁️ Pull/Push all teams</b> to back up or transfer your entire club vault to another device."
+      },
+      de: {
+        title: "❓ Hilfe & Kurzanleitung",
+        ok: "✓ Verstanden",
+        close: "✕ Schließen",
+        status: "👤 Deine Rolle:",
+        version: "📱 App-Version:",
+        roles: { admin: "👑 Administrator", demo: "🎟️ Tester (1 Team)", trainer: "📋 Trainer", delegate: "⏱️ Betreuer" },
+        b1t: "📱 1. Installation & Live-Sync",
+        b1a: "<b>Auf Startbildschirm:</b> In Chrome (<b>⋮ ➔ App installieren</b>) oder Safari (<b>Teilen ➔ Zum Home-Bildschirm</b>).",
+        b1b: "<b>Auto-Sync:</b> Änderungen zwischen Trainer und Betreuer werden alle 10 Sek. automatisch abgeglichen.",
+        b2t: "⚙️ 2. Team, Kader & Teilen",
+        b2a: "<b>Schnellimport:</b> Scanne deinen Kader per Foto/PDF/CSV oder importiere deinen ProSoccerData-Kalender (.ics).",
+        b2b: "<b>Zusammenarbeit:</b> Teile unter <i>1. Team & Spieldaten</i> den WhatsApp-Link für Co-Trainer (<code>TR-</code>) und Betreuer (<code>AF-</code>).",
+        b3t: "👥 3. Aufstellung & Fairer Wechselplan",
+        b3a: "<b>Spielfeld & Zeitachse:</b> Ziehe Spieler aufs Feld und tippe links auf die Minuten (<b>START, 7,5', 15'...</b>), um Wechsel zu planen.",
+        b3b: "<b>Faire Spielzeit:</b> Nutze <i>⚖️ Automatisch vorschlagen</i> für gleichmäßige Spielminuten.",
+        b4t: "Live-Spiel & Bericht",
+        b4a: "<b>Schnell wechseln:</b> Führe geplante Wechsel mit 1 Tipp aus oder <b>tippe direkt auf einen Spieler auf dem Feld</b>.",
+        b4b: "<b>Abschluss:</b> Prüfe nach dem Spiel die Spielminuten und exportiere den Bericht als <b>PDF</b> oder <b>CSV</b>.",
+        b5t: "👑 Admin-Verwaltung (Menü ☰)",
+        b5a: "Nutze <b>☁️ Alle Teams abrufen/senden</b>, um alle Vereinsdaten zu sichern oder auf ein anderes Gerät zu übertragen."
+      }
+    }[lang];
+
+    var modal = document.getElementById("helpModal");
+    var hdrTitle = modal.querySelector("h2");
+    var closeBtn = modal.querySelector("button[onclick='closeHelpModal()']");
+    var okBtn = modal.querySelector("button.btn-primary");
+    if (hdrTitle) hdrTitle.textContent = T.title;
+    if (closeBtn) closeBtn.textContent = T.close;
+    if (okBtn) okBtn.textContent = T.ok;
+
+    var blokken = [
+      '<div style="background:var(--primary-soft); color:var(--primary-ink); padding:10px 12px; border-radius:10px; border:1px solid var(--primary); font-size:0.86rem;">' +
+        '<b>' + T.status + '</b> ' + (T.roles[rol] || T.roles.delegate) + '<br>' +
+        '<b>' + T.version + '</b> <code>' + getHuidigeAppVersie() + '</code>' +
+      '</div>',
+
+      '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #0284c7;">' +
+        '<b>' + T.b1t + '</b><br>• ' + T.b1a + '<br>• ' + T.b1b +
+      '</div>'
+    ];
+
+    if (isTrainer) {
+      blokken.push(
+        '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #16a34a;">' +
+          '<b>' + T.b2t + '</b><br>• ' + T.b2a + '<br>• ' + T.b2b +
+        '</div>',
+        '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #9333ea;">' +
+          '<b>' + T.b3t + '</b><br>• ' + T.b3a + '<br>• ' + T.b3b +
+        '</div>'
+      );
+    }
+
+    blokken.push(
+      '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #dc2626;">' +
+        '<b>⏱️ ' + (isTrainer ? '4' : '2') + '. ' + T.b4t + '</b><br>• ' + T.b4a + '<br>• ' + T.b4b +
+      '</div>'
+    );
+
+    if (rol === "admin") {
+      blokken.push(
+        '<div style="background:var(--bg); padding:10px 12px; border-radius:10px; border-left:4px solid #eab308;">' +
+          '<b>' + T.b5t + '</b><br>• ' + T.b5a +
+        '</div>'
+      );
+    }
+
+    document.getElementById("helpModalBody").innerHTML = blokken.join("");
+    modal.style.display = "flex";
   }
+
   function closeHelpModal() { document.getElementById("helpModal").style.display = "none"; }
   function downloadBackup() { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" })); a.download = "submanager_backup.json"; a.click(); }
   function restoreBackup(e) { var f = e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function (ev) { state = Object.assign({}, state, JSON.parse(ev.target.result)); state.clock.running = false; ensureTeamProfiles(); loadProfileIntoState(state.activeTeamId); mergeCustomFormations(); save(); render(); }; r.readAsText(f); }
