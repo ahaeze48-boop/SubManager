@@ -2357,6 +2357,38 @@
     };
   })();
 </script>
+<script>
+  // === 20. SCHERM WAKKER HOUDEN TIJDENS LIVE WEDSTRIJD (SCREEN WAKE LOCK) ===
+  (function () {
+    var wakeLock = null;
+
+    async function updateWakeLock() {
+      var moetWakker = (typeof currentRoute !== "undefined" && currentRoute === "live") ||
+                       (typeof state !== "undefined" && state.clock && state.clock.running);
+      if (!("wakeLock" in navigator)) return;
+
+      if (moetWakker && !wakeLock && !document.hidden) {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", function () { wakeLock = null; });
+        } catch (e) {}
+      } else if (!moetWakker && wakeLock) {
+        try { await wakeLock.release(); wakeLock = null; } catch (e) {}
+      }
+    }
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) updateWakeLock();
+    });
+
+    var origRender20 = window.render;
+    window.render = function () { if (typeof origRender20 === "function") origRender20(); updateWakeLock(); };
+    var origRoute20 = window.openDashboardRoute;
+    window.openDashboardRoute = function (r) { if (typeof origRoute20 === "function") origRoute20(r); updateWakeLock(); };
+    var origClock20 = window.toggleClock;
+    window.toggleClock = function () { if (typeof origClock20 === "function") origClock20(); updateWakeLock(); };
+  })();
+</script>
 
 </body>
 </html>
