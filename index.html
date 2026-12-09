@@ -2601,6 +2601,43 @@
   })();
 </script>
 <!-- update test 1 -->
+<script>
+  // === 25. PRIVACY-SCHERM BIJ VENSTERWISSEL, PRINTSCREEN & BRONCODE-SNELTOETSEN ===
+  (function () {
+       function activeerPrivacySchild() {
+      var isLiveOfKlokLoopt = (typeof currentRoute !== "undefined" && currentRoute === "live") ||
+                              (typeof state !== "undefined" && state.clock && state.clock.running);
+      if (localStorage.getItem("ksvo_submanager_unlocked") === "true" && !isLiveOfKlokLoopt) {
+        document.body.classList.add("privacy-blur");
+      }
+    }
+
+    // 1. Rechtermuisknop blokkeren (behalve in invulvelden)
+    document.addEventListener("contextmenu", function (e) {
+      var tag = e.target && e.target.tagName;
+      if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+    });
+
+    // 2. Sneltoetsen op PC blokkeren (PrintScreen, F12, Ctrl+U, Ctrl+S, Ctrl+Shift+I)
+    document.addEventListener("keydown", function (e) {
+      var k = (e.key || "").toLowerCase();
+      if (e.key === "PrintScreen" || e.keyCode === 44) {
+        activeerPrivacySchild();
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText("").catch(function () {});
+      }
+      if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && (k === "u" || k === "s" || (e.shiftKey && (k === "i" || k === "j" || k === "c"))))) {
+        e.preventDefault();
+        activeerPrivacySchild();
+      }
+    });
+
+    // 3. Scherm vervagen zodra de app naar de achtergrond gaat of focus verliest
+    window.addEventListener("blur", activeerPrivacySchild);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) activeerPrivacySchild();
+    });
+  })();
+</script>
 
 </body>
 </html>
