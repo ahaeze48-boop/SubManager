@@ -2495,6 +2495,42 @@
     if (typeof renderPitch === "function") renderPitch();
   })();
 </script>
+<script>
+  // === 22. RUGNUMMER & POSITIE ALTIJD ZICHTBAAR OP HET VELD (OOK MET PROFIELFOTO) ===
+  (function () {
+    var origRenderPitch22 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch22 === "function") origRenderPitch22();
+
+      var slots = (typeof getActiveSlots === "function") ? getActiveSlots() : [];
+      var stand = (typeof berekenOpstellingOpTijdstip === "function") ? berekenOpstellingOpTijdstip(actiefTijdstip) : { slotBezetting: {} };
+
+      document.querySelectorAll("#footballPitch .pitch-slot").forEach(function (wrap, idx) {
+        var pl = stand.slotBezetting[idx];
+        var slot = slots[idx];
+        var c = wrap.querySelector(".slot-circle");
+        var lbl = wrap.querySelector(".slot-name");
+        if (!pl || !slot || !c) return;
+
+        // 1. Rugnummer mee in het zwarte naamplaatje zetten (#1 Tillieux Téo)
+        if (lbl) {
+          lbl.textContent = (pl.num ? "#" + pl.num + " " : "") + pl.name;
+        }
+
+        // 2. Bij spelers mét profielfoto: zet positie + rugnummer als compacte badge op het rondje
+        if (pl.photo && !c.querySelector(".photo-pos-pill")) {
+          c.style.position = "relative";
+          var pill = document.createElement("span");
+          pill.className = "photo-pos-pill";
+          pill.style.cssText = "position:absolute;top:-5px;right:-7px;background:#111827;color:#facc15;border:1.5px solid #fff;border-radius:9px;padding:1px 5px;font-size:0.65rem;font-weight:900;line-height:1.1;box-shadow:0 2px 4px rgba(0,0,0,0.4);";
+          pill.textContent = (pl.num ? pl.num + "·" : "") + slot.pos;
+          c.appendChild(pill);
+        }
+      });
+    };
+    if (typeof renderPitch === "function") renderPitch();
+  })();
+</script>
 
 </body>
 </html>
