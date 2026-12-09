@@ -2006,12 +2006,9 @@
   })();
 </script>
 <script>
-  // 12. Uitlegbalk, statuslabel & profielfoto's in de Wisselbank (Stap 3)
+  // 12. Uitlegbalk, statuslabel & profielfoto's in de Wisselbank (ook bij open/dichtklappen)
   (function () {
-    var origRender12 = window.render;
-    window.render = function () {
-      if (typeof origRender12 === "function") origRender12();
-
+    function werkWisselbankEnTijdlijnBij() {
       var eigenBtn = document.querySelector("#pitchDetails button[onclick='startNieuweEigenFormatie()']");
       if (eigenBtn && eigenBtn.parentNode && !document.getElementById("pitchHelpNote")) {
         var note = document.createElement("div");
@@ -2027,23 +2024,40 @@
         bankSpan.textContent += " · " + lbl;
       }
 
-      // Zet de profielfoto van elke bankspeler in zijn chip in de wisselbank
       document.querySelectorAll("#psdBankDrawer div[draggable='true']").forEach(function (chip) {
         if (chip.querySelector("img")) return;
         var naam = chip.textContent.replace(/^#\d+\s+/, "").trim();
         var sp = (state.matchPlayers || []).find(function (p) { return p.name === naam; }) || (state.squad || []).find(function (s) { return s.name === naam; });
         if (sp && sp.photo) {
-          chip.style.display = "inline-flex";
-          chip.style.alignItems = "center";
-          chip.style.gap = "6px";
-          var img = document.createElement("img");
-          img.src = sp.photo;
+          chip.style.display = "inline-flex"; chip.style.alignItems = "center"; chip.style.gap = "6px";
+          var img = document.createElement("img"); img.src = sp.photo;
           img.style.cssText = "width:22px;height:22px;border-radius:50%;object-fit:cover;border:1px solid currentColor;flex-shrink:0;";
           chip.insertBefore(img, chip.firstChild);
         }
       });
+
+      var rail = document.getElementById("psdTimeRail");
+      if (rail) {
+        rail.querySelectorAll("button").forEach(function (btn) {
+          btn.style.border = "1px solid var(--border)";
+          btn.style.boxShadow = "0 1px 4px rgba(0,0,0,0.08)";
+        });
+        if (!rail.querySelector(".add-time-rail-btn") && typeof voegNieuwTijdstipToe === "function") {
+          var plus = document.createElement("button");
+          plus.type = "button"; plus.className = "add-time-rail-btn"; plus.title = "Extra wisselblokje toevoegen"; plus.textContent = "+";
+          plus.style.cssText = "padding:6px;min-height:36px;border-radius:8px;font-size:1.1rem;font-weight:900;background:var(--card);color:var(--primary);border:2px dashed var(--primary);";
+          plus.onclick = voegNieuwTijdstipToe;
+          rail.appendChild(plus);
+        }
+      }
+    }
+
+    var origPitch12 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origPitch12 === "function") origPitch12();
+      werkWisselbankEnTijdlijnBij();
     };
-    if (typeof render === "function") render();
+    werkWisselbankEnTijdlijnBij();
   })();
 </script>
 
