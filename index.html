@@ -4387,26 +4387,20 @@
   })();
 </script>
 <script>
-  // === FIX 4: DUBBELE LIVE-SYNC TIMERS SAMENVOEGEN TOT 1 SLIMME SYNC ===
+  // === FIX 4: VEILIGE LIVE-SYNC ZONDER SPLASHSCREEN TE BLOKKEREN ===
   (function () {
-    // 1. Stop alle bestaande 5s- en 10s-timers door oude intervals netjes op te ruimen
-    // (We herstarten daarna alleen de officiële wedstrijdklok als die liep)
-    var hoogsteId = window.setInterval(function () {}, 99999);
-    for (var id = 1; id <= hoogsteId; id++) {
-      window.clearInterval(id);
-    }
-    if (typeof state !== "undefined" && state.clock && state.clock.running && typeof tick === "function") {
-      timerInterval = setInterval(tick, 250);
-    }
+    // Verberg het opstartscherm altijd veilig na 900 ms
+    setTimeout(function () {
+      var sp = document.getElementById("splashScreen");
+      if (sp) sp.classList.add("hidden");
+    }, 900);
 
-    // 2. Start één enkele, schone Live-Sync (elke 6 seconden)
     var laatstGezienSync = {};
     var vorigeDataHash = "";
 
     setInterval(async function () {
       if (document.hidden || isPullingFromCloud || !navigator.onLine || typeof state === "undefined") return;
 
-      // Niet storen terwijl de gebruiker ergens in aan het typen of kiezen is
       var el = document.activeElement;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
 
@@ -4427,7 +4421,6 @@
 
         isPullingFromCloud = true;
 
-        // Controleer of tijdelijke 12-uurs overname tussentijds is gewijzigd/ingetrokken
         if (cloudObj.meta && typeof cloudObj.meta.takeoverUntil !== "undefined") {
           if (Number(cloudObj.meta.takeoverUntil) > Date.now()) {
             localStorage.setItem("submanager_takeover_until", String(cloudObj.meta.takeoverUntil));
@@ -4436,7 +4429,6 @@
           }
         }
 
-        // Klok op de seconde gelijkzetten
         var cClock = cloudObj.data.clock || {};
         var maxSec = (Number(state.settings.minsPerPeriod) || 15) * 60;
         var juisteSec = Number(cClock.elapsedInPeriod) || 0;
@@ -4462,7 +4454,6 @@
           if (btn2) btn2.textContent = "▶ Start";
         }
 
-        // Alleen het volledige scherm hertekenen als er daadwerkelijk data is veranderd
         var nieuweHash = JSON.stringify({
           sq: cloudObj.data.squad,
           sc: cloudObj.data.schedule,
@@ -4494,7 +4485,6 @@
           save(true);
         }
 
-        // Blauw knipperlichtje op statusbolletje als visuele bevestiging
         var dot = document.getElementById("appStatus");
         if (dot) {
           dot.style.background = "#38bdf8";
@@ -4507,6 +4497,7 @@
     }, 6000);
   })();
 </script>
+
 <script>
   // === FIX 5: FLEXIBELE CLUBNAAM-HERKENNING BIJ ICAL / PROSOCCERDATA IMPORT ===
   (function () {
@@ -4832,13 +4823,6 @@
       }
       if (typeof origUpdateLedFix7 === "function") origUpdateLedFix7();
     };
-  })();
-</script>
-<script>
-  // === NOODHERSTEL SPLASHSCREEN + VEILIGE LIVE-SYNC ===
-  (function () {
-    var splash = document.getElementById("splashScreen");
-    if (splash) splash.classList.add("hidden");
   })();
 </script>
 
