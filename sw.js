@@ -1,4 +1,4 @@
-var CACHE_NAME = 'submanager-offline-v4';
+var CACHE_NAME = 'submanager-offline-v5';
 var APP_FILES = [
   './',
   './index.html',
@@ -12,7 +12,11 @@ self.addEventListener('install', function(event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(APP_FILES).catch(function() {});
+      return Promise.all(
+        APP_FILES.map(function(file) {
+          return cache.add(file).catch(function() {});
+        })
+      );
     })
   );
 });
@@ -47,7 +51,7 @@ self.addEventListener('fetch', function(event) {
         return response;
       })
       .catch(function() {
-        return caches.match(event.request).then(function(cached) {
+        return caches.match(event.request, { ignoreSearch: true }).then(function(cached) {
           return cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined);
         });
       })
