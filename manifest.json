@@ -1,7 +1,9 @@
 {
-  "name": "Submanager",
+  "name": "Submanager — Opstellingen & Wissels",
   "short_name": "Submanager",
-  "start_url": "./index.html",
+  "description": "Tactische opstellingen, eerlijke wisselplannen en live wedstrijdregistratie.",
+  "lang": "nl",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -19,6 +21,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
