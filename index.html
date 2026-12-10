@@ -3927,6 +3927,267 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === 37. STRIKTE SCHEIDING VAN AGENDA & TEGENSTANDER TUSSEN U11A, U11B EN U11C ===
+  (function () {
+    // 1. Voorkom dat handmatige wijziging van tegenstander weer wordt overschreven door een oude agenda-match
+    var origSaveSettings37 = window.saveSettings;
+    window.saveSettings = function () {
+      if (typeof origSaveSettings37 === "function") origSaveSettings37();
+      // Bewaar expliciet dat deze ploeg handmatig is ingesteld
+      state.settings.manualOppLock = true;
+      save();
+    };
+
+    // 2. Verbeter de ProSoccerData / iCal import zodat A, B en C niet meer door elkaar lopen
+    var origVerwerkIcs37 = window.verwerkEnImporteerIcsTekst;
+    window.verwerkEnImporteerIcsTekst = function (icsText) {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var ploegNaam = ((prof && prof.name) || state.settings.ourTeam || "").toLowerCase();
+      var mCode = ploegNaam.match(/\b(u\d{1,2})\s*([a-z])?\b/i);
+      var doelAge = mCode ? mCode[1].toLowerCase() : "";
+      var doelLet = (mCode && mCode[2]) ? mCode[2].toLowerCase() : "";
+
+      if (typeof origVerwerkIcs37 === "function") {
+        origVerwerkIcs37(icsText);
+      }
+
+      // Filter achteraf alle geïmporteerde matches die een ANDERE ploegletter hebben (bijv. B bij A of C)
+      if (doelAge && doelLet && Array.isArray(state.schedule)) {
+        state.schedule = state.schedule.filter(function (ev) {
+          var tekst = (ev.opponent + " " + (ev.summary || "")).toLowerCase();
+          var mOpp = tekst.match(/\b(u\d{1,2})\s*([a-z])\b/i);
+          if (mOpp && mOpp[1] === doelAge && mOpp[2] !== doelLet) return false;
+          return true;
+        });
+        save();
+        render();
+      }
+    };
+
+    // 3. Zorg bij wisselen van ploeg (A / B / C) dat elke ploeg strikt zijn eigen agenda & settings houdt
+    var origSwitch37 = window.switchTeamProfile;
+    window.switchTeamProfile = function (newId) {
+      if (typeof origSwitch37 === "function") origSwitch37(newId);
+      // Controleer of de huidige match in deze ploeg niet per ongeluk van een andere ploeg komt
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof && prof.schedule) {
+        state.schedule = JSON.parse(JSON.stringify(prof.schedule));
+      }
+      render();
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === 38. ONDERLING WEDSTRIJDEN OMWISSELEN TUSSEN TWEE PLOEGEN (BV. A <-> B) ===
+  (function () {
+    window.wisselWedstrijdMetAnderePloeg = function () {
+      var keys = Object.keys(state.teamProfiles || {}).filter(function (k) { return k !== state.activeTeamId; });
+      if (!keys.length) {
+        alert("Maak eerst een tweede ploeg aan om wedstrijden onderling te ruilen.");
+        return;
+      }
+
+      var keuzes = keys.map(function (k, i) {
+        var p = state.teamProfiles[k];
+        var opp = (p.settings && p.settings.oppTeam) ? p.settings.oppTeam : "geen tegenstander";
+        return (i + 1) + ". " + p.name + " (nu vs " + opp + ")";
+      }).join("\n");
+
+      var huidigProf = state.teamProfiles[state.activeTeamId];
+      var antw = prompt(
+        "🔄 Wedstrijd van " + huidigProf.name + " (vs " + (state.settings.oppTeam || "?") + ") omwisselen met:\n\n" +
+        keuzes + "\n\nTyp het cijfer van de ploeg:",
+        "1"
+      );
+      var doelId = keys[(parseInt(antw, 10) || 0) - 1];
+      if (!doelId) return;
+
+      syncActiveProfileFromState();
+      var doelProf = state.teamProfiles[doelId];
+
+      // Bewaar gegevens van ploeg 1
+      var tmpOpp = state.settings.oppTeam || "";
+      var tmpHA = state.settings.homeAway || "Thuis";
+      var tmpDate = state.settings.matchDate || "";
+      var tmpTime = state.settings.matchTime || "";
+
+      // Zet gegevens van ploeg 2 in ploeg 1
+      state.settings.oppTeam = (doelProf.settings && doelProf.settings.oppTeam) || "";
+      state.settings.homeAway = (doelProf.settings && doelProf.settings.homeAway) || "Thuis";
+      state.settings.matchDate = (doelProf.settings && doelProf.settings.matchDate) || "";
+      state.settings.matchTime = (doelProf.settings && doelProf.settings.matchTime) || "";
+
+      // Zet gegevens van ploeg 1 in ploeg 2
+      if (doelProf.settings) {
+        doelProf.settings.oppTeam = tmpOpp;
+        doelProf.settings.homeAway = tmpHA;
+        doelProf.settings.matchDate = tmpDate;
+        doelProf.settings.matchTime = tmpTime;
+      }
+
+      save();
+      render();
+      alert("✅ Wedstrijden onderling omgewisseld tussen " + huidigProf.name + " en " + doelProf.name + "!");
+    };
+
+    var origRender38 = window.render;
+    window.render = function () {
+      if (typeof origRender38 === "function") origRender38();
+
+      var clearBtn = document.getElementById("clearAllMatchesBtn");
+      if (clearBtn && clearBtn.parentNode && Object.keys(state.teamProfiles || {}).length > 1 && !document.getElementById("swapTeamMatchBtn")) {
+        var b = document.createElement("button");
+        b.id = "swapTeamMatchBtn";
+        b.type = "button";
+        b.className = "btn-outline btn-sm";
+        b.style.cssText = "border-color:#0284c7; color:#0369a1;";
+        b.textContent = "⇄ Match ruilen met andere ploeg";
+        b.onclick = wisselWedstrijdMetAnderePloeg;
+        clearBtn.parentNode.appendChild(b);
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === 39. BOVENSTE BALK AUTOMATISCH OPSCHONEN BIJ WISSEN OF PLOEGSWITCH ===
+  (function () {
+    function ruimBalkOpAlsAgendaLeegIs() {
+      if (!state || !state.settings) return;
+      var lijst = state.schedule || [];
+      var todayIso = new Date().toISOString().slice(0, 10);
+      var openMatch = lijst.find(function (m) { return !m.finished && m.date >= todayIso; });
+
+      if (!openMatch && !state.settings.manualOppLock) {
+        state.settings.oppTeam = "";
+        state.settings.matchDate = "";
+        state.settings.matchTime = "";
+      }
+    }
+
+    // 1. Maak ook de bovenste balk meteen leeg zodra je op '✕' klikt in de agenda
+    var origRemoveSched39 = window.removeScheduledMatch;
+    window.removeScheduledMatch = function (idx) {
+      var item = state.schedule && state.schedule[idx];
+      var wasHuidige = item && state.settings &&
+        (item.opponent || "").trim().toLowerCase() === (state.settings.oppTeam || "").trim().toLowerCase();
+
+      if (typeof origRemoveSched39 === "function") origRemoveSched39(idx);
+
+      if (wasHuidige) {
+        state.settings.manualOppLock = false;
+        ruimBalkOpAlsAgendaLeegIs();
+        save();
+        render();
+      }
+    };
+
+    // 2. Controleer bij wisselen van ploeg (A / B / C) direct of die ploeg een eigen match heeft
+    var origSwitch39 = window.switchTeamProfile;
+    window.switchTeamProfile = function (newId) {
+      if (typeof origSwitch39 === "function") origSwitch39(newId);
+      ruimBalkOpAlsAgendaLeegIs();
+      save(true);
+      render();
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === 40. ZWARTE BALK ALTIJD KOPPELEN AAN EIGEN AGENDA + VOLLEDIGE RUIL BIJ PLOEGEN ===
+  (function () {
+    // 1. Als een ploeg een lege agenda heeft, mag een oude tegenstander nooit in de zwarte balk blijven hangen
+    var origRender40 = window.render;
+    window.render = function () {
+      if (typeof state !== "undefined" && state.settings) {
+        var lijst = state.schedule || [];
+        var todayIso = new Date().toISOString().slice(0, 10);
+        var openMatch = lijst.find(function (m) { return !m.finished && m.date >= todayIso; });
+
+        if (lijst.length === 0 && !openMatch) {
+          state.settings.oppTeam = "";
+          state.settings.matchDate = "";
+          state.settings.matchTime = "";
+          state.settings.manualOppLock = false;
+        }
+      }
+      if (typeof origRender40 === "function") origRender40();
+    };
+
+    // 2. Verbeter '⇄ Match ruilen met andere ploeg' zodat ook de agendapunten mee verhuizen
+    window.wisselWedstrijdMetAnderePloeg = function () {
+      var keys = Object.keys(state.teamProfiles || {}).filter(function (k) { return k !== state.activeTeamId; });
+      if (!keys.length) {
+        alert("Maak eerst een tweede ploeg aan om wedstrijden onderling te ruilen.");
+        return;
+      }
+
+      var keuzes = keys.map(function (k, i) {
+        var p = state.teamProfiles[k];
+        var opp = (p.settings && p.settings.oppTeam) ? p.settings.oppTeam : "geen tegenstander";
+        return (i + 1) + ". " + p.name + " (nu vs " + opp + ")";
+      }).join("\n");
+
+      var huidigProf = state.teamProfiles[state.activeTeamId];
+      var antw = prompt(
+        "🔄 Wedstrijd van " + huidigProf.name + " (vs " + (state.settings.oppTeam || "?") + ") omwisselen met:\n\n" +
+        keuzes + "\n\nTyp het cijfer van de ploeg:",
+        "1"
+      );
+      var doelId = keys[(parseInt(antw, 10) || 0) - 1];
+      if (!doelId) return;
+
+      syncActiveProfileFromState();
+      var doelProf = state.teamProfiles[doelId];
+      var todayIso = new Date().toISOString().slice(0, 10);
+
+      // Zoek eerstvolgende open wedstrijd in beide agenda's en wissel ze ook daar om
+      var idx1 = (state.schedule || []).findIndex(function (m) { return !m.finished && m.date >= todayIso; });
+      var idx2 = (doelProf.schedule || []).findIndex(function (m) { return !m.finished && m.date >= todayIso; });
+      var item1 = idx1 > -1 ? state.schedule.splice(idx1, 1)[0] : null;
+      var item2 = idx2 > -1 ? doelProf.schedule.splice(idx2, 1)[0] : null;
+
+      if (item2) {
+        state.schedule.push(item2);
+        state.schedule.sort(function (a, b) { return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00")); });
+      }
+      if (item1) {
+        doelProf.schedule = doelProf.schedule || [];
+        doelProf.schedule.push(item1);
+        doelProf.schedule.sort(function (a, b) { return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00")); });
+      }
+
+      // Wissel ook de huidige balk-instellingen om
+      var tmpOpp = state.settings.oppTeam || "";
+      var tmpHA = state.settings.homeAway || "Thuis";
+      var tmpDate = state.settings.matchDate || "";
+      var tmpTime = state.settings.matchTime || "";
+
+      state.settings.oppTeam = (doelProf.settings && doelProf.settings.oppTeam) || "";
+      state.settings.homeAway = (doelProf.settings && doelProf.settings.homeAway) || "Thuis";
+      state.settings.matchDate = (doelProf.settings && doelProf.settings.matchDate) || "";
+      state.settings.matchTime = (doelProf.settings && doelProf.settings.matchTime) || "";
+
+      if (doelProf.settings) {
+        doelProf.settings.oppTeam = tmpOpp;
+        doelProf.settings.homeAway = tmpHA;
+        doelProf.settings.matchDate = tmpDate;
+        doelProf.settings.matchTime = tmpTime;
+      }
+
+      save();
+      render();
+      alert("✅ Wedstrijden onderling omgewisseld tussen " + huidigProf.name + " en " + doelProf.name + "!");
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
