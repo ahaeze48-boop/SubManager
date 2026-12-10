@@ -4188,6 +4188,652 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 1: TIJDELIJKE 12-UURS OVERNAME (#takeover=) ACTIVEREN BIJ OPSTARTEN ===
+  (async function () {
+    var h = window.location.hash || "";
+    if (h.indexOf("#takeover=") !== 0) return;
+
+    var code = decodeURIComponent(h.replace("#takeover=", "")).trim().toUpperCase();
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (!code) return;
+
+    try {
+      // 1. Zoek de ploeg op via de afgevaardigde-code (AF-...)
+      var idxResp = await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(code) + ".json?t=" + Date.now());
+      var idxInfo = idxResp.ok ? await idxResp.json() : null;
+      if (!idxInfo || !idxInfo.cloudId) {
+        alert("⛔ Ongeldige of verlopen overnamelink.");
+        return;
+      }
+
+      // 2. Haal de ploeggegevens en de vervaltijd op uit Firebase
+      var teamResp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + idxInfo.cloudId + ".json?t=" + Date.now());
+      var cloudTeam = teamResp.ok ? await teamResp.json() : null;
+      if (!cloudTeam || !cloudTeam.data) return;
+
+      var geldigTot = Number((cloudTeam.meta && cloudTeam.meta.takeoverUntil) || 0);
+      if (geldigTot <= Date.now()) {
+        alert("⛔ Deze tijdelijke 12-uurs trainer-toegang is verlopen of ingetrokken.");
+        return;
+      }
+
+      // 3. Activeer de tijdelijke trainer-rechten en laad de ploeg
+      localStorage.setItem("ksvo_submanager_unlocked", "true");
+      localStorage.setItem("submanager_login_code", code);
+      localStorage.setItem("submanager_takeover_until", String(geldigTot));
+      localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+      localStorage.removeItem("submanager_admin_secret");
+      localStorage.removeItem("submanager_is_demo_user");
+
+      state.teamProfiles = {};
+      var tId = "team_" + idxInfo.cloudId;
+      var payload = JSON.parse(JSON.stringify(cloudTeam.data));
+      payload.cloudSync = {
+        cloudId: idxInfo.cloudId,
+        role: "delegate",
+        trainerCode: cloudTeam.meta.trainerCode,
+        delegateCode: cloudTeam.meta.delegateCode,
+        lastSync: Date.now()
+      };
+      state.teamProfiles[tId] = payload;
+
+      loadProfileIntoState(tId);
+      save(true);
+      unlockScreen();
+      render();
+      showHomeDashboard();
+
+      var eindUur = new Date(geldigTot).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+      alert("✅ Tijdelijke trainer-toegang actief tot " + eindUur + "!");
+    } catch (e) {
+      alert("⚠️ Fout bij activeren van overname: " + e.message);
+    }
+  })();
+</script>
+<script>
+  // === FIX 2: AGENDA-DROPDOWN WISSELT NIET MEER ONGEWENST VAN ACTIEVE PLOEG ===
+  (function () {
+    var gekozenAgendaPloegId = null;
+
+    // 1. Zorg dat het kiezen van een ploeg in de agenda NIET meer switchTeamProfile() triggert
+    var origRenderFix2 = window.render;
+    window.render = function () {
+      if (typeof origRenderFix2 === "function") origRenderFix2();
+
+      var sel = document.getElementById("schedTargetTeamSelect");
+      if (!sel || typeof state === "undefined") return;
+
+      // Onthoud de keuze van de gebruiker, of gebruik standaard de huidige actieve ploeg
+      if (!gekozenAgendaPloegId || !state.teamProfiles[gekozenAgendaPloegId]) {
+        gekozenAgendaPloegId = state.activeTeamId;
+      }
+
+      sel.value = gekozenAgendaPloegId;
+      sel.onchange = function () {
+        gekozenAgendaPloegId = this.value;
+      };
+    };
+
+    // 2. Zorg dat de wedstrijd netjes in de gekozen ploeg (en cloud) wordt opgeslagen
+    window.addScheduledMatch = function () {
+      var sel = document.getElementById("schedTargetTeamSelect");
+      var targetId = (sel && sel.value) ? sel.value : state.activeTeamId;
+      var prof = state.teamProfiles[targetId] || state.teamProfiles[state.activeTeamId];
+
+      var d = document.getElementById("schedDate").value;
+      var t = document.getElementById("schedTime").value;
+      var ha = document.getElementById("schedHomeAway").value;
+      var opp = document.getElementById("schedOppName").value.trim();
+
+      if (!d || !opp) {
+        alert("Vul minstens datum en tegenstander in.");
+        return;
+      }
+
+      var nieuweMatch = {
+        id: "match_" + Date.now() + Math.random(),
+        date: d,
+        time: t || "",
+        homeAway: ha || "Thuis",
+        opponent: opp
+      };
+
+      if (targetId === state.activeTeamId) {
+        state.schedule.push(nieuweMatch);
+        state.schedule.sort(function (a, b) {
+          return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
+        });
+      } else {
+        prof.schedule = prof.schedule || [];
+        prof.schedule.push(nieuweMatch);
+        prof.schedule.sort(function (a, b) {
+          return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
+        });
+        // Synchroniseer ook meteen de andere ploeg als die aan de cloud gekoppeld is
+        if (prof.cloudSync && typeof pushPloegNaarCloud === "function") {
+          pushPloegNaarCloud(false, prof);
+        }
+      }
+
+      if (state.opponents.indexOf(opp) === -1) {
+        state.opponents.push(opp);
+        state.opponents.sort();
+      }
+
+      document.getElementById("schedOppName").value = "";
+      document.getElementById("schedOppSelect").value = "";
+      save();
+      render();
+
+      if (targetId !== state.activeTeamId) {
+        alert("✅ Wedstrijd tegen " + opp + " toegevoegd aan de agenda van " + prof.name + "!");
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === FIX 3: SCORE, GOALS & ASSISTS AUTOMATISCH CORRIGEREN BIJ VERWIJDEREN DOELPUNT ===
+  (function () {
+    window.removeGoalLog = function (idx) {
+      var g = state.goalLog && state.goalLog[idx];
+      if (!g) return;
+
+      if (!confirm("🗑️ Doelpunt (" + g.score + " · " + g.scorer + ") definitief verwijderen uit het verslag?")) {
+        return;
+      }
+
+      // 1. Bepaal of het een tegendoelpunt was (inclusief eigen owngoal) of een doelpunt voor ons
+      var wasTegendoelpunt = Boolean(g.isOpp) ||
+        (g.scorer && g.scorer.indexOf("Doelpunt ") === 0) ||
+        (g.scorer && g.scorer.indexOf("Owngoal ") === 0 && !g.isOwnGoal);
+
+      if (wasTegendoelpunt) {
+        state.score.opp = Math.max(0, (Number(state.score.opp) || 0) - 1);
+      } else {
+        state.score.our = Math.max(0, (Number(state.score.our) || 0) - 1);
+
+        // Trek 1 doelpunt en eventueel 1 assist af bij de spelers
+        (state.matchPlayers || []).forEach(function (p) {
+          if (g.scorer && p.name === g.scorer && p.goals > 0) {
+            p.goals--;
+          }
+          if (g.assist && p.name === g.assist && p.assists > 0) {
+            p.assists--;
+          }
+        });
+      }
+
+      // 2. Verwijder het doelpunt uit de lijst
+      state.goalLog.splice(idx, 1);
+
+      // 3. Herbereken alle tussenstanden chronologisch (bijv. 1-0, 1-1, 2-1)
+      var standWij = 0;
+      var standZij = 0;
+      state.goalLog.forEach(function (item) {
+        var isTegen = Boolean(item.isOpp) ||
+          (item.scorer && item.scorer.indexOf("Doelpunt ") === 0) ||
+          (item.scorer && item.scorer.indexOf("Owngoal ") === 0 && !item.isOwnGoal);
+        if (isTegen) standZij++;
+        else standWij++;
+        item.score = standWij + "-" + standZij;
+      });
+
+      save();
+      render();
+    };
+  })();
+</script>
+<script>
+  // === FIX 4: DUBBELE LIVE-SYNC TIMERS SAMENVOEGEN TOT 1 SLIMME SYNC ===
+  (function () {
+    // 1. Stop alle bestaande 5s- en 10s-timers door oude intervals netjes op te ruimen
+    // (We herstarten daarna alleen de officiële wedstrijdklok als die liep)
+    var hoogsteId = window.setInterval(function () {}, 99999);
+    for (var id = 1; id <= hoogsteId; id++) {
+      window.clearInterval(id);
+    }
+    if (typeof state !== "undefined" && state.clock && state.clock.running && typeof tick === "function") {
+      timerInterval = setInterval(tick, 250);
+    }
+
+    // 2. Start één enkele, schone Live-Sync (elke 6 seconden)
+    var laatstGezienSync = {};
+    var vorigeDataHash = "";
+
+    setInterval(async function () {
+      if (document.hidden || isPullingFromCloud || !navigator.onLine || typeof state === "undefined") return;
+
+      // Niet storen terwijl de gebruiker ergens in aan het typen of kiezen is
+      var el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync || !prof.cloudSync.cloudId) return;
+
+      var cid = prof.cloudSync.cloudId;
+      try {
+        var r = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + "/meta/updatedAt.json?t=" + Date.now());
+        var ts = r.ok ? await r.json() : 0;
+        if (!ts || ts <= (laatstGezienSync[cid] || prof.cloudSync.lastSync || 0)) return;
+        laatstGezienSync[cid] = ts;
+
+        var resp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json?t=" + Date.now());
+        if (!resp.ok) return;
+        var cloudObj = await resp.json();
+        if (!cloudObj || !cloudObj.data) return;
+
+        isPullingFromCloud = true;
+
+        // Controleer of tijdelijke 12-uurs overname tussentijds is gewijzigd/ingetrokken
+        if (cloudObj.meta && typeof cloudObj.meta.takeoverUntil !== "undefined") {
+          if (Number(cloudObj.meta.takeoverUntil) > Date.now()) {
+            localStorage.setItem("submanager_takeover_until", String(cloudObj.meta.takeoverUntil));
+          } else {
+            localStorage.removeItem("submanager_takeover_until");
+          }
+        }
+
+        // Klok op de seconde gelijkzetten
+        var cClock = cloudObj.data.clock || {};
+        var maxSec = (Number(state.settings.minsPerPeriod) || 15) * 60;
+        var juisteSec = Number(cClock.elapsedInPeriod) || 0;
+        if (cClock.running && cClock.startedAt) {
+          juisteSec = Math.min(maxSec, Math.max(0, Math.floor((Date.now() - Number(cClock.startedAt)) / 1000)));
+        }
+
+        state.clock.period = cClock.period || state.clock.period;
+        state.clock.elapsedInPeriod = juisteSec;
+        state.clock.startedAt = cClock.startedAt || null;
+
+        if (cClock.running && !state.clock.running) {
+          state.clock.running = true;
+          state.clock.lastTick = Date.now();
+          if (typeof timerInterval !== "undefined") clearInterval(timerInterval);
+          timerInterval = setInterval(tick, 250);
+          var btn = document.getElementById("startStopBtn");
+          if (btn) btn.textContent = "⏸ Pauze";
+        } else if (!cClock.running && state.clock.running) {
+          state.clock.running = false;
+          if (typeof timerInterval !== "undefined") clearInterval(timerInterval);
+          var btn2 = document.getElementById("startStopBtn");
+          if (btn2) btn2.textContent = "▶ Start";
+        }
+
+        // Alleen het volledige scherm hertekenen als er daadwerkelijk data is veranderd
+        var nieuweHash = JSON.stringify({
+          sq: cloudObj.data.squad,
+          sc: cloudObj.data.schedule,
+          mp: cloudObj.data.matchPlayers,
+          ps: cloudObj.data.plannedSubs,
+          go: cloudObj.data.score,
+          gl: cloudObj.data.goalLog,
+          cl: cloudObj.data.cardLog,
+          lm: cloudObj.data.lineupMeta
+        });
+
+        prof.cloudSync.lastSync = Date.now();
+
+        if (nieuweHash !== vorigeDataHash) {
+          vorigeDataHash = nieuweHash;
+          var keepSync = Object.assign({}, prof.cloudSync);
+          var nieuweData = JSON.parse(JSON.stringify(cloudObj.data));
+          nieuweData.cloudSync = keepSync;
+          nieuweData.clock = state.clock;
+          state.teamProfiles[state.activeTeamId] = nieuweData;
+          loadProfileIntoState(state.activeTeamId);
+          if (typeof currentRoute !== "undefined" && currentRoute === "live") {
+            actiefTijdstip = "START";
+          }
+          save(true);
+          render();
+        } else {
+          if (typeof updateStadiumLedClock === "function") updateStadiumLedClock();
+          save(true);
+        }
+
+        // Blauw knipperlichtje op statusbolletje als visuele bevestiging
+        var dot = document.getElementById("appStatus");
+        if (dot) {
+          dot.style.background = "#38bdf8";
+          setTimeout(function () { dot.style.background = "#22c55e"; }, 700);
+        }
+      } catch (e) {
+      } finally {
+        isPullingFromCloud = false;
+      }
+    }, 6000);
+  })();
+</script>
+<script>
+  // === FIX 5: FLEXIBELE CLUBNAAM-HERKENNING BIJ ICAL / PROSOCCERDATA IMPORT ===
+  (function () {
+    window.verwerkEnImporteerIcsTekst = function (icsText) {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      var naam1 = ((prof && prof.name) || "").trim().toLowerCase();
+      var naam2 = ((state.settings && state.settings.ourTeam) || "").trim().toLowerCase();
+      var gecombineerdeNaam = (naam1 + " " + naam2).trim();
+
+      // Haal leeftijd + ploegletter op (bijv. "u11" en "a")
+      var mCode = gecombineerdeNaam.match(/\b(u\d{1,2})\s*([a-z])?\b/i);
+      var doelAge = mCode ? mCode[1].toLowerCase() : "";
+      var doelLet = (mCode && mCode[2]) ? mCode[2].toLowerCase() : "";
+
+      // Haal betekenisvolle clubwoorden uit je eigen ploegnaam (geen losse voorvoegsels zoals fc, ksv, vv, u11)
+      var stopWoorden = /^(fc|kfc|kv|ksv|kvc|vv|sk|sc|sv|vc|ac|as|us|olympic|sporting|racing|royal|koninklijke|jong|jeugd|u\d{1,2}|[a-z])$/i;
+      var eigenClubWoorden = gecombineerdeNaam
+        .replace(/[^a-zà-ÿ0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter(function (w) { return w.length >= 3 && !stopWoorden.test(w); });
+
+      var isEigenPloeg = function (tekst) {
+        var low = (tekst || "").toLowerCase().trim();
+        if (!low) return false;
+        if (naam1 && low.indexOf(naam1) > -1) return true;
+        if (naam2 && low.indexOf(naam2) > -1) return true;
+        // Als alleen de categorie in het agenda-item staat (bijv. "U11A" zonder clubnaam)
+        if (/^u\d{1,2}\s*[a-z0-9]?$/i.test(low)) return true;
+        // Match op herkenbaar clubwoord uit jouw eigen ploegnaam
+        return eigenClubWoorden.some(function (w) { return low.indexOf(w) > -1; });
+      };
+
+      var lines = icsText.replace(/\r?\n[ \t]/g, "").split(/\r?\n/), events = [], cur = null;
+      lines.forEach(function (l) {
+        if (l.indexOf("BEGIN:VEVENT") === 0) cur = {};
+        else if (l.indexOf("END:VEVENT") === 0 && cur) { events.push(cur); cur = null; }
+        else if (cur) {
+          var i = l.indexOf(":"); if (i === -1) return;
+          var k = l.slice(0, i).toUpperCase(), v = l.slice(i + 1).trim().replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, ", ");
+          if (k.indexOf("DTSTART") === 0) cur.dtstart = v;
+          if (k.indexOf("SUMMARY") === 0) cur.summary = v;
+          if (k.indexOf("LOCATION") === 0) cur.location = v;
+        }
+      });
+
+      var todayIso = new Date().toISOString().slice(0, 10), added = 0;
+      events.forEach(function (ev) {
+        if (!ev.dtstart || !ev.summary || /\b(training|oefensessie|afgelast|vrij)\b/i.test(ev.summary)) return;
+        var m = ev.dtstart.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/); if (!m) return;
+        var dt = ev.dtstart.endsWith("Z")
+          ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 10), +(m[5] || 0)))
+          : new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 10), +(m[5] || 0));
+        var iso = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+        if (iso < todayIso || !/\s+(?:-|–|—|vs\.?|tegen)\s+/i.test(ev.summary)) return;
+
+        var parts = ev.summary.replace(/^⚽\s*/, "").split(/\s+(?:-|–|—|vs\.?|tegen)\s+/i);
+        var p0 = (parts[0] || "").trim(), p1 = (parts[1] || "").trim();
+
+        var ha = (!isEigenPloeg(p0) && isEigenPloeg(p1)) ? "Uit" : "Thuis";
+        var eigenDeel = (ha === "Uit") ? p1 : p0;
+        var opp = ((ha === "Uit") ? p0 : p1).replace(/\((thuis|uit)\)/gi, "").trim();
+
+        // Filter wedstrijden van andere ploegletters (bijv. U11B niet in U11A zetten)
+        if (doelAge && doelLet) {
+          var evCode = eigenDeel.match(/\b(u\d{1,2})\s*([a-z])?\b/i);
+          if (evCode && (evCode[1].toLowerCase() !== doelAge || (evCode[2] || "a").toLowerCase() !== doelLet)) return;
+        }
+
+        if (!state.schedule.some(function (x) { return x.date === iso && x.opponent.toLowerCase() === opp.toLowerCase(); })) {
+          state.schedule.push({
+            id: "ics_" + Date.now() + Math.random(),
+            date: iso,
+            time: String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0"),
+            homeAway: ha,
+            opponent: opp,
+            location: ev.location || ""
+          });
+          if (state.opponents.indexOf(opp) === -1) state.opponents.push(opp);
+          added++;
+        }
+      });
+
+      state.opponents.sort();
+      state.schedule.sort(function (a, b) {
+        return (a.date + " " + (a.time || "00:00")).localeCompare(b.date + " " + (b.time || "00:00"));
+      });
+      save();
+      render();
+      alert("✅ " + added + " nieuwe wedstrijd(en) geïmporteerd!");
+    };
+  })();
+</script>
+<script>
+  // === FIX 6: VELDWISSELS & POSITIERUILEN VOLLEDIG CONFLICTVRIJ MAKEN ===
+  (function () {
+    var laatsteSleepTijd = 0;
+
+    var origRenderPitchFix6 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitchFix6 === "function") origRenderPitchFix6();
+
+      var pitch = document.getElementById("footballPitch");
+      if (!pitch || typeof getActiveSlots !== "function") return;
+
+      var slots = getActiveSlots();
+      var slotEls = Array.from(pitch.querySelectorAll(".pitch-slot"));
+      var isLive = (typeof currentRoute !== "undefined" && currentRoute === "live");
+
+      slotEls.forEach(function (wrap, idx) {
+        var c = wrap.querySelector(".slot-circle");
+        var pOut = state.matchPlayers.find(function (p) { return p.onField && p.slotIdx === idx; });
+        if (!c || !slots[idx]) return;
+
+        // 1. Vloeiend slepen op smartphone/tablet zonder valse klik achteraf
+        c.ontouchstart = function (e) {
+          if (e.touches.length !== 1) return;
+          if (!pOut && !customPositionMode) return;
+          window._fix6DragIdx = idx;
+          window._fix6Moved = false;
+        };
+
+        c.ontouchmove = function (e) {
+          if (window._fix6DragIdx === undefined) return;
+          e.preventDefault();
+          window._fix6Moved = true;
+          var t = e.touches[0];
+
+          if (customPositionMode && slots[idx]) {
+            var r = pitch.getBoundingClientRect();
+            slots[idx].x = Math.min(92, Math.max(8, Math.round(((t.clientX - r.left) / r.width) * 100)));
+            slots[idx].y = Math.min(94, Math.max(8, Math.round(((t.clientY - r.top) / r.height) * 100)));
+            wrap.style.left = slots[idx].x + "%";
+            wrap.style.top = slots[idx].y + "%";
+            return;
+          }
+
+          slotEls.forEach(function (other, oIdx) {
+            var oc = other.querySelector(".slot-circle");
+            var r = other.getBoundingClientRect();
+            if (oc) {
+              oc.classList.toggle("drag-over", t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom && oIdx !== idx);
+            }
+          });
+        };
+
+        c.ontouchend = function (e) {
+          if (window._fix6DragIdx === undefined) return;
+          var from = window._fix6DragIdx;
+          window._fix6DragIdx = undefined;
+
+          if (customPositionMode) {
+            laatsteSleepTijd = Date.now();
+            save();
+            renderPitch();
+            return;
+          }
+
+          if (window._fix6Moved) {
+            e.preventDefault();
+            laatsteSleepTijd = Date.now();
+            var t = e.changedTouches[0];
+            slotEls.forEach(function (other, oIdx) {
+              var oc = other.querySelector(".slot-circle");
+              if (oc) oc.classList.remove("drag-over");
+              var r = other.getBoundingClientRect();
+              if (oIdx !== from && t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) {
+                veldRuilEersteSlot = null;
+                swapPitchSlots(from, oIdx);
+              }
+            });
+          }
+        };
+
+        // 2. Eenduidige klik-afhandeling op het Live-veld
+        if (isLive && !customPositionMode) {
+          c.onclick = function (e) {
+            e.stopPropagation();
+
+            // Negeer spook-klik vlak na een sleepbeweging
+            if (Date.now() - laatsteSleepTijd < 350) return;
+
+            // Geval A: Er is eerst een bankspeler aangetikt in de wisselbank -> direct wisselen
+            if (typeof geselecteerdeBankSpeler !== "undefined" && geselecteerdeBankSpeler) {
+              var bankNaam = geselecteerdeBankSpeler;
+              geselecteerdeBankSpeler = null;
+              if (pOut) {
+                voerSnelleVeldWisselUit(idx, bankNaam);
+              } else {
+                assignPlayerToSlot(state.matchPlayers.findIndex(function (p) { return p.name === bankNaam; }), idx);
+              }
+              return;
+            }
+
+            // Geval B: Er was al een eerste veldspeler geselecteerd om onderling van positie te ruilen
+            if (veldRuilEersteSlot !== null) {
+              var eerste = veldRuilEersteSlot;
+              veldRuilEersteSlot = null;
+              if (eerste !== idx) {
+                swapPitchSlots(eerste, idx);
+              } else {
+                renderPitch();
+              }
+              return;
+            }
+
+            // Geval C: Open het snelle wisselmenu voor deze speler
+            if (!pOut) return;
+
+            var oudModal = document.getElementById("quickPitchSubModal");
+            if (oudModal) oudModal.remove();
+
+            var bank = state.matchPlayers
+              .filter(function (p) { return !p.onField; })
+              .sort(function (a, b) { return (a.playSeconds || 0) - (b.playSeconds || 0); });
+
+            var modal = document.createElement("div");
+            modal.id = "quickPitchSubModal";
+            modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:99996;display:flex;align-items:center;justify-content:center;padding:14px;";
+            modal.onclick = function (ev) { if (ev.target === modal) modal.remove(); };
+
+            var bankKnoppen = bank.map(function (b) {
+              var minGespeeld = Math.floor((b.playSeconds || 0) / 60);
+              return '<button type="button" onclick="voerSnelleVeldWisselUit(' + idx + ',\'' + b.name.replace(/'/g, "\\'") + '\')" ' +
+                'style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin-bottom:6px;background:#f0fdf4;color:#14532d;border:2px solid #22c55e;border-radius:10px;font-weight:800;">' +
+                '<span>⬆️ ' + (b.num ? '#' + b.num + ' ' : '') + b.name + '</span>' +
+                '<span style="font-size:0.82rem;background:#dcfce7;padding:2px 8px;border-radius:12px;">' + minGespeeld + ' min</span>' +
+              '</button>';
+            }).join("") || '<div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Geen wisselspelers op de bank.</div>';
+
+            modal.innerHTML =
+              '<div style="background:var(--card);color:var(--text);width:100%;max-width:380px;border-radius:16px;padding:16px;border-top:6px solid var(--primary);box-shadow:0 20px 30px rgba(0,0,0,0.35);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+                  '<b style="font-size:1rem;">⚡ ' + (pOut.num ? '#' + pOut.num + ' ' : '') + pOut.name + ' (' + slots[idx].pos + ')</b>' +
+                  '<button type="button" class="btn-outline btn-sm" style="min-height:30px;padding:2px 8px;" onclick="document.getElementById(\'quickPitchSubModal\').remove()">✕</button>' +
+                '</div>' +
+                bankKnoppen +
+                '<button type="button" class="btn-outline btn-sm mt-2" style="width:100%;border-color:#0284c7;color:#0369a1;" onclick="document.getElementById(\'quickPitchSubModal\').remove();veldRuilEersteSlot=' + idx + ';renderPitch();">🔄 Positie ruilen met andere veldspeler</button>' +
+              '</div>';
+
+            document.body.appendChild(modal);
+          };
+        }
+      });
+    };
+
+    if (typeof renderPitch === "function") renderPitch();
+  })();
+</script>
+<script>
+  // === FIX 7: UPDATE-CHECK HERSTELLEN, +/- CORRIGEREN & KLOK BESCHERMEN ===
+  (function () {
+    // 1. Herstart de 60-seconden update-controle die door clearInterval in Fix 4 was gestopt
+    setInterval(async function () {
+      if (!navigator.onLine || document.hidden || (typeof state !== "undefined" && state.clock && state.clock.running)) return;
+      try {
+        var r = await fetch("./index.html?nocache=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        var nieuwHtml = await r.text();
+        if (!nieuwHtml || nieuwHtml.indexOf("Submanager") === -1) return;
+
+        var doc = new DOMParser().parseFromString(nieuwHtml, "text/html");
+        var txt = doc.documentElement.outerHTML;
+        var hash = 0;
+        for (var i = 0; i < txt.length; i++) {
+          hash = ((hash << 5) - hash) + txt.charCodeAt(i);
+          hash |= 0;
+        }
+        var nieuweFp = txt.length + "_" + hash;
+        var opgeslagen = localStorage.getItem("submanager_code_fp");
+
+        if (opgeslagen && nieuweFp !== opgeslagen) {
+          var nu = new Date();
+          var label = nu.getFullYear() + "." + String(nu.getMonth() + 1).padStart(2, "0") + "." + String(nu.getDate()).padStart(2, "0") +
+            " · " + String(nu.getHours()).padStart(2, "0") + ":" + String(nu.getMinutes()).padStart(2, "0");
+          localStorage.setItem("submanager_code_fp", nieuweFp);
+          localStorage.setItem("submanager_versie_label", label);
+          var badge = document.getElementById("updateVersionBadge");
+          if (badge) badge.textContent = "Versie " + label;
+          var modal = document.getElementById("updateModal");
+          if (modal) modal.style.display = "flex";
+        }
+      } catch (e) {}
+    }, 60000);
+
+    // 2. Corrigeer ook de +/- statistiek wanneer een doelpunt wordt verwijderd
+    var origRemoveGoalFix7 = window.removeGoalLog;
+    window.removeGoalLog = function (idx) {
+      var g = state.goalLog && state.goalLog[idx];
+      if (!g) return;
+
+      var wasTegendoelpunt = Boolean(g.isOpp) ||
+        (g.scorer && g.scorer.indexOf("Doelpunt ") === 0) ||
+        (g.scorer && g.scorer.indexOf("Owngoal ") === 0 && !g.isOwnGoal);
+
+      var aantalVoor = state.goalLog.length;
+      if (typeof origRemoveGoalFix7 === "function") origRemoveGoalFix7(idx);
+
+      // Als de gebruiker op OK klikte (doelpunt is echt verwijderd), pas +/- aan voor spelers op het veld
+      if (state.goalLog.length < aantalVoor) {
+        (state.matchPlayers || []).forEach(function (p) {
+          if (p.onField) {
+            p.plusMinus = (Number(p.plusMinus) || 0) + (wasTegendoelpunt ? 1 : -1);
+          }
+        });
+        save();
+        render();
+      }
+    };
+
+    // 3. Voorkom dat de klok terugspringt vlak nadat je zelf op Start/Pauze hebt gedrukt
+    var laatsteEigenKlokActie = 0;
+    var origToggleFix7 = window.toggleClock;
+    window.toggleClock = function () {
+      laatsteEigenKlokActie = Date.now();
+      if (typeof origToggleFix7 === "function") origToggleFix7();
+    };
+
+    var origUpdateLedFix7 = window.updateStadiumLedClock;
+    window.updateStadiumLedClock = function () {
+      if (Date.now() - laatsteEigenKlokActie < 3000 && state.clock && state.clock.running && state.clock.startedAt) {
+        var maxSec = (Number(state.settings.minsPerPeriod) || 15) * 60;
+        state.clock.elapsedInPeriod = Math.min(maxSec, Math.max(0, Math.floor((Date.now() - Number(state.clock.startedAt)) / 1000)));
+      }
+      if (typeof origUpdateLedFix7 === "function") origUpdateLedFix7();
+    };
+  })();
+</script>
 
 </body>
 </html>
