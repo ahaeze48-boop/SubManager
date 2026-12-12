@@ -5857,6 +5857,284 @@
     };
   })();
 </script>
+<script>
+  // === FIX 25: TESTTRAINER KAN OP ZIJN EIGEN TOESTEL ALTIJD OPNIEUW ONTGRENDELEN ===
+  (function () {
+    var origDemoAct25 = window.activeerEenmaligeDemoSessie;
+    window.activeerEenmaligeDemoSessie = async function (code) {
+      var mijnDevId = localStorage.getItem("submanager_device_uuid") ||
+                      ("dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7));
+      localStorage.setItem("submanager_device_uuid", mijnDevId);
+
+      try {
+        var url = FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json";
+        var r = await fetch(url + "?t=" + Date.now());
+        var info = r.ok ? await r.json() : null;
+
+        // Als de code al eerder door DITZELFDE toestel is geactiveerd -> direct weer toelaten en ploeg uit cloud halen
+        if (info && info.used === true && info.deviceId === mijnDevId) {
+          localStorage.setItem("ksvo_submanager_unlocked", "true");
+          localStorage.setItem("submanager_is_trainer_device", "true");
+          localStorage.setItem("submanager_is_demo_user", "true");
+          localStorage.setItem("submanager_login_code", code);
+          localStorage.removeItem("submanager_admin_secret");
+          localStorage.setItem("ksvo_local_epoch", localStorage.getItem("ksvo_server_epoch") || "1");
+
+          if (typeof load === "function") load();
+          if (typeof unlockScreen === "function") unlockScreen();
+          if (typeof pullPloegUitCloud === "function") await pullPloegUitCloud(false);
+          if (typeof render === "function") render();
+          if (typeof showHomeDashboard === "function") showHomeDashboard();
+          if (typeof registerDeviceActivity === "function") registerDeviceActivity();
+          return true;
+        }
+      } catch (e) {}
+
+      // Eerste activatie via de bestaande functie
+      var ok = await origDemoAct25(code);
+      if (ok) {
+        try {
+          await fetch(FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + "/deviceId.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mijnDevId)
+          });
+        } catch (e) {}
+      }
+      return ok;
+    };
+  })();
+</script>
+<script>
+  // === FIX 26: ALLE TESTERS & TESTCODES DEFINITIEF VERWIJDEREN BIJ UITLOGGEN (ADMIN) ===
+  (function () {
+    var origForceLogout26 = window.forceLogoutAllDevices;
+    window.forceLogoutAllDevices = async function () {
+      var adminCheck = prompt("🚨 Voer jouw persoonlijke Admin-code in om ALLE andere toestellen uit te loggen én alle testaccounts definitief te wissen:");
+      if (!adminCheck || !(await checkAdminFirebase(adminCheck.trim()))) {
+        alert("⛔ Toegang geweigerd.");
+        return;
+      }
+
+      try {
+        // 1. Verwijder alle eenmalige testcodes (ONCE-...)
+        await fetch(FIREBASE_DB_URL + "/oneTimeDemos.json", { method: "DELETE" });
+
+        // 2. Zoek alle testploegen (demo_...) en verwijder ze samen met hun AF- en TR-codes
+        var teamsResp = await fetch(FIREBASE_DB_URL + "/sharedTeams.json?t=" + Date.now());
+        var alleTeams = teamsResp.ok ? await teamsResp.json() : null;
+        if (alleTeams) {
+          var keys = Object.keys(alleTeams);
+          for (var i = 0; i < keys.length; i++) {
+            var cid = keys[i];
+            if (cid.indexOf("demo_") === 0) {
+              var meta = (alleTeams[cid] && alleTeams[cid].meta) || {};
+              if (meta.trainerCode) {
+                await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(meta.trainerCode) + ".json", { method: "DELETE" });
+              }
+              if (meta.delegateCode) {
+                await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(meta.delegateCode) + ".json", { method: "DELETE" });
+              }
+              await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json", { method: "DELETE" });
+            }
+          }
+        }
+
+        // 3. Verhoog de sessie-epoch zodat alle openstaande apps direct vergrendelen
+        var ep = String(Date.now());
+        await fetch(FIREBASE_DB_URL + "/sessionEpoch.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(ep)
+        });
+        localStorage.setItem("ksvo_server_epoch", ep);
+        localStorage.setItem("ksvo_local_epoch", ep);
+
+        alert("🚨 Alle andere toestellen zijn nu uitgelogd en alle testcodes (`ONCE-` & `AF-`) zijn definitief gewist!");
+      } catch (e) {
+        alert("⚠️ Fout bij wissen van testers: " + e.message);
+      }
+    };
+  })();
+</script>
+<script>
+  // === FIX 27A: TESTLINK MET NAAMLABEL & KNOP IN ADMIN-MENU ===
+  (function () {
+    window.deelEenmaligeTestLinkAlsAdmin = async function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
+      var wie = prompt("Voor wie is deze testlink? (bijv. Jan - U11)\n\n(Alleen zichtbaar voor jou als Admin):", "");
+      if (wie === null) return;
+
+      var code = "ONCE-" + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
+      try {
+        var res = await fetch(FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ used: false, label: wie.trim(), createdAt: Date.now() })
+        });
+        if (!res.ok) throw new Error("Firebase weigerde opslag.");
+        var url = window.location.href.split("#")[0].split("?")[0];
+        openWhatsappTekst(
+          "⚽ *Submanager — Persoonlijke testlink (1 persoon)*\n\n" +
+          "1️⃣ Tik op jouw link:\n👉 " + url + "#demo=" + encodeURIComponent(code) + "\n\n" +
+          "📱 *Tip:* Open via ⋮ / deelknop eerst in *Chrome* of *Safari* (binnen 15 min) en kies *'Zet op startscherm'*.\n" +
+          "🔑 Code (indien gevraagd): *" + code + "*"
+        );
+      } catch (e) {
+        alert("⚠️ Kon geen testlink maken: " + e.message);
+      }
+    };
+
+    var menuList = document.getElementById("menuActionList");
+    if (menuList && !document.getElementById("manageTestersAdminBtn")) {
+      var btn = document.createElement("button");
+      btn.id = "manageTestersAdminBtn";
+      btn.type = "button";
+      btn.className = "btn-outline btn-sm admin-only-btn";
+      btn.style.cssText = "width:100%; text-align:left; color:#b45309; border-color:#fcd34d;";
+      btn.innerHTML = "🎟️ Testaccounts beheren (wie is wie)";
+      btn.onclick = function () {
+        if (typeof toggleHamburgerMenu === "function") toggleHamburgerMenu();
+        openTestAccountsBeheerModal();
+      };
+      var refBtn = menuList.querySelector("button[onclick*='deelEenmaligeTestLinkAlsAdmin']");
+      if (refBtn && refBtn.nextSibling) menuList.insertBefore(btn, refBtn.nextSibling);
+      else menuList.appendChild(btn);
+    }
+  })();
+</script>
+<script>
+  // === FIX 27B: TESTACCOUNTS BEHEREN, NAAM TOEVOEGEN & PER PERSOON VERWIJDEREN ===
+  (function () {
+    window.openTestAccountsBeheerModal = async function () {
+      if (typeof isAdminDevice !== "function" || !isAdminDevice()) return;
+
+      var modal = document.createElement("div");
+      modal.id = "testAccountsManageModal";
+      modal.className = "modal-backdrop";
+      modal.style.display = "flex";
+      modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
+      modal.innerHTML = '<div class="modal-card" style="max-width:500px; text-align:center;">⏳ Testaccounts laden...</div>';
+      document.body.appendChild(modal);
+
+      try {
+        var [rDemos, rTeams] = await Promise.all([
+          fetch(FIREBASE_DB_URL + "/oneTimeDemos.json?t=" + Date.now()),
+          fetch(FIREBASE_DB_URL + "/sharedTeams.json?t=" + Date.now())
+        ]);
+        var demos = (rDemos.ok ? await rDemos.json() : {}) || {};
+        var teams = (rTeams.ok ? await rTeams.json() : {}) || {};
+
+        Object.keys(teams).forEach(function (cid) {
+          if (cid.indexOf("demo_") === 0) {
+            var codeGuess = "ONCE-" + cid.replace(/^demo_once/i, "").toUpperCase();
+            if (!demos[codeGuess]) demos[codeGuess] = { used: true, _cid: cid };
+          }
+        });
+
+        window.bewerkTesterLabel = async function (code) {
+          var huidig = (demos[code] && demos[code].label) || "";
+          var nieuw = prompt("Naam of notitie voor testcode " + code + ":", huidig);
+          if (nieuw === null) return;
+          demos[code] = demos[code] || {};
+          demos[code].label = nieuw.trim();
+          await fetch(FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + "/label.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(nieuw.trim())
+          });
+          tekenLijst();
+        };
+
+        window.verwijderSpecifiekeTester = async function (code, cid) {
+          var label = (demos[code] && demos[code].label) || (teams[cid] && teams[cid].meta && teams[cid].meta.name) || code;
+          if (!confirm("🗑️ Testaccount '" + label + "' (" + code + ") definitief verwijderen?")) return;
+          try {
+            await fetch(FIREBASE_DB_URL + "/oneTimeDemos/" + encodeURIComponent(code) + ".json", { method: "DELETE" });
+            if (teams[cid] && teams[cid].meta) {
+              if (teams[cid].meta.trainerCode) await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(teams[cid].meta.trainerCode) + ".json", { method: "DELETE" });
+              if (teams[cid].meta.delegateCode) await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(teams[cid].meta.delegateCode) + ".json", { method: "DELETE" });
+            }
+            await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json", { method: "DELETE" });
+            delete demos[code];
+            delete teams[cid];
+            tekenLijst();
+          } catch (e) {
+            alert("⚠️ Fout bij verwijderen: " + e.message);
+          }
+        };
+
+        function tekenLijst() {
+          var listKeys = Object.keys(demos);
+          var rijenHtml = listKeys.map(function (code) {
+            var d = demos[code] || {};
+            var cid = d._cid || ("demo_" + code.toLowerCase().replace(/[^a-z0-9]/g, ""));
+            var teamObj = teams[cid];
+            var ploegNaam = (teamObj && teamObj.meta && teamObj.meta.name) ? teamObj.meta.name : "";
+            var coachNaam = (teamObj && teamObj.data && teamObj.data.settings && teamObj.data.settings.coach) ? teamObj.data.settings.coach : "";
+            var label = d.label || "";
+            var titel = label ? ("👤 " + label) : (ploegNaam ? ("🏆 " + ploegNaam) : "❓ Nog geen naam ingevuld");
+            var subInfo = [ploegNaam && label ? ("Ploeg: " + ploegNaam) : "", coachNaam ? ("Coach: " + coachNaam) : ""].filter(Boolean).join(" · ");
+            var afCode = (teamObj && teamObj.meta && teamObj.meta.delegateCode) ? teamObj.meta.delegateCode : "";
+            var heeftAfg = Boolean(teamObj && teamObj.meta && teamObj.meta.demoDelegateDevice);
+
+            return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; border-bottom:1px solid var(--border); text-align:left;">' +
+              '<div style="min-width:0; flex:1;">' +
+                '<div style="font-weight:900; font-size:0.94rem; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
+                  '<span>' + titel + '</span>' +
+                  '<button type="button" class="btn-outline btn-sm" style="min-height:24px; padding:1px 6px; font-size:0.75rem;" onclick="bewerkTesterLabel(\'' + code.replace(/'/g, "\\'") + '\')">✏️</button>' +
+                '</div>' +
+                (subInfo ? '<div style="font-size:0.8rem; font-weight:700; color:var(--primary-ink);">' + subInfo + '</div>' : '') +
+                '<div style="font-size:0.78rem; color:var(--muted); margin-top:2px;">Code: <code>' + code + '</code> ' +
+                  (d.used ? '<span class="badge" style="background:#dcfce7;color:#166534;">Actief</span>' : '<span class="badge" style="background:#fef3c7;color:#92400e;">Ongebruikt</span>') +
+                '</div>' +
+                (afCode ? '<div style="font-size:0.76rem; color:var(--muted); margin-top:2px;">Afgevaardigde: <code>' + afCode + '</code> (' + (heeftAfg ? '✅ gekoppeld' : 'nog vrij') + ')</div>' : '') +
+              '</div>' +
+              '<button type="button" class="btn-danger btn-sm" style="flex-shrink:0;" onclick="verwijderSpecifiekeTester(\'' + code.replace(/'/g, "\\'") + '\',\'' + cid.replace(/'/g, "\\'") + '\')">🗑️ Eruit</button>' +
+            '</div>';
+          }).join("");
+
+          modal.innerHTML =
+            '<div class="modal-card" style="max-width:520px;">' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:8px;">' +
+                '<h2 style="margin:0; padding:0; font-size:1.15rem;">🎟️ Testaccounts beheren (' + listKeys.length + ')</h2>' +
+                '<button type="button" class="btn-outline btn-sm" style="min-height:32px;" onclick="document.getElementById(\'testAccountsManageModal\').remove()">✕</button>' +
+              '</div>' +
+              '<div style="max-height:55vh; overflow-y:auto; border-top:1px solid var(--border);">' +
+                (rijenHtml || '<div style="padding:16px; text-align:center; color:var(--muted);">Geen testaccounts gevonden.</div>') +
+              '</div>' +
+              '<button type="button" class="btn-outline mt-2" style="width:100%;" onclick="document.getElementById(\'testAccountsManageModal\').remove()">Sluiten</button>' +
+            '</div>';
+        }
+
+        tekenLijst();
+      } catch (e) {
+        modal.innerHTML = '<div class="modal-card"><p>⚠️ Fout: ' + e.message + '</p><button type="button" class="btn-primary" onclick="document.getElementById(\'testAccountsManageModal\').remove()">Sluiten</button></div>';
+      }
+    };
+
+    var origRender27 = window.render;
+    window.render = function () {
+      if (typeof origRender27 === "function") origRender27();
+      if (typeof isDemoSessie === "function" && isDemoSessie() && !window._demoExistCheckRunning) {
+        var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+        if (prof && prof.cloudSync && String(prof.cloudSync.cloudId || "").indexOf("demo_") === 0) {
+          window._demoExistCheckRunning = true;
+          fetch(FIREBASE_DB_URL + "/sharedTeams/" + prof.cloudSync.cloudId + "/meta.json?t=" + Date.now())
+            .then(function (r) { return r.ok ? r.json() : "skip"; })
+            .then(function (meta) {
+              if (meta === null && typeof lockKsvoApp === "function") {
+                alert("⛔ Je testperiode is beëindigd door de beheerder.");
+                lockKsvoApp();
+              }
+            })
+            .catch(function () {})
+            .finally(function () { setTimeout(function () { window._demoExistCheckRunning = false; }, 15000); });
+        }
+      }
+    };
+  })();
+</script>
 
 </body>
 </html>
