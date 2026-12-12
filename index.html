@@ -6794,6 +6794,66 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 33: RUGNUMMERS ALTIJD HERKENNEN BIJ SCAN (OOK MET ICOONTJE VOOR HET NUMMER) ===
+  (function () {
+    window.parseWedstrijdbladBestanden = async function (files) {
+      var txt = await leesTekstUitBestanden(files);
+      var items = [];
+      var inStafSectie = false;
+      var negeerWoorden = /\b(basis|basisspelers|wissel|wisselspelers|wisselspeler|reserve|reserves|bank|opstelling|staf|trainer|coach|afgevaardigde|thuis|uit|rbfa|naam|nr|speler|spelers)\b/i;
+
+      txt.split(/\r?\n/).forEach(function (r) {
+        var rawRegel = r.trim();
+        if (!rawRegel) return;
+
+        if (/\bstaf\b/i.test(rawRegel) && rawRegel.replace(/[^a-z]/gi, "").length <= 8) {
+          inStafSectie = true;
+          return;
+        }
+        if (/\b(basis|basisspelers|wisselspelers|opstelling)\b/i.test(rawRegel)) {
+          inStafSectie = false;
+          return;
+        }
+
+        var clean = rawRegel
+          .replace(/\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b/g, " ")
+          .replace(/\b\d{5,}\b/g, " ")
+          .replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (clean.length < 3) return;
+
+        var enkelLetters = clean.replace(/[^A-Za-zÀ-ÿ]/g, "");
+        if (negeerWoorden.test(clean) && enkelLetters.length <= 15) return;
+
+        var isStaf = inStafSectie || /\b(t1|t2|t3|trainer|coach|afgevaardigde)\b/i.test(clean);
+
+        // Herken rugnummer (1-99) helemaal vooraan OF na 1-2 losse OCR-tekens (zoals het shirt-icoontje)
+        var m = !isStaf ? clean.match(/^(?:[A-Za-z]{1,2}\s+)?(\d{1,2})\s+(.+)$/) : null;
+        var gevNummer = m ? m[1] : "";
+        var rawNaam = m ? m[2] : clean.replace(/^(?:t[1-3]|ot[1-3]|\d{1,2})\s+/i, "").trim();
+
+        rawNaam = rawNaam
+          .replace(/\s+\d+\b/g, "")
+          .replace(/\b\d+\s+/g, "")
+          .replace(/\s+(?:al|ej|c|e|g|k|z|s)$/i, "")
+          .replace(/^([A-Z])([a-z]{3,})$/, "$1 $2")
+          .trim();
+
+        var naam = rawNaam.split(/\s+/).map(function (w) {
+          return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+        }).join(" ");
+
+        if (naam.length >= 3 && !negeerWoorden.test(naam) && !items.some(function (x) { return x.name.toLowerCase() === naam.toLowerCase(); })) {
+          items.push({ type: isStaf ? "staff" : "player", num: gevNummer, name: naam });
+        }
+      });
+
+      return items;
+    };
+  })();
+</script>
 
 </body>
 </html>
