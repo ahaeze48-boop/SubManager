@@ -5661,6 +5661,86 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 21: TESTER KAN 1 AFGEVAARDIGDE-LINK DELEN (MET ADMIN-CONTROLE) ===
+  (function () {
+    // 1. Geef een tester bij opstarten via #demo= direct een afgeschermde test-cloudploeg
+    var origDemoActiveren = window.activeerEenmaligeDemoSessie;
+    window.activeerEenmaligeDemoSessie = async function (code) {
+      var ok = await origDemoActiveren(code);
+      if (!ok) return false;
+
+      var cid = "demo_" + code.toLowerCase().replace(/[^a-z0-9]/g, "");
+      var afCode = "AF-" + code.replace(/^ONCE-/i, "");
+      var trCode = "TR-" + code.replace(/^ONCE-/i, "");
+
+      var prof = state.teamProfiles["team_demo"];
+      if (prof) {
+        prof.cloudSync = {
+          cloudId: cid,
+          role: "trainer",
+          trainerCode: trCode,
+          delegateCode: afCode,
+          isDemoCloud: true,
+          lastSync: Date.now()
+        };
+        loadProfileIntoState("team_demo");
+        save(true);
+        await pushPloegNaarCloud(false);
+        render();
+        registerDeviceActivity();
+      }
+      return true;
+    };
+
+    // 2. Zorg dat ook een afgevaardigde die met een test-AF-code inlogt als test-sessie herkend wordt
+    var origCheckPin21 = window.checkKsvoPin;
+    window.checkKsvoPin = async function () {
+      var field = document.getElementById("pinField");
+      var val = field ? field.value.trim().toUpperCase() : "";
+      await origCheckPin21();
+
+      // Als de afgevaardigde inlogde met een testcode (AF-XXXX afkomstig van ONCE-XXXX)
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof && prof.cloudSync && String(prof.cloudSync.cloudId || "").indexOf("demo_") === 0) {
+        localStorage.setItem("submanager_is_demo_user", "true");
+        registerDeviceActivity();
+      } else if (val.indexOf("AF-") === 0 && prof && prof.cloudSync && String(prof.cloudSync.cloudId || "").indexOf("demo_") === 0) {
+        localStorage.setItem("submanager_is_demo_user", "true");
+        registerDeviceActivity();
+      }
+    };
+
+    // 3. Toon in '1. Ploeg & Wedstrijdgegevens' voor de tester de knop om 1 afgevaardigde uit te nodigen
+    var origRender21 = window.render;
+    window.render = function () {
+      if (typeof origRender21 === "function") origRender21();
+
+      if (typeof isDemoSessie === "function" && isDemoSessie()) {
+        var syncBox = document.getElementById("cloudSyncBox");
+        var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+        var sync = prof && prof.cloudSync;
+        var isTrainer = (typeof isTrainerDevice === "function" && isTrainerDevice() && (!sync || sync.role !== "delegate"));
+
+        if (syncBox && sync && isTrainer) {
+          syncBox.innerHTML =
+            '<div style="font-weight:800;font-size:0.88rem;margin-bottom:4px;">🎟️ Testmodus (1 ploeg · live sync actief)</div>' +
+            '<div style="background:#fff;color:#111827;padding:6px 8px;border-radius:6px;font-size:0.8rem;margin:6px 0;">' +
+              '<b>Code Afgevaardigde:</b> <code>' + sync.delegateCode + '</code>' +
+            '</div>' +
+            '<button type="button" class="btn-primary btn-sm" style="width:100%;background:#16a34a;" onclick="deelEnkelAfgevaardigdeLink()">' +
+              '📤 Testlink doorsturen naar 1 afgevaardigde (WhatsApp)' +
+            '</button>';
+        } else if (syncBox && sync && sync.role === "delegate") {
+          syncBox.innerHTML =
+            '<div style="font-weight:800;font-size:0.88rem;">🎟️ Testmodus · Afgevaardigde (' + prof.name + ')</div>';
+        }
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
