@@ -4983,6 +4983,164 @@
     };
   })();
 </script>
+<script>
+  // === FIX 11: ALLE VOETBALPOSITIES (INCL. FLANKEN) + AUTOMATISCHE VERTALING (NL/FR/EN/DE) ===
+  (function () {
+    var POS_VERTALING = {
+      K:   { nl: "K",   fr: "G",   en: "GK",  de: "TW"  },
+      LV:  { nl: "LV",  fr: "DG",  en: "LB",  de: "LV"  },
+      LCV: { nl: "LCV", fr: "DCG", en: "LCB", de: "LIV" },
+      CV:  { nl: "CV",  fr: "DC",  en: "CB",  de: "IV"  },
+      RCV: { nl: "RCV", fr: "DCD", en: "RCB", de: "RIV" },
+      RV:  { nl: "RV",  fr: "DD",  en: "RB",  de: "RV"  },
+      LWB: { nl: "LWB", fr: "PIG", en: "LWB", de: "LAV" },
+      RWB: { nl: "RWB", fr: "PID", en: "RWB", de: "RAV" },
+      CVM: { nl: "CVM", fr: "MDC", en: "CDM", de: "ZDM" },
+      LM:  { nl: "LM",  fr: "MG",  en: "LM",  de: "LM"  },
+      LCM: { nl: "LCM", fr: "MCG", en: "LCM", de: "LZM" },
+      CM:  { nl: "CM",  fr: "MC",  en: "CM",  de: "ZM"  },
+      CM1: { nl: "LCM", fr: "MCG", en: "LCM", de: "LZM" },
+      CM2: { nl: "RCM", fr: "MCD", en: "RCM", de: "RZM" },
+      RCM: { nl: "RCM", fr: "MCD", en: "RCM", de: "RZM" },
+      RM:  { nl: "RM",  fr: "MD",  en: "RM",  de: "RM"  },
+      CAM: { nl: "CAM", fr: "MOC", en: "CAM", de: "ZOM" },
+      LVA: { nl: "LVA", fr: "AG",  en: "LW",  de: "LA"  },
+      LA:  { nl: "LVA", fr: "AG",  en: "LW",  de: "LA"  },
+      SP:  { nl: "SP",  fr: "BU",  en: "ST",  de: "MS"  },
+      RVA: { nl: "RVA", fr: "AD",  en: "RW",  de: "RA"  },
+      RA:  { nl: "RVA", fr: "AD",  en: "RW",  de: "RA"  }
+    };
+
+    var POS_VOLLEDIG = {
+      K: "Keeper", LV: "Linkerflankverdediger", LCV: "Linker centrale verdediger",
+      CV: "Centrale verdediger", RCV: "Rechter centrale verdediger", RV: "Rechterflankverdediger",
+      LWB: "Linker wingback", RWB: "Rechter wingback", CVM: "Verdedigende middenvelder",
+      LM: "Linkermiddenvelder", LCM: "Linker centrale middenvelder", CM: "Centrale middenvelder",
+      RCM: "Rechter centrale middenvelder", RM: "Rechtermiddenvelder", CAM: "Aanvallende middenvelder",
+      LVA: "Linker aanvallende flank", SP: "Spits", RVA: "Rechter aanvallende flank"
+    };
+
+    function getActieveTaalCode() {
+      var pref = localStorage.getItem("ksvo_app_lang") || "auto";
+      var lang = (pref !== "auto") ? pref : (navigator.language || "nl").slice(0, 2).toLowerCase();
+      return (["nl", "fr", "en", "de"].indexOf(lang) > -1) ? lang : "nl";
+    }
+
+    window.vertaalPositieCode = function (code) {
+      var c = String(code || "").toUpperCase();
+      var lang = getActieveTaalCode();
+      return (POS_VERTALING[c] && POS_VERTALING[c][lang]) ? POS_VERTALING[c][lang] : c;
+    };
+
+    // 1. Verbeter slimme positienamen bij '➕ Eigen formatie' (bv. 1-3-3-1 of 1-4-2-3-1)
+    window.startNieuweEigenFormatie = function () {
+      var baseFmt = getBaseFormat(), veldAantal = Number(state.settings.fieldCount) || 8;
+      var naam = prompt("Geef jouw nieuwe " + baseFmt + "-formatie op (" + veldAantal + " spelers, bijv. '1-2-3-2' of '1-4-2-3-1'):");
+      if (!naam || !naam.trim()) { render(); return; }
+      var schoneNaam = "⭐ " + naam.trim().replace(/^⭐\s*/, ""), cijfers = (naam.match(/\d+/g) || []).map(Number), slots = null;
+
+      if (cijfers.length >= 2) {
+        var tot = cijfers.reduce(function (a, b) { return a + b; }, 0);
+        if (tot === veldAantal - 1 && cijfers[0] !== 1) { cijfers.unshift(1); tot++; }
+        if (tot !== veldAantal || cijfers[0] !== 1) { alert("⚠️ Som van cijfers (" + tot + ") klopt niet met " + veldAantal + " spelers."); render(); return; }
+
+        slots = [{ pos: "K", x: 50, y: 90 }];
+        var lijnen = cijfers.slice(1), nL = lijnen.length;
+        lijnen.forEach(function (aantal, lIdx) {
+          var y = nL === 1 ? 45 : Math.round(72 - (lIdx * (54 / (nL - 1))));
+          var isVerd = (lIdx === 0);
+          var isAanv = (lIdx === nL - 1);
+          var posNamen = [];
+
+          if (isVerd) {
+            if (aantal === 1) posNamen = ["CV"];
+            else if (aantal === 2) posNamen = ["LV", "RV"];
+            else if (aantal === 3) posNamen = ["LV", "CV", "RV"];
+            else if (aantal === 4) posNamen = ["LV", "LCV", "RCV", "RV"];
+            else posNamen = ["LV", "LCV", "CV", "RCV", "RV"];
+          } else if (isAanv) {
+            if (aantal === 1) posNamen = ["SP"];
+            else if (aantal === 2) posNamen = ["LVA", "RVA"];
+            else if (aantal === 3) posNamen = ["LVA", "SP", "RVA"];
+            else posNamen = ["LVA", "SP", "SP", "RVA"];
+          } else {
+            if (aantal === 1) posNamen = ["CM"];
+            else if (aantal === 2) posNamen = ["LCM", "RCM"];
+            else if (aantal === 3) posNamen = ["LM", "CM", "RM"];
+            else posNamen = ["LM", "LCM", "RCM", "RM"];
+          }
+
+          for (var p = 0; p < aantal; p++) {
+            var x = aantal === 1 ? 50 : Math.round(16 + (p * (68 / (aantal - 1))));
+            slots.push({ pos: posNamen[p] || "CM", x: x, y: y });
+          }
+        });
+      }
+
+      state.customFormations[baseFmt][schoneNaam] = slots || JSON.parse(JSON.stringify(getActiveSlots()));
+      FORMATIONS[baseFmt][schoneNaam] = state.customFormations[baseFmt][schoneNaam];
+      state.settings.formation = schoneNaam;
+      applyFormation(false); save(); render();
+      if (!slots && !customPositionMode) toggleCustomPositionMode();
+    };
+
+    // 2. Vertaal positiecodes op het veld, in de selectielijst én in de speeltijdtabel
+    var origRenderPitch11 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch11 === "function") origRenderPitch11();
+      var slots = getActiveSlots();
+      document.querySelectorAll("#footballPitch .pitch-slot").forEach(function (wrap, idx) {
+        if (!slots[idx]) return;
+        var vertaald = vertaalPositieCode(slots[idx].pos);
+        var c = wrap.querySelector(".slot-circle");
+        var lbl = wrap.querySelector(".slot-name");
+        if (c) {
+          c.querySelectorAll("span").forEach(function (sp) {
+            if (sp.textContent.trim().toUpperCase() === slots[idx].pos.toUpperCase()) sp.textContent = vertaald;
+          });
+          var pill = c.querySelector(".photo-pos-pill");
+          if (pill) pill.textContent = pill.textContent.replace(slots[idx].pos, vertaald);
+        }
+        if (lbl && lbl.textContent.indexOf("Vrij (") === 0) {
+          lbl.textContent = "Vrij (" + vertaald + ")";
+        }
+      });
+    };
+
+    var origRender11 = window.render;
+    window.render = function () {
+      if (typeof origRender11 === "function") origRender11();
+      var slots = getActiveSlots();
+
+      // Dropdown in '3. Opstelling & Wisselplan' voorzien van code + volledige Nederlandse uitleg
+      var listBox = document.getElementById("matchPlayersList");
+      if (listBox) {
+        listBox.querySelectorAll("select").forEach(function (sel) {
+          Array.from(sel.options).forEach(function (opt) {
+            var sIdx = parseInt(opt.value, 10);
+            if (!isNaN(sIdx) && slots[sIdx]) {
+              var origPos = slots[sIdx].pos;
+              var vert = vertaalPositieCode(origPos);
+              var uitleg = (getActieveTaalCode() === "nl" && POS_VOLLEDIG[vert]) ? (" · " + POS_VOLLEDIG[vert]) : "";
+              opt.textContent = opt.textContent.replace(origPos, vert + uitleg);
+            }
+          });
+        });
+      }
+
+      // Speeltijdtabel (stap 5) ook vertalen
+      var tb = document.getElementById("statsTableBody");
+      if (tb) {
+        tb.querySelectorAll("td:nth-child(3) .badge").forEach(function (b) {
+          var raw = b.textContent.trim();
+          if (raw !== "Bank") b.textContent = vertaalPositieCode(raw);
+        });
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
