@@ -4826,6 +4826,33 @@
     };
   })();
 </script>
+<script>
+  // === FIX 8: TEGENSTANDER UIT LIJST BEHOUDEN OOK ALS AGENDA NOG LEEG IS ===
+  (function () {
+    window.selectOpponentFromDropdown = function () {
+      var val = document.getElementById("oppSelectDropdown").value;
+      if (!val) return;
+      document.getElementById("oppTeam").value = val;
+      state.settings.oppTeam = val;
+      state.settings.manualOppLock = true;
+      save();
+      render();
+    };
+
+    var origRenderFix8 = window.render;
+    window.render = function () {
+      var handmatigGekozenOpp = (state.settings && state.settings.manualOppLock) ? state.settings.oppTeam : "";
+      if (typeof origRenderFix8 === "function") origRenderFix8();
+
+      if (handmatigGekozenOpp) {
+        state.settings.oppTeam = handmatigGekozenOpp;
+        state.settings.manualOppLock = true;
+        var inp = document.getElementById("oppTeam");
+        if (inp) inp.value = handmatigGekozenOpp;
+      }
+    };
+  })();
+</script>
 
 </body>
 </html>
