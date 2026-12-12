@@ -5741,6 +5741,46 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 22: BESTAANDE TESTACCOUNTS AUTOMATISCH UPGRADEN ZONDER NIEUWE CODE ===
+  (function () {
+    async function upgradeBestaandeDemoNaarCloud() {
+      if (typeof isDemoSessie !== "function" || !isDemoSessie() || typeof state === "undefined") return;
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || (prof.cloudSync && prof.cloudSync.cloudId)) return;
+
+      // Haal de oorspronkelijke ONCE-code op uit het geheugen of maak een unieke demo-ID
+      var loginCode = (localStorage.getItem("submanager_login_code") || "").toUpperCase();
+      var basis = loginCode.indexOf("ONCE-") === 0
+        ? loginCode.replace(/^ONCE-/i, "")
+        : Math.random().toString(36).substring(2, 7).toUpperCase();
+
+      var cid = "demo_" + basis.toLowerCase();
+      var afCode = "AF-" + basis;
+      var trCode = "TR-" + basis;
+
+      prof.cloudSync = {
+        cloudId: cid,
+        role: "trainer",
+        trainerCode: trCode,
+        delegateCode: afCode,
+        isDemoCloud: true,
+        lastSync: Date.now()
+      };
+
+      save(true);
+      if (typeof pushPloegNaarCloud === "function") {
+        await pushPloegNaarCloud(false);
+      }
+      if (typeof render === "function") render();
+      if (typeof registerDeviceActivity === "function") registerDeviceActivity();
+    }
+
+    // Voer direct bij opstarten en na elke update-herlading uit
+    setTimeout(upgradeBestaandeDemoNaarCloud, 1200);
+  })();
+</script>
 
 </body>
 </html>
