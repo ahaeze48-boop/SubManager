@@ -6413,6 +6413,147 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === COMBINATIE FIX 30 + 31: VELD 100% SYNCHROON & OPSTELLING ALLEEN VOOR TRAINER ===
+  (function () {
+    function isAlleenLezenVoorAfgevaardigde() {
+      if (typeof getHuidigeRol !== "function") return false;
+      return getHuidigeRol() === "delegate"; // Wordt automatisch false bij 12u-overname!
+    }
+
+    // 1. Blokkeer slepen en positie-ruilen voor een gewone afgevaardigde; stuur bij trainer direct door naar cloud
+    var origSwapCombo = window.swapPitchSlots;
+    window.swapPitchSlots = function (slotA, slotB) {
+      if (isAlleenLezenVoorAfgevaardigde()) return;
+      if (typeof origSwapCombo === "function") origSwapCombo(slotA, slotB);
+      if (typeof pushPloegNaarCloud === "function") pushPloegNaarCloud(false);
+    };
+
+    var origAssignCombo = window.assignPlayerToSlot;
+    window.assignPlayerToSlot = function (playerIdx, newSlotVal) {
+      if (isAlleenLezenVoorAfgevaardigde()) return;
+      if (typeof origAssignCombo === "function") origAssignCombo(playerIdx, newSlotVal);
+      if (typeof pushPloegNaarCloud === "function") pushPloegNaarCloud(false);
+    };
+
+    var origTactiekCombo = window.wisselLiveFormatie;
+    window.wisselLiveFormatie = function (nieuweFormatie) {
+      if (isAlleenLezenVoorAfgevaardigde()) return;
+      if (typeof origTactiekCombo === "function") origTactiekCombo(nieuweFormatie);
+      if (typeof pushPloegNaarCloud === "function") pushPloegNaarCloud(false);
+    };
+
+    // 2. Zet '3. Opstelling & Wisselplan' en de live-tactiek op alleen-lezen voor de afgevaardigde
+    var origRenderCombo3031 = window.render;
+    window.render = function () {
+      if (typeof origRenderCombo3031 === "function") origRenderCombo3031();
+
+      if (!isAlleenLezenVoorAfgevaardigde()) return;
+
+      var tacBar = document.getElementById("liveTacticalBar");
+      if (tacBar) tacBar.style.display = "none";
+
+      var pitchDetails = document.getElementById("pitchDetails");
+      if (pitchDetails) {
+        pitchDetails.querySelectorAll("input, select, button").forEach(function (el) {
+          var isTijdlijnKnop = el.closest("#psdTimeRail") !== null;
+          var isBankOpenKnop = el.closest("#psdBankDrawer") !== null && el.tagName === "BUTTON";
+          var isNaarLiveKnop = (el.getAttribute("onclick") || "").indexOf("openDashboardRoute('live')") > -1;
+
+          if (!isTijdlijnKnop && !isBankOpenKnop && !isNaarLiveKnop) {
+            el.disabled = true;
+            el.style.opacity = "0.55";
+            el.style.pointerEvents = "none";
+          }
+        });
+
+        var topBar = document.getElementById("lineupTopStartBar");
+        if (topBar && topBar.firstElementChild) {
+          topBar.firstElementChild.innerHTML =
+            "🔒 <b>Alleen-lezen weergave (Afgevaardigde)</b>" +
+            "<div style='font-size:0.78rem;font-weight:600;opacity:0.9;'>De trainer beheert de opstelling en het wisselplan. Tik op de minuten om vooruit te kijken.</div>";
+        }
+      }
+    };
+
+    // 3. Schakel slepen (draggable / touch) op het veld uit voor de afgevaardigde
+    var origRenderPitchCombo3031 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitchCombo3031 === "function") origRenderPitchCombo3031();
+      if (!isAlleenLezenVoorAfgevaardigde()) return;
+
+      document.querySelectorAll("#footballPitch .slot-circle").forEach(function (c) {
+        c.draggable = false;
+        c.style.cursor = (typeof currentRoute !== "undefined" && currentRoute === "live") ? "pointer" : "default";
+        c.ontouchstart = null;
+        c.ontouchmove = null;
+        c.ontouchend = null;
+      });
+    };
+
+    // 4. Haal elke 4 seconden exact dezelfde formatie & veldposities (slotIdx) op uit de cloud
+    setInterval(async function () {
+      if (document.hidden || isPullingFromCloud || !navigator.onLine || typeof state === "undefined") return;
+      var el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (!prof || !prof.cloudSync || !prof.cloudSync.cloudId) return;
+
+      var cid = prof.cloudSync.cloudId;
+      try {
+        var resp = await fetch(FIREBASE_DB_URL + "/sharedTeams/" + cid + ".json?t=" + Date.now());
+        if (!resp.ok) return;
+        var cloudObj = await resp.json();
+        if (!cloudObj || !cloudObj.data) return;
+
+        var cData = cloudObj.data;
+        var cSettings = cData.settings || {};
+
+        var lokaalVeld = JSON.stringify({
+          fmt: state.settings.format,
+          form: state.settings.formation,
+          fc: state.settings.fieldCount,
+          mp: (state.matchPlayers || []).map(function (p) { return [p.name, p.onField, p.slotIdx, p.num]; }),
+          ps: state.plannedSubs || []
+        });
+
+        var cloudVeld = JSON.stringify({
+          fmt: cSettings.format,
+          form: cSettings.formation,
+          fc: cSettings.fieldCount,
+          mp: (cData.matchPlayers || []).map(function (p) { return [p.name, p.onField, p.slotIdx, p.num]; }),
+          ps: cData.plannedSubs || []
+        });
+
+        if (lokaalVeld !== cloudVeld) {
+          isPullingFromCloud = true;
+          state.settings.format = cSettings.format || state.settings.format;
+          state.settings.formation = cSettings.formation || state.settings.formation;
+          state.settings.fieldCount = cSettings.fieldCount || state.settings.fieldCount;
+          state.settings.periods = cSettings.periods || state.settings.periods;
+          state.settings.minsPerPeriod = cSettings.minsPerPeriod || state.settings.minsPerPeriod;
+
+          state.matchPlayers = JSON.parse(JSON.stringify(cData.matchPlayers || []));
+          state.plannedSubs = JSON.parse(JSON.stringify(cData.plannedSubs || []));
+          if (cData.lineupMeta) state.lineupMeta = JSON.parse(JSON.stringify(cData.lineupMeta));
+
+          if (typeof currentRoute !== "undefined" && currentRoute === "live") {
+            actiefTijdstip = "START";
+          }
+
+          save(true);
+          render();
+          isPullingFromCloud = false;
+        }
+      } catch (e) {
+        isPullingFromCloud = false;
+      }
+    }, 4000);
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
