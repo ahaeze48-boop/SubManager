@@ -5305,6 +5305,331 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 15: LIVE TACTIEKBALK DIRECT ZICHTBAAR + AUTOMATISCHE WISSELSTAP PER SPELVORM ===
+  (function () {
+    var laatsteSpelvorm = "";
+
+    // 1. Vul het vakje 'Elke ... min' automatisch in zodra een andere spelvorm actief wordt (blijft vrij aanpasbaar!)
+    function syncWisselStapMetSpelvorm(forceer) {
+      if (typeof state === "undefined" || !state.settings) return;
+      var fmt = state.settings.format || "8v8";
+      var intEl = document.getElementById("planSubInterval");
+      var minEl = document.getElementById("planSubMinute");
+      if (!intEl || !minEl) return;
+
+      if (!forceer && fmt === laatsteSpelvorm) return;
+      laatsteSpelvorm = fmt;
+
+      if (fmt === "8v8_u12" || fmt === "11v11_4x20") {
+        intEl.value = "20";
+        minEl.value = "20";
+      } else if (fmt === "11v11") {
+        intEl.value = "0";
+        minEl.value = "45";
+      } else if (fmt === "5v5") {
+        intEl.value = "5";
+        minEl.value = "5";
+      } else {
+        intEl.value = "7.5";
+        minEl.value = "7.5";
+      }
+    }
+
+    // 2. Zorg dat de '📐 Tactiek' keuzebalk ALTIJD direct bovenaan het Live-veld staat (zonder eerst op Groot veld te klikken)
+    function toonLiveTactiekBalk() {
+      var fieldCard = document.getElementById("pitchFieldCard");
+      if (!fieldCard) return;
+
+      var bar = document.getElementById("liveTacticalBar");
+      var isLive = (typeof currentRoute !== "undefined" && currentRoute === "live");
+
+      if (!isLive) {
+        if (bar) bar.style.display = "none";
+        return;
+      }
+
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "liveTacticalBar";
+        bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 10px;margin:0 6px 8px;";
+        var topHdr = fieldCard.firstElementChild;
+        if (topHdr && topHdr.nextSibling) fieldCard.insertBefore(bar, topHdr.nextSibling);
+        else fieldCard.appendChild(bar);
+      }
+
+      bar.style.display = "flex";
+      var baseFmt = getBaseFormat();
+      var opties = Object.keys(FORMATIONS[baseFmt] || FORMATIONS["8v8"] || {});
+      var huidige = state.settings.formation;
+
+      bar.innerHTML =
+        '<span style="font-size:0.82rem;font-weight:800;color:var(--muted);white-space:nowrap;">📐 Tactiek:</span>' +
+        '<select onchange="wisselLiveFormatie(this.value)" style="flex:1;padding:6px 8px;font-size:0.88rem;font-weight:800;min-height:36px;">' +
+          opties.map(function (f) {
+            return '<option value="' + f.replace(/"/g, "&quot;") + '"' + (f === huidige ? ' selected' : '') + '>' + f + '</option>';
+          }).join("") +
+        '</select>';
+    }
+
+    var origOpenRoute15 = window.openDashboardRoute;
+    window.openDashboardRoute = function (route) {
+      if (typeof origOpenRoute15 === "function") origOpenRoute15(route);
+      toonLiveTactiekBalk();
+      if (typeof renderPitch === "function") renderPitch();
+    };
+
+    var origRender15 = window.render;
+    window.render = function () {
+      syncWisselStapMetSpelvorm(false);
+      if (typeof origRender15 === "function") origRender15();
+      toonLiveTactiekBalk();
+    };
+
+    var origRenderPitch15 = window.renderPitch;
+    window.renderPitch = function () {
+      syncWisselStapMetSpelvorm(false);
+      if (typeof origRenderPitch15 === "function") origRenderPitch15();
+      toonLiveTactiekBalk();
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
+<script>
+  // === FIX 16: ALLE WISSELMINUTEN DIRECT ZICHTBAAR BOVEN HET VELD (GEEN SCHUIFBALK) ===
+  (function () {
+    var origRenderPitch16 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch16 === "function") origRenderPitch16();
+
+      var rail = document.getElementById("psdTimeRail");
+      var pitch = document.getElementById("footballPitch");
+      if (!rail || rail.style.display === "none") return;
+
+      var isLive = (typeof currentRoute !== "undefined" && currentRoute === "live");
+      var groot = pitch && pitch.getAttribute("data-big") === "1";
+
+      // Wanneer de minuten boven het veld staan (bij Live of Groot veld): laat ze netjes over 2 rijen doorlopen i.p.v. schuiven
+      if (isLive || groot) {
+        rail.style.flexDirection = "row";
+        rail.style.flexWrap = "wrap";
+        rail.style.overflowX = "visible";
+        rail.style.width = "100%";
+        rail.style.gap = "5px";
+        rail.style.marginBottom = "4px";
+
+        rail.querySelectorAll("button").forEach(function (b) {
+          b.style.flex = "1 1 auto";
+          b.style.minWidth = "52px";
+          b.style.minHeight = "34px";
+          b.style.padding = "5px 8px";
+          b.style.fontSize = "0.78rem";
+          b.style.textAlign = "center";
+        });
+      }
+    };
+
+    if (typeof renderPitch === "function") renderPitch();
+  })();
+</script>
+<script>
+  // === FIX 17: GROOT VELD ALLEEN BIJ OPSTELLING TONEN (IN LIVE ALTIJD VOLLEDIG VELD) ===
+  (function () {
+    var origRenderPitch17 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch17 === "function") origRenderPitch17();
+
+      var isLive = (typeof currentRoute !== "undefined" && currentRoute === "live");
+      var bigBtn = document.getElementById("toggleBigPitchBtn");
+      var pitch = document.getElementById("footballPitch");
+      var shell = document.getElementById("psdTimelineShell");
+      var rail = document.getElementById("psdTimeRail");
+
+      // 1. In Live is het veld altijd groot; verberg de overbodige wisselknop daar
+      if (bigBtn) {
+        bigBtn.style.display = isLive ? "none" : "inline-block";
+      }
+
+      // 2. Bij 3. Opstelling: maak in 'Normaal veld' het veld iets compacter zodat 'Groot veld' echt verschil maakt
+      if (!isLive && pitch && shell && rail) {
+        var groot = pitch.getAttribute("data-big") === "1";
+        if (!groot) {
+          shell.style.flexDirection = "row";
+          rail.style.flexDirection = "column";
+          rail.style.flexWrap = "nowrap";
+          rail.style.width = "48px";
+          pitch.style.aspectRatio = "3 / 3.5";
+        } else {
+          pitch.style.aspectRatio = "3 / 4.1";
+        }
+      }
+    };
+
+    if (typeof renderPitch === "function") renderPitch();
+  })();
+</script>
+<script>
+  // === FIX 18: WEDSTRIJDBLAD SCANNEN VOLGENS FORMATIE (1 OF 2 SPITSEN & MIDDENVELD-VARIANTEN) ===
+  (function () {
+    window.scanOpstellingUitFoto = async function (event) {
+      var files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (!files.length) return;
+
+      if (!state.squad || !state.squad.length) {
+        alert("Voeg eerst je spelers toe bij 2. Spelerslijst.");
+        return;
+      }
+
+      var btn = document.getElementById("scanLineupPhotoBtn");
+      var old = btn ? btn.innerHTML : "";
+      if (btn) { btn.disabled = true; btn.innerHTML = "⏳ Scannen..."; }
+
+      try {
+        var ruweTekst = await leesTekstUitBestanden(files);
+        var schoneTekst = ruweTekst.toLowerCase().replace(/[^a-zà-ÿ0-9\s]/g, " ");
+        var gevonden = [];
+
+        state.squad.forEach(function (sp) {
+          var naamLow = (sp.name || "").toLowerCase().trim();
+          if (naamLow.length < 3) return;
+
+          var posOpBlad = schoneTekst.indexOf(naamLow);
+          if (posOpBlad === -1) {
+            var delen = naamLow.split(/\s+/);
+            var achternaam = delen[delen.length - 1];
+            if (achternaam && achternaam.length >= 4) {
+              posOpBlad = schoneTekst.indexOf(achternaam);
+            }
+          }
+
+          if (posOpBlad > -1) {
+            var stukErna = schoneTekst.slice(posOpBlad, posOpBlad + naamLow.length + 10);
+            var isKeeperOpBlad = /\b(al|gk|keeper)\b/.test(stukErna);
+            gevonden.push({ speler: sp, index: posOpBlad, isKeeper: isKeeperOpBlad });
+          }
+        });
+
+        if (!gevonden.length) {
+          alert("❌ Geen bekende spelers uit je lijst herkend.");
+          return;
+        }
+
+        // Sorteer op volgorde van het wedstrijdblad (boven naar beneden)
+        gevonden.sort(function (a, b) { return a.index - b.index; });
+
+        var keeperIdx = gevonden.findIndex(function (g) { return g.isKeeper; });
+        if (keeperIdx > 0) {
+          var kp = gevonden.splice(keeperIdx, 1)[0];
+          gevonden.unshift(kp);
+        }
+
+        var slots = getActiveSlots();
+        var veldAantal = Math.min(Number(state.settings.fieldCount) || 8, slots.length);
+
+        // Tel hoeveel aanvallers/spitsen deze formatie heeft (y < 30 op het veld)
+        var aantalAanvallers = slots.filter(function (s) { return s.y < 30; }).length;
+        var isTweeSpitsenSysteem = (aantalAanvallers === 2);
+
+        function zoekBesteSlotVoorVolgnummer(nr1Based, bezet) {
+          // Pas voorkeur voor 7, 8, 9, 10, 11 automatisch aan het gekozen systeem aan!
+          var voorkeurPerNr = {
+            1:  ["K"],
+            2:  ["RV", "RWB", "LV"],
+            3:  ["RCV", "CV", "LCV"],
+            4:  ["LCV", "CV", "RCV"],
+            5:  ["LV", "LWB", "RV"],
+            6:  ["CVM", "CM", "RCM", "LCM"],
+            7:  isTweeSpitsenSysteem ? ["RM", "RWB", "RVA"] : ["RVA", "RA", "RM"],
+            8:  ["RCM", "LCM", "CM", "CVM"],
+            9:  isTweeSpitsenSysteem ? ["RVA", "RA", "SP"] : ["SP"],
+            10: isTweeSpitsenSysteem ? ["LVA", "LA", "CAM", "LCM"] : ["CAM", "LCM", "RCM", "CM"],
+            11: isTweeSpitsenSysteem ? ["LM", "LWB", "LVA", "LA"] : ["LVA", "LA", "LM"]
+          };
+
+          var voorkeuren = voorkeurPerNr[nr1Based] || [];
+          for (var v = 0; v < voorkeuren.length; v++) {
+            var code = voorkeuren[v];
+            for (var s = 0; s < slots.length; s++) {
+              if (!bezet[s] && String(slots[s].pos).toUpperCase() === code) {
+                return s;
+              }
+            }
+          }
+          for (var f = 0; f < slots.length; f++) {
+            if (!bezet[f]) return f;
+          }
+          return -1;
+        }
+
+        state.matchPlayers = [];
+        var bezetteSlots = {};
+
+        gevonden.forEach(function (item, idx) {
+          var sp = item.speler;
+          var isBasis = idx < veldAantal;
+          var toegewezenSlot = -1;
+
+          if (isBasis) {
+            toegewezenSlot = zoekBesteSlotVoorVolgnummer(idx + 1, bezetteSlots);
+            if (toegewezenSlot >= 0) bezetteSlots[toegewezenSlot] = true;
+          }
+
+          state.matchPlayers.push({
+            num: sp.num || "",
+            name: sp.name,
+            photo: sp.photo || "",
+            guestFrom: "",
+            onField: isBasis && toegewezenSlot >= 0,
+            slotIdx: toegewezenSlot,
+            playSeconds: 0,
+            benchCount: isBasis ? 0 : 1,
+            goals: 0,
+            assists: 0,
+            plusMinus: 0,
+            benchOrder: isBasis ? 0 : (idx - veldAantal + 1)
+          });
+        });
+
+        save();
+        render();
+
+        var basisCount = state.matchPlayers.filter(function (p) { return p.onField; }).length;
+        var bankCount = state.matchPlayers.length - basisCount;
+        alert("✅ Wedstrijdblad ingelezen volgens formatie (" + state.settings.formation + ")!\n\n⚽ " + basisCount + " basisspelers op het veld\n🪑 " + bankCount + " wisselspelers op de bank");
+      } catch (e) {
+        alert("Fout: " + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+      }
+    };
+  })();
+</script>
+<script>
+  // === FIX 19: RUGNUMMER ONDER HET VELD METEEN OOK BEWAREN IN VASTE SPELERSLIJST ===
+  (function () {
+    var origChangeNum19 = window.changeMatchPlayerNum;
+    window.changeMatchPlayerNum = function (idx, newNum) {
+      var mp = state.matchPlayers && state.matchPlayers[idx];
+      var schoonNum = String(newNum || "").trim();
+
+      if (mp && Array.isArray(state.squad)) {
+        var vasteSpeler = state.squad.find(function (s) {
+          return (s.name || "").toLowerCase() === (mp.name || "").toLowerCase();
+        });
+        if (vasteSpeler) {
+          vasteSpeler.num = schoonNum;
+          if (typeof sortSquad === "function") sortSquad();
+        }
+      }
+
+      if (typeof origChangeNum19 === "function") {
+        origChangeNum19(idx, schoonNum);
+      }
+    };
+  })();
+</script>
 
 </body>
 </html>
