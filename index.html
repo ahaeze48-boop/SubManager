@@ -6334,6 +6334,85 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 29: LAATSTE SCAN DIRECT OPSLAAN + FALLBACK NAAR HUIDIGE SPELERSLIJST ===
+  (function () {
+    // 1. Bewaar bij het openen/opslaan van het controlevenster direct de exacte scanvolgorde
+    var origScan29 = window.scanPloegEnStafUitFotos;
+    window.scanPloegEnStafUitFotos = async function (event) {
+      await origScan29(event);
+
+      // Koppel direct aan de nieuwe opslaanknop in het controlevenster
+      if (typeof window._savSc === "function") {
+        var origineleOpslaan = window._savSc;
+        window._savSc = function () {
+          var spelers = (window._scArr || []).filter(function (it) { return it.type === "player"; });
+          if (spelers.length > 0) {
+            localStorage.setItem("submanager_last_scan_" + state.activeTeamId, JSON.stringify(spelers));
+          }
+          origineleOpslaan();
+        };
+      }
+    };
+
+    // 2. Zorg dat de knop '📥 Laatste scan overnemen' altijd werkt (ook als je net hiervoor al had gescand!)
+    var origRender29 = window.render;
+    window.render = function () {
+      if (typeof origRender29 === "function") origRender29();
+
+      var btn = document.getElementById("importLastScanBtn");
+      if (btn) {
+        btn.onclick = function () {
+          var raw = localStorage.getItem("submanager_last_scan_" + state.activeTeamId);
+          var lijst = raw ? JSON.parse(raw) : [];
+
+          // Fallback: als er nog geen aparte scan-cache was, gebruik dan de opgeslagen spelerslijst (state.squad)
+          if (!lijst.length && Array.isArray(state.squad) && state.squad.length > 0) {
+            lijst = state.squad.map(function (s) {
+              return { num: s.num || "", name: s.name };
+            });
+          }
+
+          if (!lijst.length) {
+            alert("ℹ️ Er staan nog geen spelers in je ploeglijst. Scan eerst een wedstrijdblad of voeg spelers toe bij '2. Spelerslijst'.");
+            return;
+          }
+
+          if (!confirm("📥 Gescande spelerslijst (" + lijst.length + " spelers met rugnummers) overnemen op het veld en de bank?")) return;
+
+          // Plaats de spelers op veld & bank
+          var slots = getActiveSlots();
+          var veldAantal = Math.min(Number(state.settings.fieldCount) || 8, slots.length);
+          state.matchPlayers = [];
+
+          lijst.forEach(function (sp, idx) {
+            var vaste = (state.squad || []).find(function (s) { return s.name.toLowerCase() === sp.name.toLowerCase(); }) || sp;
+            var isBasis = idx < veldAantal;
+            state.matchPlayers.push({
+              num: vaste.num || sp.num || "",
+              name: vaste.name || sp.name,
+              photo: vaste.photo || "",
+              guestFrom: "",
+              onField: isBasis,
+              slotIdx: isBasis ? idx : -1,
+              playSeconds: 0,
+              benchCount: isBasis ? 0 : 1,
+              goals: 0,
+              assists: 0,
+              plusMinus: 0,
+              benchOrder: isBasis ? 0 : (idx - veldAantal + 1)
+            });
+          });
+
+          save();
+          render();
+        };
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
