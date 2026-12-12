@@ -1981,7 +1981,8 @@
           if (clean.length < 3 || negeer.test(clean)) return;
           var isStaf = /\b(t1|t2|t3|trainer|coach|afgevaardigde|staf)\b/i.test(r), m = !isStaf ? clean.match(/^(\d{1,2})\s+(.+)$/) : null;
           var rawNaam = m ? m[2] : clean.replace(/^(?:t[1-3]|\d{1,2})\s+/i, "").trim();
-          var naam = rawNaam.split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(" ");
+                      rawNaam = rawNaam.replace(/\s+\d+\b/g, "").replace(/\b\d+\s+/g, "").trim();
+         var naam = rawNaam.split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(" ");
           if (naam.length >= 3 && !negeer.test(naam) && !items.some(function (x) { return x.name.toLowerCase() === naam.toLowerCase(); })) items.push({ type: isStaf ? "staff" : "player", num: m ? m[1] : "", name: naam });
         });
         if (!items.length) { alert("❌ Geen namen herkend."); return; }
