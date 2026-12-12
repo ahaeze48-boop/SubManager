@@ -5781,6 +5781,35 @@
     setTimeout(upgradeBestaandeDemoNaarCloud, 1200);
   })();
 </script>
+<script>
+  // === FIX 23: TEST-AFGEVAARDIGDE CODE DIRECT IN FIREBASE REGISTREREN VOOR INCOGNITO / PC-TEST ===
+  (function () {
+    // 1. Zorg dat bij klikken op 'Testlink doorsturen naar 1 afgevaardigde' de ploeg eerst geforceerd naar de cloud gaat
+    var origDeelAfg23 = window.deelEnkelAfgevaardigdeLink;
+    window.deelEnkelAfgevaardigdeLink = async function () {
+      var prof = state.teamProfiles && state.teamProfiles[state.activeTeamId];
+      if (prof && prof.cloudSync && typeof pushPloegNaarCloud === "function") {
+        await pushPloegNaarCloud(false);
+      }
+      if (typeof origDeelAfg23 === "function") {
+        origDeelAfg23();
+      }
+    };
+
+    // 2. Zorg dat in een incognitovenster zowel #team=AF-... als handmatig intypen van AF-... altijd werkt
+    var h = window.location.hash || "";
+    if (h.indexOf("#team=") === 0) {
+      var tc = decodeURIComponent(h.replace("#team=", "")).trim().toUpperCase();
+      setTimeout(function () {
+        var inp = document.getElementById("pinField");
+        if (inp && localStorage.getItem("ksvo_submanager_unlocked") !== "true") {
+          inp.value = tc;
+          if (typeof checkKsvoPin === "function") checkKsvoPin();
+        }
+      }, 400);
+    }
+  })();
+</script>
 
 </body>
 </html>
