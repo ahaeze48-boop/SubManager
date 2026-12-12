@@ -4853,6 +4853,136 @@
     };
   })();
 </script>
+<script>
+  // === FIX 10: RBFA WEDSTRIJDBLAD SCANNER (WISSELSPELERS FILTEREN & STAF-SECTIE HERKENNEN) ===
+  (function () {
+    window.scanPloegEnStafUitFotos = async function (event) {
+      var files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (!files.length) return;
+
+      var btn = document.getElementById("scanSquadPhotoBtn");
+      var old = btn ? btn.innerHTML : "";
+      if (btn) { btn.disabled = true; btn.innerHTML = "⏳ Lezen..."; }
+
+      try {
+        var txt = await leesTekstUitBestanden(files);
+        var items = [];
+        var inStafSectie = false;
+        var negeerWoorden = /\b(basis|basisspelers|wissel|wisselspelers|wisselspeler|reserve|reserves|bank|opstelling|staf|trainer|coach|afgevaardigde|thuis|uit|rbfa|naam|nr|speler|spelers)\b/i;
+
+        txt.split(/\r?\n/).forEach(function (r) {
+          var rawRegel = r.trim();
+          if (!rawRegel) return;
+
+          // 1. Zodra ergens op de regel 'Staf' staat (ook met rommel eromheen), schakel staf-modus in
+          if (/\bstaf\b/i.test(rawRegel) && rawRegel.replace(/[^a-z]/gi, "").length <= 8) {
+            inStafSectie = true;
+            return;
+          }
+          // Schakel staf-modus weer uit als er een kopje voor spelers langskomt
+          if (/\b(basis|basisspelers|wisselspelers|opstelling)\b/i.test(rawRegel)) {
+            inStafSectie = false;
+            return;
+          }
+
+          var clean = rawRegel
+            .replace(/\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b/g, " ")
+            .replace(/\b\d{5,}\b/g, " ")
+            .replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          if (clean.length < 3) return;
+
+          // Sla kopregels zoals 'Wisselspelers' volledig over
+          var enkelLetters = clean.replace(/[^A-Za-zÀ-ÿ]/g, "");
+          if (negeerWoorden.test(clean) && enkelLetters.length <= 15) return;
+
+          // Herken staf: als we onder 'Staf' zitten, OF als T1/T2/afgevaardigde op de regel staat
+          var isStaf = inStafSectie || /\b(t1|t2|t3|trainer|coach|afgevaardigde)\b/i.test(clean);
+
+          // Haal rugnummer eraf (bij staf worden cijfers zoals '81' of '8' van het icoontje genegeerd!)
+          var m = clean.match(/^(\d{1,2})\s+(.+)$/);
+          var rawNaam = m ? m[2] : clean.replace(/^(?:t[1-3]|ot[1-3]|\d{1,2})\s+/i, "").trim();
+
+          // Verwijder losse cijfers/icoon-rommel achter de naam
+          rawNaam = rawNaam
+            .replace(/\s+\d+\b/g, "")
+            .replace(/\b\d+\s+/g, "")
+            .replace(/\s+(?:al|ej|c|e|g|k|z|s)$/i, "")
+            .trim();
+
+          // Zet voorletter + achternaam netjes met spatie als ze aan elkaar kleven (bv. Fvandamme -> F Vandamme)
+          rawNaam = rawNaam.replace(/^([A-Z])([a-z]{3,})$/, "$1 $2");
+
+          var naam = rawNaam.split(/\s+/).map(function (w) {
+            return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+          }).join(" ");
+
+          if (naam.length >= 3 && !negeerWoorden.test(naam) && !items.some(function (x) { return x.name.toLowerCase() === naam.toLowerCase(); })) {
+            items.push({
+              type: isStaf ? "staff" : "player",
+              num: (!isStaf && m) ? m[1] : "",
+              name: naam
+            });
+          }
+        });
+
+        if (!items.length) { alert("❌ Geen namen herkend."); return; }
+
+        var modal = document.createElement("div");
+        modal.id = "scanReviewModal";
+        modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99996;display:flex;align-items:center;justify-content:center;padding:12px;";
+
+        function teken() {
+          modal.innerHTML =
+            '<div style="background:var(--card);color:var(--text);width:100%;max-width:480px;max-height:85vh;display:flex;flex-direction:column;border-radius:16px;padding:16px;border-top:6px solid var(--primary);">' +
+              '<div style="font-size:1.1rem;font-weight:900;margin-bottom:4px;">📸 Controleer gelezen lijst (' + items.length + ')</div>' +
+              '<div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">Tip: tik op <b>⚽ Speler</b> of <b>👔 Staf</b> om te wisselen.</div>' +
+              '<div style="overflow-y:auto;flex:1;border-top:1px solid var(--border);">' +
+              items.map(function (it, i) {
+                var sp = it.type === "player";
+                return '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);">' +
+                  '<button type="button" onclick="window._togSc(' + i + ')" style="min-height:32px;padding:3px 8px;font-size:0.78rem;border-radius:8px;background:' + (sp ? '#fee2e2' : '#e0f2fe') + ';color:' + (sp ? '#991b1b' : '#0369a1') + ';font-weight:800;">' + (sp ? '⚽ Speler' : '👔 Staf') + '</button>' +
+                  (sp ? '<input type="number" value="' + it.num + '" onchange="window._scArr[' + i + '].num=this.value" style="width:50px;padding:4px;text-align:center;">' : '<span style="width:50px;text-align:center;color:var(--muted);">—</span>') +
+                  '<input type="text" value="' + it.name.replace(/"/g, "&quot;") + '" onchange="window._scArr[' + i + '].name=this.value" style="flex:1;padding:4px;">' +
+                  '<button type="button" onclick="window._delSc(' + i + ')" style="min-height:32px;padding:2px 8px;background:none;color:#dc2626;">✕</button>' +
+                '</div>';
+              }).join("") +
+              '</div>' +
+              '<div style="display:flex;gap:8px;margin-top:12px;">' +
+                '<button type="button" class="btn-outline" style="flex:1;" onclick="document.getElementById(\'scanReviewModal\').remove()">Annuleren</button>' +
+                '<button type="button" class="btn-primary" style="flex:2;" onclick="window._savSc()">✓ Opslaan</button>' +
+              '</div>' +
+            '</div>';
+        }
+
+        window._scArr = items;
+        window._togSc = function (i) { items[i].type = items[i].type === "player" ? "staff" : "player"; teken(); };
+        window._delSc = function (i) { items.splice(i, 1); teken(); };
+        window._savSc = function () {
+          items.forEach(function (it) {
+            if (it.type === "player") upsertSquadPlayer(it.num, it.name);
+            else if (state.trainers.indexOf(it.name) === -1) state.trainers.push(it.name);
+          });
+          sortSquad();
+          state.trainers.sort();
+          save();
+          render();
+          modal.remove();
+        };
+
+        teken();
+        document.body.appendChild(modal);
+      } catch (e) {
+        alert("Fout: " + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+      }
+    };
+  })();
+</script>
 
 </body>
 </html>
