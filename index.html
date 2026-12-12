@@ -5141,6 +5141,170 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 12: SNELLE TACTISCHE FORMATIE-WISSEL OP HET LIVE-SCHERM ===
+  (function () {
+    window.wisselLiveFormatie = function (nieuweFormatie) {
+      if (!nieuweFormatie || nieuweFormatie === "__NEW_CUSTOM__") return;
+      state.settings.formation = nieuweFormatie;
+
+      var mainSel = document.getElementById("formationSelect");
+      if (mainSel) mainSel.value = nieuweFormatie;
+
+      // Behoud alle 8/11 spelers op het veld en map ze slim op de nieuwe posities
+      var slots = getActiveSlots();
+      var opVeld = state.matchPlayers
+        .filter(function (p) { return p.onField; })
+        .sort(function (a, b) { return (a.slotIdx || 0) - (b.slotIdx || 0); });
+
+      opVeld.forEach(function (sp, i) {
+        sp.slotIdx = i < slots.length ? i : -1;
+      });
+
+      save();
+      render();
+    };
+
+    var origRenderPitch12 = window.renderPitch;
+    window.renderPitch = function () {
+      if (typeof origRenderPitch12 === "function") origRenderPitch12();
+
+      var fieldCard = document.getElementById("pitchFieldCard");
+      if (!fieldCard) return;
+
+      var bar = document.getElementById("liveTacticalBar");
+      var isLive = (typeof currentRoute !== "undefined" && currentRoute === "live");
+
+      if (!isLive) {
+        if (bar) bar.style.display = "none";
+        return;
+      }
+
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "liveTacticalBar";
+        bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 10px;margin:0 6px 8px;";
+        var topHdr = fieldCard.firstElementChild;
+        if (topHdr && topHdr.nextSibling) fieldCard.insertBefore(bar, topHdr.nextSibling);
+        else fieldCard.appendChild(bar);
+      }
+
+      bar.style.display = "flex";
+      var baseFmt = getBaseFormat();
+      var opties = Object.keys(FORMATIONS[baseFmt] || FORMATIONS["8v8"] || {});
+      var huidige = state.settings.formation;
+
+      bar.innerHTML =
+        '<span style="font-size:0.82rem;font-weight:800;color:var(--muted);white-space:nowrap;">📐 Tactiek:</span>' +
+        '<select onchange="wisselLiveFormatie(this.value)" style="flex:1;padding:6px 8px;font-size:0.88rem;font-weight:800;min-height:36px;">' +
+          opties.map(function (f) {
+            return '<option value="' + f.replace(/"/g, "&quot;") + '"' + (f === huidige ? ' selected' : '') + '>' + f + '</option>';
+          }).join("") +
+        '</select>';
+    };
+
+    if (typeof renderPitch === "function") renderPitch();
+  })();
+</script>
+<script>
+  // === FIX 14: VRIJ AANPASBARE WISSELSTAPPEN PER SPELVORM & COMPACT 11v11 VELD ===
+  (function () {
+    // 1. Zet oude V / M / A posities automatisch om naar echte posities op basis van X-positie
+    function normaliseerOudeVMA() {
+      if (typeof getActiveSlots !== "function") return;
+      var slots = getActiveSlots();
+      slots.forEach(function (sl) {
+        if (sl.pos === "V") {
+          sl.pos = sl.x < 30 ? "LV" : (sl.x > 70 ? "RV" : (sl.x < 48 ? "LCV" : (sl.x > 52 ? "RCV" : "CV")));
+        } else if (sl.pos === "M") {
+          sl.pos = sl.x < 28 ? "LM" : (sl.x > 72 ? "RM" : (sl.x < 48 ? "LCM" : (sl.x > 52 ? "RCM" : "CM")));
+        } else if (sl.pos === "A") {
+          sl.pos = sl.x < 35 ? "LVA" : (sl.x > 65 ? "RVA" : "SP");
+        }
+      });
+    }
+
+    // 2. Stel alleen bij wisselen van spelvorm een slimme startwaarde voor (daarna 100% vrij aanpasbaar)
+    var origFormatChange14 = window.onGameFormatChange;
+    window.onGameFormatChange = function () {
+      if (typeof origFormatChange14 === "function") origFormatChange14();
+      var fmt = (document.getElementById("gameFormat") || {}).value || "";
+      var intEl = document.getElementById("planSubInterval");
+      var minEl = document.getElementById("planSubMinute");
+      if (!intEl || !minEl) return;
+
+      if (fmt === "8v8_u12" || fmt === "11v11_4x20") {
+        intEl.value = "10";
+        minEl.value = "10";
+      } else if (fmt === "11v11") {
+        intEl.value = "0";
+        minEl.value = "45";
+      } else if (fmt === "5v5") {
+        intEl.value = "5";
+        minEl.value = "5";
+      } else {
+        intEl.value = "7.5";
+        minEl.value = "7.5";
+      }
+      if (typeof renderPitch === "function") renderPitch();
+    };
+
+    var origRenderPitch14 = window.renderPitch;
+    window.renderPitch = function () {
+      normaliseerOudeVMA();
+      if (typeof origRenderPitch14 === "function") origRenderPitch14();
+
+      var fmt = (state.settings && state.settings.format) || "";
+      var intEl = document.getElementById("planSubInterval");
+      var rail = document.getElementById("psdTimeRail");
+      var pitch = document.getElementById("footballPitch");
+      var is11v11 = (Number(state.settings && state.settings.fieldCount) || 8) >= 10;
+
+      // 3. Toon/verberg tijdlijn op basis van wat de trainer in 'Elke ... min' heeft ingevuld
+      if (rail) {
+        var stapWaarde = parseKommaMinuut(intEl ? intEl.value : "");
+        var heeftGeplandeWissels = (state.plannedSubs && state.plannedSubs.length > 0);
+        if ((fmt === "11v11" || stapWaarde === 0) && !heeftGeplandeWissels && !(stapWaarde > 0)) {
+          rail.style.display = "none";
+        } else {
+          rail.style.display = "flex";
+          var btns = rail.querySelectorAll("button");
+          if (btns.length > 7) {
+            rail.style.gap = "3px";
+            rail.style.width = "42px";
+            btns.forEach(function (b) {
+              b.style.minHeight = "26px";
+              b.style.padding = "3px 2px";
+              b.style.fontSize = "0.7rem";
+            });
+          }
+        }
+      }
+
+      // 4. Bij 11v11: compactere rondjes & naamplaatjes zodat 4 of 5 spelers op één lijn nooit overlappen
+      if (pitch && is11v11) {
+        pitch.style.aspectRatio = "3 / 4.2";
+        pitch.querySelectorAll(".pitch-slot").forEach(function (wrap) {
+          wrap.style.minWidth = "48px";
+          var c = wrap.querySelector(".slot-circle");
+          var lbl = wrap.querySelector(".slot-name");
+          if (c) {
+            c.style.width = "38px";
+            c.style.height = "38px";
+            c.style.fontSize = "0.68rem";
+          }
+          if (lbl) {
+            lbl.style.maxWidth = "64px";
+            lbl.style.fontSize = "0.64rem";
+            lbl.style.padding = "1px 4px";
+          }
+        });
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
