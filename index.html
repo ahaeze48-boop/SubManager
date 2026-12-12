@@ -6135,6 +6135,205 @@
     };
   })();
 </script>
+<script>
+  // === FIX 28: TWEERICHTINGS-KOPPELING TUSSEN SPELERSLIJST-SCAN & OPSTELLING ===
+  (function () {
+    // Hulpfunctie: zet een gescande spelerslijst in de juiste bladvolgorde op het veld & bank
+    function plaatsGescandeSpelersOpVeld(gescandeSpelers) {
+      if (!Array.isArray(gescandeSpelers) || !gescandeSpelers.length) return;
+
+      var slots = getActiveSlots();
+      var veldAantal = Math.min(Number(state.settings.fieldCount) || 8, slots.length);
+      var aantalAanvallers = slots.filter(function (s) { return s.y < 30; }).length;
+      var isTweeSpitsenSysteem = (aantalAanvallers === 2);
+
+      function zoekSlot(nr1Based, bezet) {
+        var voorkeurPerNr = {
+          1:  ["K"],
+          2:  ["RV", "RWB", "LV"],
+          3:  ["RCV", "CV", "LCV"],
+          4:  ["LCV", "CV", "RCV"],
+          5:  ["LV", "LWB", "RV"],
+          6:  ["CVM", "CM", "RCM", "LCM"],
+          7:  isTweeSpitsenSysteem ? ["RM", "RWB", "RVA"] : ["RVA", "RA", "RM"],
+          8:  ["RCM", "LCM", "CM", "CVM"],
+          9:  isTweeSpitsenSysteem ? ["RVA", "RA", "SP"] : ["SP"],
+          10: isTweeSpitsenSysteem ? ["LVA", "LA", "CAM", "LCM"] : ["CAM", "LCM", "RCM", "CM"],
+          11: isTweeSpitsenSysteem ? ["LM", "LWB", "LVA", "LA"] : ["LVA", "LA", "LM"]
+        };
+        var lijst = voorkeurPerNr[nr1Based] || [];
+        for (var v = 0; v < lijst.length; v++) {
+          for (var s = 0; s < slots.length; s++) {
+            if (!bezet[s] && String(slots[s].pos).toUpperCase() === lijst[v]) return s;
+          }
+        }
+        for (var f = 0; f < slots.length; f++) {
+          if (!bezet[f]) return f;
+        }
+        return -1;
+      }
+
+      state.matchPlayers = [];
+      var bezet = {};
+
+      gescandeSpelers.forEach(function (sp, idx) {
+        var vaste = (state.squad || []).find(function (s) { return s.name.toLowerCase() === sp.name.toLowerCase(); }) || sp;
+        var isBasis = idx < veldAantal;
+        var slotIdx = isBasis ? zoekSlot(idx + 1, bezet) : -1;
+        if (slotIdx >= 0) bezet[slotIdx] = true;
+
+        state.matchPlayers.push({
+          num: vaste.num || sp.num || "",
+          name: vaste.name || sp.name,
+          photo: vaste.photo || "",
+          guestFrom: "",
+          onField: isBasis && slotIdx >= 0,
+          slotIdx: slotIdx,
+          playSeconds: 0,
+          benchCount: isBasis ? 0 : 1,
+          goals: 0,
+          assists: 0,
+          plusMinus: 0,
+          benchOrder: isBasis ? 0 : (idx - veldAantal + 1)
+        });
+      });
+
+      save();
+      render();
+    }
+
+    // 1. Bewaar de laatste scan uit '2. Spelerslijst' zodat '3. Opstelling' die meteen kan overnemen
+    var origRender28 = window.render;
+    window.render = function () {
+      if (typeof origRender28 === "function") origRender28();
+
+      // Koppel aan de opslaanknop van het controlevenster (Fix 10)
+      if (typeof window._savSc === "function" && !window._savScWrapped28) {
+        var origSav = window._savSc;
+        window._savSc = function () {
+          var gescandeSpelers = (window._scArr || []).filter(function (it) { return it.type === "player"; });
+          if (gescandeSpelers.length > 0) {
+            localStorage.setItem("submanager_last_scan_" + state.activeTeamId, JSON.stringify(gescandeSpelers));
+          }
+          origSav();
+        };
+        window._savScWrapped28 = true;
+      }
+
+      // Voeg de knop '📥 Laatste scan overnemen' toe in '3. Opstelling & Wisselplan'
+      var scanLineupBtn = document.getElementById("scanLineupPhotoBtn");
+      if (scanLineupBtn && scanLineupBtn.parentNode && !document.getElementById("importLastScanBtn")) {
+        var btn = document.createElement("button");
+        btn.id = "importLastScanBtn";
+        btn.type = "button";
+        btn.className = "btn-outline btn-sm";
+        btn.style.cssText = "flex:1; border-color:#16a34a; color:#15803d; font-weight:800;";
+        btn.textContent = "📥 Laatste scan overnemen";
+        btn.onclick = function () {
+          var raw = localStorage.getItem("submanager_last_scan_" + state.activeTeamId);
+          if (!raw) {
+            alert("ℹ️ Er is nog geen scan opgeslagen bij '2. Spelerslijst'. Scan eerst een wedstrijdblad of gebruik '📸 Wedstrijdblad scannen'.");
+            return;
+          }
+          var lijst = JSON.parse(raw);
+          if (!confirm("📥 Laatst gescande lijst (" + lijst.length + " spelers met rugnummers) overnemen op het veld en de bank?")) return;
+          plaatsGescandeSpelersOpVeld(lijst);
+        };
+        scanLineupBtn.parentNode.appendChild(btn);
+      }
+    };
+
+    // 2. Omgekeerd: als je bij '3. Opstelling' scant, vul meteen ook '2. Spelerslijst & Staf' aan!
+    window.scanOpstellingUitFoto = async function (event) {
+      var files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (!files.length) return;
+
+      var btn = document.getElementById("scanLineupPhotoBtn");
+      var old = btn ? btn.innerHTML : "";
+      if (btn) { btn.disabled = true; btn.innerHTML = "⏳ Scannen..."; }
+
+      try {
+        var txt = await leesTekstUitBestanden(files);
+        var items = [];
+        var inStafSectie = false;
+        var negeerWoorden = /\b(basis|basisspelers|wissel|wisselspelers|wisselspeler|reserve|reserves|bank|opstelling|staf|trainer|coach|afgevaardigde|thuis|uit|rbfa|naam|nr|speler|spelers)\b/i;
+
+        txt.split(/\r?\n/).forEach(function (r) {
+          var rawRegel = r.trim();
+          if (!rawRegel) return;
+
+          if (/\bstaf\b/i.test(rawRegel) && rawRegel.replace(/[^a-z]/gi, "").length <= 8) {
+            inStafSectie = true;
+            return;
+          }
+          if (/\b(basis|basisspelers|wisselspelers|opstelling)\b/i.test(rawRegel)) {
+            inStafSectie = false;
+            return;
+          }
+
+          var clean = rawRegel
+            .replace(/\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b/g, " ")
+            .replace(/\b\d{5,}\b/g, " ")
+            .replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (clean.length < 3) return;
+
+          var enkelLetters = clean.replace(/[^A-Za-zÀ-ÿ]/g, "");
+          if (negeerWoorden.test(clean) && enkelLetters.length <= 15) return;
+
+          var isStaf = inStafSectie || /\b(t1|t2|t3|trainer|coach|afgevaardigde)\b/i.test(clean);
+          var m = clean.match(/^(\d{1,2})\s+(.+)$/);
+          var rawNaam = m ? m[2] : clean.replace(/^(?:t[1-3]|ot[1-3]|\d{1,2})\s+/i, "").trim();
+          rawNaam = rawNaam.replace(/\s+\d+\b/g, "").replace(/\b\d+\s+/g, "").replace(/\s+(?:al|ej|c|e|g|k|z|s)$/i, "").trim();
+          rawNaam = rawNaam.replace(/^([A-Z])([a-z]{3,})$/, "$1 $2");
+
+          var naam = rawNaam.split(/\s+/).map(function (w) {
+            return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+          }).join(" ");
+
+          if (naam.length >= 3 && !negeerWoorden.test(naam) && !items.some(function (x) { return x.name.toLowerCase() === naam.toLowerCase(); })) {
+            items.push({ type: isStaf ? "staff" : "player", num: (!isStaf && m) ? m[1] : "", name: naam });
+          }
+        });
+
+        if (!items.length) {
+          alert("❌ Geen namen herkend op de foto/PDF.");
+          return;
+        }
+
+        // Sla alle gelezen spelers & staf ook meteen op in '2. Spelerslijst & Staf'
+        var spelersUitScan = [];
+        var nieuweStaf = 0;
+        items.forEach(function (it) {
+          if (it.type === "player") {
+            upsertSquadPlayer(it.num, it.name);
+            spelersUitScan.push(it);
+          } else if (state.trainers.indexOf(it.name) === -1) {
+            state.trainers.push(it.name);
+            nieuweStaf++;
+          }
+        });
+
+        sortSquad();
+        state.trainers.sort();
+        localStorage.setItem("submanager_last_scan_" + state.activeTeamId, JSON.stringify(spelersUitScan));
+
+        // Zet de spelers in exact dezelfde bladvolgorde op het veld & de bank
+        plaatsGescandeSpelersOpVeld(spelersUitScan);
+
+        alert("✅ Wedstrijdblad ingelezen én gesynchroniseerd!\n\n⚽ " + spelersUitScan.length + " spelers toegevoegd aan ploeglijst & opstelling\n👔 " + nieuweStaf + " nieuwe stafleden bewaard");
+      } catch (e) {
+        alert("Fout: " + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
