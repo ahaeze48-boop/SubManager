@@ -5630,6 +5630,37 @@
     };
   })();
 </script>
+<script>
+  // === FIX 20: RUGNUMMERS TONEN IN DROPDOWNS VOOR DOELPUNT, ASSIST & KAARTEN ===
+  (function () {
+    var origRender20 = window.render;
+    window.render = function () {
+      if (typeof origRender20 === "function") origRender20();
+
+      if (typeof state === "undefined" || !Array.isArray(state.matchPlayers)) return;
+
+      // Maak een opzoeklijstje van spelersnaam -> label met rugnummer (bijv. "#7 Milan Peeters")
+      var labelPerNaam = {};
+      state.matchPlayers.forEach(function (pl) {
+        if (pl && pl.name) {
+          labelPerNaam[pl.name] = (pl.num ? "#" + pl.num + " " : "") + pl.name;
+        }
+      });
+
+      ["goalScorerSelect", "goalAssistSelect", "cardPlayerSelect"].forEach(function (selId) {
+        var sel = document.getElementById(selId);
+        if (!sel) return;
+        Array.from(sel.options).forEach(function (opt) {
+          if (opt.value && labelPerNaam[opt.value]) {
+            opt.textContent = labelPerNaam[opt.value];
+          }
+        });
+      });
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
