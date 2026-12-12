@@ -5810,6 +5810,53 @@
     }
   })();
 </script>
+<script>
+  // === FIX 24: TEST-AFGEVAARDIGDE BEPERKEN TOT MAXIMAAL 1 TOESTEL ===
+  (function () {
+    var origCheckPin24 = window.checkKsvoPin;
+    window.checkKsvoPin = async function () {
+      var field = document.getElementById("pinField");
+      var upperVal = field ? field.value.trim().toUpperCase() : "";
+
+      // Controleer of dit een test-afgevaardigde code is (AF-...) die hoort bij een demo_-ploeg
+      if (upperVal.indexOf("AF-") === 0) {
+        try {
+          var idxResp = await fetch(FIREBASE_DB_URL + "/codeIndex/" + encodeURIComponent(upperVal) + ".json?t=" + Date.now());
+          var idxInfo = idxResp.ok ? await idxResp.json() : null;
+
+          if (idxInfo && idxInfo.cloudId && String(idxInfo.cloudId).indexOf("demo_") === 0) {
+            var mijnDevId = localStorage.getItem("submanager_device_uuid") ||
+                            ("dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 7));
+            localStorage.setItem("submanager_device_uuid", mijnDevId);
+
+            // Kijk in Firebase of er al een ander toestel als afgevaardigde is gekoppeld aan deze testploeg
+            var lockUrl = FIREBASE_DB_URL + "/sharedTeams/" + idxInfo.cloudId + "/meta/demoDelegateDevice.json";
+            var lockResp = await fetch(lockUrl + "?t=" + Date.now());
+            var bezetDoor = lockResp.ok ? await lockResp.json() : null;
+
+            if (bezetDoor && bezetDoor !== mijnDevId) {
+              var errEl = document.getElementById("pinError");
+              if (errEl) errEl.textContent = "⛔ Deze testlink voor afgevaardigde is al op een ander toestel in gebruik.";
+              if (field) field.value = "";
+              return;
+            }
+
+            // Koppel dit eerste afgevaardigde-toestel vast aan de testploeg
+            await fetch(lockUrl, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(mijnDevId)
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (typeof origCheckPin24 === "function") {
+        await origCheckPin24();
+      }
+    };
+  })();
+</script>
 
 </body>
 </html>
