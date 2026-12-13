@@ -7264,6 +7264,95 @@
     }
   })();
 </script>
+<script>
+  // === FIX 37: EXACTE SCANVOLGORDE BEHOUDEN (NIET SORTEREN) & STAF-ICOONTJES NEGEREN ===
+  (function () {
+    // 1. Verbeterde uitlezer: alles onder 'Staf' blijft 100% staf (ook als OCR het T1/T2-icoon als '81' leest)
+    window.leesWedstrijdbladVolledig = async function (files) {
+      var spelers = [];
+      var staf = [];
+      var negeer = /^(basis|basisspelers|wissel|wisselspelers|wisselspeler|reserve|reserves|bank|opstelling|staf|trainer|coach|afgevaardigde|thuis|uit|rbfa|naam|nr|speler|spelers)$/i;
+
+      for (var f = 0; f < files.length; f++) {
+        var txt = await leesTekstUitBestanden([files[f]]);
+        var inStaf = false;
+
+        txt.split(/\r?\n/).forEach(function (regel) {
+          var raw = regel.trim();
+          if (!raw) return;
+
+          // Kopje 'Staf' herkennen
+          if (/\bstaf\b/i.test(raw) && raw.replace(/[^a-z]/gi, "").length <= 8) {
+            inStaf = true;
+            return;
+          }
+          // Kopje 'Basis' / 'Wisselspelers' herkennen
+          if (/\b(basis|basisspelers|wisselspelers|opstelling)\b/i.test(raw)) {
+            inStaf = false;
+            return;
+          }
+
+          var clean = raw
+            .replace(/\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\b/g, " ")
+            .replace(/\b\d{5,}\b/g, " ")
+            .replace(/[^A-Za-zÀ-ÿ0-9\s\-'.]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (clean.length < 3) return;
+
+          var enkelLetters = clean.replace(/[^A-Za-zÀ-ÿ]/g, "");
+          if (negeer.test(clean) && enkelLetters.length <= 15) return;
+
+          // Als we onder het kopje 'Staf' zitten -> ALTIJD staf, verwijder elk cijfer/icoon-rommel
+          if (inStaf || /\b(t1|t2|t3|ot1|ot2|trainer|coach|afgevaardigde)\b/i.test(clean)) {
+            var stafNaam = clean
+              .replace(/^(?:[A-Za-z]{1,2}\s+)?\d{1,3}\s+/, "")
+              .replace(/^(?:t[1-3]|ot[1-3]|trainer|coach|afgevaardigde)\s+/i, "")
+              .replace(/\s+\d+\b/g, "")
+              .replace(/^([A-Za-z])([a-z]{3,})$/, function (_, a, b) { return a.toUpperCase() + " " + b.charAt(0).toUpperCase() + b.slice(1); })
+              .trim();
+
+            stafNaam = stafNaam.split(/\s+/).map(function (w) {
+              return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+            }).join(" ");
+
+            if (stafNaam.length >= 3 && !negeer.test(stafNaam) && !staf.some(function (x) { return x.name.toLowerCase() === stafNaam.toLowerCase(); })) {
+              staf.push({ type: "staff", num: "", name: stafNaam });
+            }
+            return;
+          }
+
+          // Spelersregel: pak exact het rugnummer (1-99) en de naam in bladvolgorde
+          var m = clean.match(/^(?:[A-Za-z]{1,2}\s+)?(\d{1,2})\s+(.+)$/);
+          var num = m ? m[1] : "";
+          var rawNaam = m ? m[2] : clean.replace(/^\d{1,2}\s+/, "").trim();
+
+          rawNaam = rawNaam
+            .replace(/\s+\d+\b/g, "")
+            .replace(/\b\d+\s+/g, "")
+            .replace(/\s+(?:al|ej|c|e|g|k|z|s)$/i, "")
+            .replace(/^([A-Za-z])([a-z]{3,})$/, function (_, a, b) { return a.toUpperCase() + " " + b.charAt(0).toUpperCase() + b.slice(1); })
+            .trim();
+
+          var naam = rawNaam.split(/\s+/).map(function (w) {
+            return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+          }).join(" ");
+
+          if (naam.length >= 3 && !negeer.test(naam) && !spelers.some(function (x) { return x.name.toLowerCase() === naam.toLowerCase(); })) {
+            spelers.push({ type: "player", num: num, name: naam });
+          }
+        });
+      }
+
+      return spelers.concat(staf);
+    };
+
+    // 2. Zorg dat sortSquad() NIET meer sorteert op rugnummer wanneer een scan wordt opgeslagen, zodat de exacte bladvolgorde blijft staan!
+    window.sortSquad = function () {
+      // Bewust leeg gelaten: behoud altijd de exacte volgorde waarin spelers zijn ingescand of toegevoegd!
+    };
+  })();
+</script>
 
 </body>
 </html>
