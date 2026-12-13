@@ -7477,6 +7477,79 @@
     }, true);
   })();
 </script>
+<script>
+  // === FIX 40: EXACTE KLASSIEKE VOLGORDE BIJ SCAN (1=K, 2=RV, 3=RCV, 4=LCV, 5=LV, 6=CVM, 7=RVA, 8=RCM, 9=SP, 10=LCM/CAM, 11=LVA) ===
+  (function () {
+    window.plaatsScanOpVeldEnBank = function (spelersLijst) {
+      if (!Array.isArray(spelersLijst) || !spelersLijst.length) return;
+
+      var slots = getActiveSlots();
+      var veldAantal = slots.length;
+      state.settings.fieldCount = veldAantal;
+
+      var aantalAanvallers = slots.filter(function (s) { return s.y < 30; }).length;
+      var isTweeSpitsen = (aantalAanvallers === 2);
+
+      function zoekSlot(nr1Based, bezet) {
+        var voorkeur = {
+          1:  ["K"],
+          2:  ["RV", "RWB"],
+          3:  ["RCV", "CV"],
+          4:  ["LCV", "CV"],
+          5:  ["LV", "LWB"],
+          6:  ["CVM", "CM", "RCM"],
+          7:  isTweeSpitsen ? ["RM", "RWB", "RVA"] : ["RVA", "RA", "RM"],
+          8:  isTweeSpitsen ? ["LCM", "CM", "CVM"] : ["RCM", "CM", "CVM"],
+          9:  isTweeSpitsen ? ["RVA", "RA", "SP"] : ["SP"],
+          10: isTweeSpitsen ? ["CAM", "LVA", "LA", "LCM"] : ["LCM", "CAM", "CM"],
+          11: isTweeSpitsen ? ["LVA", "LA", "LM", "LWB"] : ["LVA", "LA", "LM"]
+        }[nr1Based] || [];
+
+        for (var v = 0; v < voorkeur.length; v++) {
+          for (var s = 0; s < slots.length; s++) {
+            if (!bezet[s] && String(slots[s].pos).toUpperCase() === voorkeur[v]) return s;
+          }
+        }
+        // Fallback: vul overgebleven posities van rechts naar links per linie in
+        for (var f = 0; f < slots.length; f++) {
+          if (!bezet[f]) return f;
+        }
+        return -1;
+      }
+
+      state.matchPlayers = [];
+      state.plannedSubs = [];
+      state.queuedSubs = [];
+      actiefTijdstip = "START";
+      var bezet = {};
+
+      spelersLijst.forEach(function (sp, idx) {
+        var vaste = (state.squad || []).find(function (s) { return s.name.toLowerCase() === sp.name.toLowerCase(); }) || sp;
+        var isBasis = idx < veldAantal;
+        var slotIdx = isBasis ? zoekSlot(idx + 1, bezet) : -1;
+        if (slotIdx >= 0) bezet[slotIdx] = true;
+
+        state.matchPlayers.push({
+          num: sp.num || vaste.num || "",
+          name: vaste.name || sp.name,
+          photo: vaste.photo || "",
+          guestFrom: "",
+          onField: isBasis && slotIdx >= 0,
+          slotIdx: slotIdx,
+          playSeconds: 0,
+          benchCount: isBasis ? 0 : 1,
+          goals: 0,
+          assists: 0,
+          plusMinus: 0,
+          benchOrder: isBasis ? 0 : (idx - veldAantal + 1)
+        });
+      });
+
+      save();
+      render();
+    };
+  })();
+</script>
 
 </body>
 </html>
