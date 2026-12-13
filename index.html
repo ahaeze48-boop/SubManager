@@ -7417,6 +7417,66 @@
     if (typeof render === "function") render();
   })();
 </script>
+<script>
+  // === FIX 39: DIRECTE VELD-PLAATSING BIJ OPSLAAN VAN SCAN (OOK VANUIT STAP 2) ===
+  (function () {
+    // Onderschep de klik op '✓ Opslaan' in het controlevenster direct op document-niveau
+    document.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest("#scanReviewModal button.btn-primary");
+      if (!btn) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      var items = window._arr35 || window._scArr32 || window._scArr || [];
+      var gescandeSpelers = [];
+
+      items.forEach(function (it) {
+        if (it.type === "player") {
+          var bestaand = (state.squad || []).find(function (s) {
+            return (s.name || "").trim().toLowerCase() === it.name.trim().toLowerCase();
+          });
+
+          if (bestaand) {
+            if (it.num) bestaand.num = it.num;
+          } else {
+            state.squad.push({ num: it.num || "", name: it.name.trim(), photo: "" });
+          }
+
+          gescandeSpelers.push({
+            num: it.num || (bestaand && bestaand.num) || "",
+            name: (bestaand && bestaand.name) || it.name.trim()
+          });
+        } else {
+          var stafBestaat = (state.trainers || []).some(function (t) {
+            return t.trim().toLowerCase() === it.name.trim().toLowerCase();
+          });
+          if (!stafBestaat) {
+            state.trainers.push(it.name.trim());
+          }
+        }
+      });
+
+      state.trainers.sort();
+
+      localStorage.setItem("submanager_last_scan_" + state.activeTeamId, JSON.stringify({
+        source: "Wedstrijdblad",
+        players: gescandeSpelers
+      }));
+
+      var modal = document.getElementById("scanReviewModal");
+      if (modal) modal.remove();
+
+      // Zet de gescande spelers nu ALTIJD meteen op het veld & de bank bij '3. Opstelling & Wisselplan'
+      if (gescandeSpelers.length > 0 && typeof plaatsScanOpVeldEnBank === "function") {
+        plaatsScanOpVeldEnBank(gescandeSpelers);
+      } else {
+        save();
+        render();
+      }
+    }, true);
+  })();
+</script>
 
 </body>
 </html>
