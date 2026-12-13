@@ -7353,6 +7353,70 @@
     };
   })();
 </script>
+<script>
+  // === FIX 38: SLIM SAMENVOEGEN (ENKEL NIEUWE NAMEN TOEVOEGEN) & DIRECTE KOPPELING ===
+  (function () {
+    // Vervang de opslaanknop van het controlevenster (_sav35) door een slimme samenvoeging
+    var origRender38 = window.render;
+    window.render = function () {
+      if (typeof origRender38 === "function") origRender38();
+
+      if (typeof window._sav35 === "function" && !window._sav35Upgraded38) {
+        window._sav35 = function () {
+          var items = window._arr35 || [];
+          var gescandeSpelers = [];
+
+          items.forEach(function (it) {
+            if (it.type === "player") {
+              var bestaand = (state.squad || []).find(function (s) {
+                return (s.name || "").trim().toLowerCase() === it.name.trim().toLowerCase();
+              });
+
+              if (bestaand) {
+                // Speler zit al in vaste kern: laat staan (behoud foto!) en werk enkel rugnummer bij indien ingevuld
+                if (it.num) bestaand.num = it.num;
+              } else {
+                // Nieuwe speler: voeg toe aan de vaste spelerslijst
+                state.squad.push({ num: it.num || "", name: it.name.trim(), photo: "" });
+              }
+
+              gescandeSpelers.push({ num: it.num || (bestaand && bestaand.num) || "", name: (bestaand && bestaand.name) || it.name.trim() });
+            } else {
+              // Staf: voeg enkel toe als de naam nog niet in de staflijst staat
+              var stafBestaat = (state.trainers || []).some(function (t) {
+                return t.trim().toLowerCase() === it.name.trim().toLowerCase();
+              });
+              if (!stafBestaat) {
+                state.trainers.push(it.name.trim());
+              }
+            }
+          });
+
+          state.trainers.sort();
+
+          localStorage.setItem("submanager_last_scan_" + state.activeTeamId, JSON.stringify({
+            source: "Wedstrijdblad",
+            players: gescandeSpelers
+          }));
+
+          var modal = document.getElementById("scanReviewModal");
+          if (modal) modal.remove();
+
+          // Zet de gescande selectie direct ook klaar op het veld & de bank bij '3. Opstelling & Wisselplan'
+          if (gescandeSpelers.length > 0 && typeof plaatsScanOpVeldEnBank === "function") {
+            plaatsScanOpVeldEnBank(gescandeSpelers);
+          } else {
+            save();
+            render();
+          }
+        };
+        window._sav35Upgraded38 = true;
+      }
+    };
+
+    if (typeof render === "function") render();
+  })();
+</script>
 
 </body>
 </html>
